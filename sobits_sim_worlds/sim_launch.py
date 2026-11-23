@@ -269,13 +269,34 @@ def _ros2_control_joints(root):
     return joints
 
 
-def gz_full_model(full_urdf, robot_description, hold=None):
-    """Spawn file for Gazebo: the robot with every module, while robot_description (TF, MoveIt, Gazebo's
-    ros2_control, which reads it from robot_state_publisher) keeps only the enabled ones.
+def _disabled_joints(full, reduced):
+    """{joint element: home position} of the joints movable in full but not in robot_description (reduced).
+
+    The home position is the joint's ros2_control initial_value; a mimic joint follows its master; others 0.
+    """
+    kept = {j.get('name') for j in reduced.findall('joint') if j.get('type') != 'fixed'}
+    initial = _ros2_control_joints(full)
+    out = {}
+    for j in full.findall('joint'):
+        if j.get('type') == 'fixed' or j.get('name') in kept:
+            continue
+        mimic = j.find('mimic')
+        if j.get('name') not in initial and mimic is not None:
+            value = (float(mimic.get('multiplier', 1)) * initial.get(mimic.get('joint'), 0.0)
+                     + float(mimic.get('offset', 0)))
+        else:
+            value = initial.get(j.get('name'), 0.0)
+        out[j] = value
+    return out
+
+
+def gz_full_model(full_urdf, robot_description):
+    """Spawn file for Gazebo: the robot with every module, while ros2_control (which reads robot_description
+    from robot_state_publisher) and Gazebo's joint state publisher see only the enabled modules.
 
     A disabled module thus stays in the world for collisions but has no controller and no joint states; its
-    sensors follow their own enable flags. Its joints are held by Gazebo's own JointPositionController at
-    hold[joint], else at the joint's ros2_control initial_value. Returns the path of the written URDF (it is too
+    sensors follow their own enable flags. Its joints are held at their home position (ros2_control
+    initial_value) by Gazebo's own JointPositionController. Returns the path of the written URDF (it is too
     long for a command-line argument).
     """
     import tempfile
@@ -295,7 +316,7 @@ def gz_full_model(full_urdf, robot_description, hold=None):
         gz = ET.SubElement(full, 'gazebo')
         plugin = ET.SubElement(gz, 'plugin', filename='gz-sim-joint-position-controller-system',
                                name='gz::sim::systems::JointPositionController')
-        for tag, value in (('joint_name', joint), ('initial_position', (hold or {}).get(joint, initial)),
+        for tag, value in (('joint_name', joint), ('initial_position', initial),
                            ('use_velocity_commands', 'true'), ('p_gain', 5.0), ('cmd_max', 1.0), ('cmd_min', -1.0),
                            ('topic', f'held/{joint}')):
             ET.SubElement(plugin, tag).text = str(value)
@@ -304,14 +325,72 @@ def gz_full_model(full_urdf, robot_description, hold=None):
     return f.name
 
 
-def srdf_group_state(srdf_xml, name='initial_pose'):
-    """{joint: value} of every group_state called name in an SRDF."""
+def _rpy_to_matrix(r, p, y):
+    import math
+    cr, sr, cp, sp, cy, sy = math.cos(r), math.sin(r), math.cos(p), math.sin(p), math.cos(y), math.sin(y)
+    return [[cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr],
+            [sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr],
+            [-sp, cp * sr, cp * cr]]
+
+
+def _matrix_to_rpy(m):
+    import math
+    return (math.atan2(m[2][1], m[2][2]), math.atan2(-m[2][0], math.hypot(m[2][1], m[2][2])),
+            math.atan2(m[1][0], m[0][0]))
+
+
+def _axis_angle_to_matrix(axis, angle):
+    import math
+    n = math.sqrt(sum(a * a for a in axis)) or 1.0
+    x, y, z = (a / n for a in axis)
+    c, s, t = math.cos(angle), math.sin(angle), 1 - math.cos(angle)
+    return [[t * x * x + c, t * x * y - s * z, t * x * z + s * y],
+            [t * x * y + s * z, t * y * y + c, t * y * z - s * x],
+            [t * x * z - s * y, t * y * z + s * x, t * z * z + c]]
+
+
+def _matmul(a, b):
+    return [[sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+
+
+def _freeze(joint, value):
+    """Turn a movable URDF joint into a fixed one at value: origin = origin * motion(axis, value)."""
     import xml.etree.ElementTree as ET
-    out = {}
-    for gs in ET.fromstring(srdf_xml).iter('group_state'):
-        if gs.get('name') == name:
-            out.update({j.get('name'): float(j.get('value')) for j in gs.iter('joint')})
-    return out
+    origin = joint.find('origin')
+    if origin is None:
+        origin = ET.SubElement(joint, 'origin')
+    xyz = [float(v) for v in origin.get('xyz', '0 0 0').split()]
+    rot = _rpy_to_matrix(*[float(v) for v in origin.get('rpy', '0 0 0').split()])
+    axis_el = joint.find('axis')
+    axis = [float(v) for v in axis_el.get('xyz', '1 0 0').split()] if axis_el is not None else [1.0, 0.0, 0.0]
+    if joint.get('type') == 'prismatic':
+        xyz = [xyz[i] + value * sum(rot[i][k] * axis[k] for k in range(3)) for i in range(3)]
+    else:  # revolute / continuous
+        rot = _matmul(rot, _axis_angle_to_matrix(axis, value))
+    origin.set('xyz', ' '.join('%.9g' % v for v in xyz))
+    origin.set('rpy', ' '.join('%.9g' % v for v in _matrix_to_rpy(rot)))
+    for tag in ('axis', 'limit', 'mimic', 'dynamics', 'safety_controller', 'calibration'):
+        for el in joint.findall(tag):
+            joint.remove(el)
+    joint.set('type', 'fixed')
+
+
+def frozen_description(full_urdf, robot_description):
+    """robot_description for simulation: the full robot, with each disabled module's joints fixed at their
+    home position (as the simulator holds them) and only the enabled modules' <ros2_control> blocks.
+
+    robot_state_publisher thus publishes every frame (a disabled module's sensors keep a TF tree) while
+    ros2_control and the joint states cover only the enabled modules.
+    """
+    import xml.etree.ElementTree as ET
+    full = ET.fromstring(full_urdf)
+    reduced = ET.fromstring(robot_description)
+    for joint, value in _disabled_joints(full, reduced).items():
+        _freeze(joint, value)
+    for rc in full.findall('ros2_control'):
+        full.remove(rc)
+    full.extend(reduced.findall('ros2_control'))
+    return ET.tostring(full, encoding='unicode')
 
 
 def gz_minimal(robot):
