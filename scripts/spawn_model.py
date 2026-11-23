@@ -7,26 +7,13 @@ from pathlib import Path
 from geometry_msgs.msg import Pose
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the sobits_sim_worlds package of this source tree
-from sobits_sim_worlds.gz_models import spawn_model  # noqa: E402
+from sobits_sim_worlds.gz_models import quaternion_from_euler, spawn_model  # noqa: E402
 
 
 if __name__ == "__main__":
     import argparse
     import math
 
-    def quaternion_from_euler(roll, pitch, yaw):
-        cr = math.cos(roll * 0.5)
-        sr = math.sin(roll * 0.5)
-        cp = math.cos(pitch * 0.5)
-        sp = math.sin(pitch * 0.5)
-        cy = math.cos(yaw * 0.5)
-        sy = math.sin(yaw * 0.5)
-
-        qx = sr * cp * cy - cr * sp * sy
-        qy = cr * sp * cy + sr * cp * sy
-        qz = cr * cp * sy - sr * sp * cy
-        qw = cr * cp * cy + sr * sp * sy
-        return qx, qy, qz, qw
 
     parser = argparse.ArgumentParser(
         description="Spawn a model in the specified Gazebo world (supports 3-axis rotation)"

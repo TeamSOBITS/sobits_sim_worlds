@@ -6,6 +6,17 @@ import subprocess
 from geometry_msgs.msg import Pose
 
 
+def quaternion_from_euler(roll: float, pitch: float, yaw: float) -> tuple[float, float, float, float]:
+    """(x, y, z, w) of the roll-pitch-yaw rotation (radians, fixed XYZ axes as in SDF)."""
+    cr, sr = math.cos(roll * 0.5), math.sin(roll * 0.5)
+    cp, sp = math.cos(pitch * 0.5), math.sin(pitch * 0.5)
+    cy, sy = math.cos(yaw * 0.5), math.sin(yaw * 0.5)
+    return (sr * cp * cy - cr * sp * sy,
+            cr * sp * cy + sr * cp * sy,
+            cr * cp * sy - sr * sp * cy,
+            cr * cp * cy + sr * sp * sy)
+
+
 def get_model_pose_raw(target: str) -> list[float]:
     """Run the Gazebo command and return the six raw values [x, y, z, r, p, y]."""
     # Build the Gazebo command to run.
@@ -48,19 +59,8 @@ def get_model_pose(target: str) -> Pose:
     # 2. Calculate and assign the orientation.
     # Convert the retrieved RPY angles (in radians) to a quaternion.
 
-    roll, pitch, yaw = xyzrpy[3], xyzrpy[4], xyzrpy[5]
-
-    cr = math.cos(roll * 0.5)
-    sr = math.sin(roll * 0.5)
-    cp = math.cos(pitch * 0.5)
-    sp = math.sin(pitch * 0.5)
-    cy = math.cos(yaw * 0.5)
-    sy = math.sin(yaw * 0.5)
-
-    pose.orientation.x = sr * cp * cy - cr * sp * sy
-    pose.orientation.y = cr * sp * cy + sr * cp * sy
-    pose.orientation.z = cr * cp * sy - sr * sp * cy
-    pose.orientation.w = cr * cp * cy + sr * cp * sy
+    (pose.orientation.x, pose.orientation.y,
+     pose.orientation.z, pose.orientation.w) = quaternion_from_euler(*xyzrpy[3:6])
 
     return pose
 
