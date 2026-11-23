@@ -273,20 +273,15 @@ def gz_full_model(full_urdf, robot_description, hold=None):
     """Spawn file for Gazebo: the robot with every module, while robot_description (TF, MoveIt, Gazebo's
     ros2_control, which reads it from robot_state_publisher) keeps only the enabled ones.
 
-    A disabled module thus stays in the world for collisions, but has no controller, no joint states and no
-    sensors (every Gazebo <sensor> on a link robot_description does not have is dropped). Its joints are held by
-    Gazebo's own JointPositionController at hold[joint], else at the joint's ros2_control initial_value. Returns
-    the path of the written URDF (it is too long for a command-line argument).
+    A disabled module thus stays in the world for collisions but has no controller and no joint states; its
+    sensors follow their own enable flags. Its joints are held by Gazebo's own JointPositionController at
+    hold[joint], else at the joint's ros2_control initial_value. Returns the path of the written URDF (it is too
+    long for a command-line argument).
     """
     import tempfile
     import xml.etree.ElementTree as ET
     full = ET.fromstring(full_urdf)
     reduced = ET.fromstring(robot_description)
-    links = {link.get('name') for link in reduced.findall('link')}
-    for gz in full.findall('gazebo'):
-        if gz.get('reference') and gz.get('reference') not in links:
-            for sensor in gz.findall('sensor'):
-                gz.remove(sensor)
     # Gazebo's own joint state publisher (bridged by some bringups) reports only robot_description's joints
     movable = [j.get('name') for j in reduced.findall('joint') if j.get('type') != 'fixed']
     for plugin in full.iter('plugin'):
