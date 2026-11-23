@@ -2,6 +2,10 @@ cmake_minimum_required(VERSION 3.28)
 project(sobits_sim_worlds)
 
 find_package(ament_cmake REQUIRED)
+find_package(ament_cmake_python REQUIRED)
+
+# sobits_sim_worlds.sim_launch: launch helpers the robot bringups share
+ament_python_install_package(${PROJECT_NAME})
 
 install(DIRECTORY
   config
