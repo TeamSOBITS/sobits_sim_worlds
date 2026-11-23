@@ -146,15 +146,20 @@ def main():
     ap.add_argument("--keyframe", default="home", help="robot keyframe to carry over (default home)")
     ap.add_argument("--out", help="default: <world dir>/scene_<name>.xml")
     a = ap.parse_args()
-    name = a.name or os.path.splitext(os.path.basename(a.robot))[0]
-    out = a.out or os.path.join(os.path.dirname(os.path.abspath(a.world)), f"scene_{name}.xml")
-    scene = build(a.world, a.robot, a.pose, name, a.keyframe)
+    print(write(a.world, a.robot, a.pose, a.name, a.keyframe, a.out))
+    return 0
+
+
+def write(world_path, robot_path, pose, name=None, keyframe="home", out=None):
+    """Build the scene and write it to out (default <world dir>/scene_<name>.xml); returns its path."""
+    name = name or os.path.splitext(os.path.basename(robot_path))[0]
+    out = out or os.path.join(os.path.dirname(os.path.abspath(world_path)), f"scene_{name}.xml")
+    scene = build(world_path, robot_path, [float(v) for v in pose], name, keyframe)
     ET.indent(scene)
     ET.ElementTree(scene).write(out, xml_declaration=False, encoding="unicode")
     with open(out, "a") as f:
         f.write("\n")
-    print(out)
-    return 0
+    return out
 
 
 if __name__ == "__main__":
