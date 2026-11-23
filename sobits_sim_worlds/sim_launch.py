@@ -287,6 +287,12 @@ def gz_full_model(full_urdf, robot_description, hold=None):
         if gz.get('reference') and gz.get('reference') not in links:
             for sensor in gz.findall('sensor'):
                 gz.remove(sensor)
+    # Gazebo's own joint state publisher (bridged by some bringups) reports only robot_description's joints
+    movable = [j.get('name') for j in reduced.findall('joint') if j.get('type') != 'fixed']
+    for plugin in full.iter('plugin'):
+        if plugin.get('name') == 'gz::sim::systems::JointStatePublisher' and plugin.find('joint_name') is None:
+            for joint in movable:
+                ET.SubElement(plugin, 'joint_name').text = joint
     enabled = _ros2_control_joints(reduced)
     for joint, initial in _ros2_control_joints(full).items():
         if joint in enabled:
