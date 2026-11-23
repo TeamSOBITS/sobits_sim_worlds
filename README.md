@@ -137,19 +137,29 @@ First prepare the following environment, then proceed to the installation step.
 
 ### Launch a Fixed World
 
-1. Specify the world file\
-   Set `world_file_path` in [world.launch.py](launch/world.launch.py).\
-   World files live in [this folder](worlds/).
+Launch [world.launch.py](launch/world.launch.py) with the `world` argument: a world name from [this folder](worlds/) (e.g. `rcw2026_arena`), `wrs`, `small_house`, or an absolute path. It expands xacro, sets `GZ_SIM_RESOURCE_PATH` (no `~/.bashrc` line needed) and bridges the `/world/<name>/{control,create,remove,set_pose}` services.
 
-2. Launch the [world.launch.py](launch/world.launch.py) launch file.
-   ```sh
-   $ ros2 launch sobits_sim_worlds world.launch.py
-   ```
-   This starts Gazebo.
+```sh
+$ ros2 launch sobits_sim_worlds world.launch.py world:=rcw2026_arena closed:=true
+```
 
-3. [Optional] Try driving a robot inside the Gazebo environment\
-   From a Gazebo-compatible robot repository, point it to the Gazebo world file.\
-   Note that you can also set the robot's initial pose.
+### Use from a Robot Bringup
+
+The SOBITS robots (sobit_home, sobit_light, sobit_pro) build their `sim_minimal`, `include/<sim>_minimal` and `real_minimal` launchers from [sobits_sim_worlds.sim_launch](sobits_sim_worlds/sim_launch.py), so the arguments they share have one name and one default on every robot:
+
+| Argument | Default | Description |
+| --- | --- | --- |
+| `simulator` | `gz` | `sim_minimal` only: `gz`, `isaac` or `mujoco` |
+| `robot_name`, `robot_id` | robot, `0` | Model and namespace (`<robot_name>_<robot_id>` for a non-zero id) |
+| `world_model` | `rcjo2026_arena` | World name or absolute path; an unknown name is an error |
+| `world_closed` | `false` | Closed arena variant |
+| `robot_coords_x/y/z/Y` | `-6.0` / `1.5` / robot / `0.0` | Spawn pose |
+| `headless` | `false` | Gazebo / MuJoCo without GUI |
+| `asset_root`, `robot_usd`, `spawn_only`, `wait_timeout` | | Isaac / MuJoCo assets and runner |
+| `enable_viz` | (empty) | `rerun`, `rviz` or `foxglove` |
+| `enable_tf_prefix` | robot | Prefix TF frames with `<robot_name>/` |
+
+Module and sensor flags follow the same naming on every robot: `enable_mobile_base`, `enable_head`, `enable_<part>_cam_<color|depth>`, `enable_lidar`, `enable_imu`, `head_cam_type`, `enable_teleop`, `enable_moveit`. A robot declares its own in `<robot>_bringup/launch/include/robot_arguments.py`.
 
 ### Launch a Random World
 
@@ -279,7 +289,7 @@ Main runtime parameters:
 > `ros2 launch sobit_home_bringup gz_minimal.launch.py` and `ros2 launch sobits_sim_worlds random_world.launch.py` both start Gazebo, so do not use them on the same simulation at the same time.
 
 > [!NOTE]
-> To use the same feature on the `gz_minimal.launch.py` side, you need to add bridges for `/world/<world_name>/create`, `/remove`, and `/control`, plus `random_world_manager.py`, against the existing Gazebo instance.
+> The robot bringups load their world through `world.launch.py`, which already bridges `/world/<world_name>/create`, `/remove` and `/control`; to use the same feature there, only `random_world_manager.py` needs to be added against the running Gazebo.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 

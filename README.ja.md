@@ -137,19 +137,29 @@ Gazebo Harmonicのワールドファイルを複数含んだリポジトリ．
 
 ### 固定Worldを起動
 
-1. worldファイルを指定\
-   [world.launch.py](launch/world.launch.py)の`world_file_path`を指定する．\
-   worldファイルは[このフォルダ](worlds/)に存在する．
+[world.launch.py](launch/world.launch.py)を`world`引数付きで起動する：[このフォルダ](worlds/)のワールド名（例：`rcw2026_arena`），`wrs`，`small_house`，または絶対パス．xacroの展開，`GZ_SIM_RESOURCE_PATH`の設定（`~/.bashrc`の行は不要），`/world/<name>/{control,create,remove,set_pose}`サービスのbridgeを行う．
 
-2. [world.launch.py](launch/world.launch.py)というlaunchファイルを起動
-   ```sh
-   $ ros2 launch sobits_sim_worlds world.launch.py
-   ```
-   これによってGazeboを起動することができます．
+```sh
+$ ros2 launch sobits_sim_worlds world.launch.py world:=rcw2026_arena closed:=true
+```
 
-3. [任意] ロボットをGazebo環境内で動かしてみよう\
-   Gazebo対応しているロボットのリポジトリから，Gazeboのworldファイルを指定．\
-   また，ロボットの初期位置も設定することもできるので注意．
+### ロボットのbringupから使う
+
+SOBITSのロボット（sobit_home，sobit_light，sobit_pro）の`sim_minimal`，`include/<sim>_minimal`，`real_minimal`は[sobits_sim_worlds.sim_launch](sobits_sim_worlds/sim_launch.py)で構成されており，共通の引数はどのロボットでも同じ名前・デフォルトである．
+
+| 引数 | デフォルト | 説明 |
+| --- | --- | --- |
+| `simulator` | `gz` | `sim_minimal`のみ：`gz`，`isaac`，`mujoco` |
+| `robot_name`，`robot_id` | ロボット名，`0` | モデルと名前空間（idが0以外なら`<robot_name>_<robot_id>`） |
+| `world_model` | `rcjo2026_arena` | ワールド名または絶対パス．存在しない名前はエラー |
+| `world_closed` | `false` | 閉じたアリーナ |
+| `robot_coords_x/y/z/Y` | `-6.0` / `1.5` / ロボット毎 / `0.0` | 出現位置 |
+| `headless` | `false` | Gazebo / MuJoCoをGUIなしで起動 |
+| `asset_root`，`robot_usd`，`spawn_only`，`wait_timeout` | | Isaac / MuJoCoのアセットとランナー |
+| `enable_viz` | （空） | `rerun`，`rviz`，`foxglove` |
+| `enable_tf_prefix` | ロボット毎 | TFフレームに`<robot_name>/`を付ける |
+
+モジュール・センサの引数も全ロボットで同じ命名である：`enable_mobile_base`，`enable_head`，`enable_<部位>_cam_<color|depth>`，`enable_lidar`，`enable_imu`，`head_cam_type`，`enable_teleop`，`enable_moveit`．各ロボット固有の引数は`<robot>_bringup/launch/include/robot_arguments.py`で宣言する．
 
 ### ランダムWorldを起動
 
@@ -279,7 +289,7 @@ $ ros2 param set /random_world_manager seed ""
 > `ros2 launch sobit_home_bringup gz_minimal.launch.py`と`ros2 launch sobits_sim_worlds random_world.launch.py`は，どちらもGazeboを起動するため，同じシミュレーションに対して同時に使わないこと．
 
 > [!NOTE]
-> `gz_minimal.launch.py`側で同じ機能を使いたい場合は，既存のGazeboに対して`/world/<world_name>/create`，`/remove`，`/control`のbridgeと`random_world_manager.py`を追加する構成にする必要がある．
+> ロボットのbringupは`world.launch.py`経由でワールドを読み込み，`/world/<world_name>/create`，`/remove`，`/control`のbridgeは既に含まれている．同じ機能を使うには，起動中のGazeboに対して`random_world_manager.py`を追加するだけでよい．
 
 <p align="right">(<a href="#readme-top">上に戻る</a>)</p>
 
