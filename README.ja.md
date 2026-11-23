@@ -63,7 +63,8 @@ Gazebo Harmonicのワールドファイルを複数含んだリポジトリ．
 > [!IMPORTANT]
 > ROSパッケージ名を`sobits_gazebo_worlds`から`sobits_sim_worlds`に変更した（USD・MJCFへのエクスポートも行うため）．
 > 既存のワークスペースでは再ビルド前に`build/sobits_gazebo_worlds`と`install/sobits_gazebo_worlds`を削除すること（残すと古いパッケージが
-> 見つかり続ける）．また`install.sh`が`~/.bashrc`に追加した`GZ_SIM_RESOURCE_PATH`の行も更新すること．
+> 見つかり続ける）．`source install/setup.bash`で`models/`が`GZ_SIM_RESOURCE_PATH`に追加されるようになった（環境フック）ため，
+> 古い`install.sh`が`~/.bashrc`に追加した`GZ_SIM_RESOURCE_PATH`の行は削除すること．
 
 現在は以下の機能に対応している．
 

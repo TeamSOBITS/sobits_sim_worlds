@@ -63,7 +63,8 @@ It is structured so that furniture can be freely customized.
 > [!IMPORTANT]
 > The ROS package was renamed from `sobits_gazebo_worlds` to `sobits_sim_worlds` (it also exports USD and MJCF now).
 > In an existing workspace, delete `build/sobits_gazebo_worlds` and `install/sobits_gazebo_worlds` before rebuilding, or ROS keeps
-> finding the old package, and update the `GZ_SIM_RESOURCE_PATH` line that `install.sh` added to `~/.bashrc`.
+> finding the old package. `source install/setup.bash` now puts `models/` on `GZ_SIM_RESOURCE_PATH` (environment hook), so delete the
+> `GZ_SIM_RESOURCE_PATH` lines that older `install.sh` versions added to `~/.bashrc`.
 
 The following features are currently supported:
 

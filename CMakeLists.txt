@@ -7,6 +7,11 @@ find_package(ament_cmake_python REQUIRED)
 # sobits_sim_worlds.sim_launch: launch helpers the robot bringups share
 ament_python_install_package(${PROJECT_NAME})
 
+# source install/setup.bash puts models/ on GZ_SIM_RESOURCE_PATH, so plain `gz sim` finds them
+ament_environment_hooks(
+  "${CMAKE_CURRENT_SOURCE_DIR}/env-hooks/${PROJECT_NAME}.dsv.in"
+  "${CMAKE_CURRENT_SOURCE_DIR}/env-hooks/${PROJECT_NAME}.sh.in")
+
 install(DIRECTORY
   config
   launch
