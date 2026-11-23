@@ -442,7 +442,7 @@ export/mjcf/<world>[_closed]/<world>.xml   （+ assets/）
 export/usd/models/<m>/<m>.usda, export/mjcf/models/<m>/<m>.xml   （--models指定時）
 ```
 
-このレイアウト（とデータセットID）は`scripts/sim_assets.py`（標準ライブラリのみ）に一元化されており，export・import・
+このレイアウト（とデータセットID）は`sobits_sim_worlds/sim_assets.py`（標準ライブラリのみ）に一元化されており，export・import・
 publish・downloadの各スクリプトが共有する．
 
 変換後，`pxr`が使える環境では`scripts/postprocess_usd.py`が`export/usd`に自動適用される（使えない場合はIsaacLab venvで

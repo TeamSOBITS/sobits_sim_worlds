@@ -1,29 +1,12 @@
 #!/usr/bin/env python3
+"""Command line of sobits_sim_worlds.gz_models.remove_model."""
 import subprocess
+import sys
+from pathlib import Path
 
 
-def remove_model(target: str) -> None:
-    req_string = f'name: "{target}" ' f"type: MODEL"
-
-    command = [
-        "gz",
-        "service",
-        "-s",
-        "/world/rcw2026_arena/remove",
-        "--reqtype",
-        "gz.msgs.Entity",
-        "--reptype",
-        "gz.msgs.Boolean",
-        "--timeout",
-        "2000",
-        "--req",
-        req_string,
-    ]
-
-    result = subprocess.run(
-        command, capture_output=True, text=True, check=True
-    )
-    print(f"Successfully removed model: {target}")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the sobits_sim_worlds package of this source tree
+from sobits_sim_worlds.gz_models import remove_model  # noqa: E402
 
 
 if __name__ == "__main__":

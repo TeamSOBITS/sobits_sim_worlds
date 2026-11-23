@@ -23,8 +23,6 @@ where robot = sibling(__file__, 'robot_arguments.py').
 """
 import importlib.util
 import os
-import sys
-from pathlib import Path
 
 from ament_index_python.packages import PackageNotFoundError, get_package_share_directory
 from launch import LaunchDescription
@@ -36,12 +34,8 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
-# The package's standard-library helpers in scripts/: export layout and MuJoCo scene merge
-_SCRIPTS = os.path.join(get_package_share_directory('sobits_sim_worlds'), 'scripts')
-if _SCRIPTS not in sys.path:
-    sys.path.insert(0, _SCRIPTS)
-import mujoco_scene as _mujoco_scene  # noqa: E402
-import sim_assets  # noqa: E402
+from sobits_sim_worlds import mujoco_scene as _mujoco_scene
+from sobits_sim_worlds import sim_assets
 
 SIMULATORS = ('gz', 'isaac', 'mujoco')
 VIEWERS = ('rerun', 'rviz', 'foxglove')

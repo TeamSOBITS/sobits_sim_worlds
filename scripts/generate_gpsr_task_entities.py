@@ -4,7 +4,6 @@ import argparse
 import json
 import os
 import re
-import sys
 import xml.etree.ElementTree as ET
 
 import rclpy
@@ -14,12 +13,8 @@ from rclpy.node import Node
 from sobits_interfaces.action import ChatLlmRecognition
 
 
-SCRIPTS_DIR = os.path.dirname(__file__)
-if SCRIPTS_DIR not in sys.path:
-    sys.path.insert(0, SCRIPTS_DIR)
-
-from generate_worlds import discover_ycb_uris, load_placement_areas, sample_pose
-from human_spawn_utils import generate_human_spawn_poses_near_room, load_world_includes
+from sobits_sim_worlds.generate_worlds import discover_ycb_uris, load_placement_areas, sample_pose
+from sobits_sim_worlds.human_spawn_utils import generate_human_spawn_poses_near_room, load_world_includes
 
 
 PERSON_INTERACTION_KEYWORDS = (

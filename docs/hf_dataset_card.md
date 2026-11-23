@@ -43,8 +43,8 @@ Worlds: `precomp2025_arena`, `rcjo2025_arena`, `rcjo2026_arena`, `rcjo2026_data_
 pip install huggingface_hub
 # everything
 hf download team-sobits/sobits_sim_assets --repo-type dataset --local-dir export
-# one world, one model, USD only (script from sobits_sim_worlds/scripts)
-python3 download_sim_assets.py --worlds rcw2026_arena --models rcw26_shelf --formats usd --dest export
+# one world, one model, USD only (from a sobits_sim_worlds checkout)
+python3 scripts/download_sim_assets.py --worlds rcw2026_arena --models rcw26_shelf --formats usd --dest export
 ```
 
 Pin a version with `--revision v0.1.0`. Private repos need `hf auth login` or `HF_TOKEN`.
@@ -124,7 +124,7 @@ machine that converted it; point it at your copy (`usd/robots/<robot>/<robot>_ro
 Sources: the robot description repos ([sobit_home](https://github.com/TeamSOBITS/sobit_home),
 [sobit_light](https://github.com/TeamSOBITS/sobit_light)) converted with
 [urdf2usd_ros](https://github.com/TeamSOBITS/urdf2usd_ros) (USD) and `scripts/usd2mjcf.py` (MJCF).
-Download only a robot: `python3 download_sim_assets.py --formats usd,mjcf --robots sobit_home`.
+Download only a robot: `python3 scripts/download_sim_assets.py --formats usd,mjcf --robots sobit_home`.
 
 ## Regenerate
 

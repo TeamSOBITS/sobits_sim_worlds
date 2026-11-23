@@ -20,8 +20,9 @@ try:
 except ImportError:
     import xml.etree.ElementTree as ET
 
-import sim_assets
-from sim_assets import git
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the sobits_sim_worlds package of this source tree
+from sobits_sim_worlds import sim_assets  # noqa: E402
+from sobits_sim_worlds.sim_assets import git  # noqa: E402
 
 SRC = sim_assets.PKG.parent
 

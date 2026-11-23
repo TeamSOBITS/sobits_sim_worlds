@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
 
-import os
-import sys
 import time
 import threading
 from copy import deepcopy
@@ -16,14 +14,7 @@ from ros_gz_interfaces.msg import Entity, WorldControl
 from ros_gz_interfaces.srv import ControlWorld, DeleteEntity, SpawnEntity
 from std_srvs.srv import Trigger
 
-from ament_index_python.packages import get_package_share_directory
-
-
-SCRIPTS_DIR = os.path.join(get_package_share_directory('sobits_sim_worlds'), 'scripts')
-if SCRIPTS_DIR not in sys.path:
-    sys.path.insert(0, SCRIPTS_DIR)
-
-from random_world_runtime_lib import build_pose, build_spawn_sdf, generate_layout_specs, load_initial_layout_specs
+from sobits_sim_worlds.random_world_runtime_lib import build_pose, build_spawn_sdf, generate_layout_specs, load_initial_layout_specs
 
 
 class RandomWorldManager(Node):

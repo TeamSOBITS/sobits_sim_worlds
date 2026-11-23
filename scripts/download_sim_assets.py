@@ -13,7 +13,8 @@ from pathlib import Path
 
 from huggingface_hub import snapshot_download
 
-import sim_assets
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the sobits_sim_worlds package of this source tree
+from sobits_sim_worlds import sim_assets  # noqa: E402
 
 
 def robot_patterns(formats, robots):

@@ -13,7 +13,8 @@ from pathlib import Path
 
 from pxr import Gf, Usd, UsdGeom, UsdPhysics, UsdShade, UsdUtils
 
-from postprocess_usd import find_usd
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the sobits_sim_worlds package of this source tree
+from sobits_sim_worlds.postprocess_usd import find_usd  # noqa: E402
 
 TYPES = ('Xform', 'Mesh', 'Cube', 'Cylinder', 'Sphere', 'Material',
          'Shader', 'DistantLight', 'SphereLight', 'DiskLight',

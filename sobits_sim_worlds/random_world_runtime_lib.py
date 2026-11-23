@@ -1,19 +1,11 @@
 import math
 import os
-import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from geometry_msgs.msg import Pose
 
-from ament_index_python.packages import get_package_share_directory
-
-
-SCRIPTS_DIR = os.path.join(get_package_share_directory('sobits_sim_worlds'), 'scripts')
-if SCRIPTS_DIR not in sys.path:
-    sys.path.insert(0, SCRIPTS_DIR)
-
-from generate_worlds import extract_random_object_specs_from_world, generate_random_object_specs, resolve_model_sdf
+from sobits_sim_worlds.generate_worlds import extract_random_object_specs_from_world, generate_random_object_specs, resolve_model_sdf
 
 
 def quaternion_from_yaw(yaw):
@@ -39,7 +31,7 @@ def resolve_model_sdf_path(models_root, model_uri):
         raise RuntimeError(f'Unsupported model URI format: {model_uri}')
 
     relative_path = model_uri.removeprefix('model://')
-    from generate_worlds import find_model_sdf
+    from sobits_sim_worlds.generate_worlds import find_model_sdf
 
     model_dir = Path(models_root) / relative_path
     if model_dir.is_dir():

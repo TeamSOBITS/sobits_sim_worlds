@@ -4,7 +4,7 @@ import random
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from generate_worlds import resolve_model_sdf
+from sobits_sim_worlds.generate_worlds import resolve_model_sdf
 
 
 HUMAN_RADIUS = 0.35

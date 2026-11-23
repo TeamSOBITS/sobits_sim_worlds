@@ -449,7 +449,7 @@ export/mjcf/<world>[_closed]/<world>.xml   (+ assets/)
 export/usd/models/<m>/<m>.usda, export/mjcf/models/<m>/<m>.xml   (with --models)
 ```
 
-The layout (and the dataset id) is defined once in `scripts/sim_assets.py` (standard library only), which the export,
+The layout (and the dataset id) is defined once in `sobits_sim_worlds/sim_assets.py` (standard library only), which the export,
 import, publish and download scripts share.
 
 After conversion the driver applies `scripts/postprocess_usd.py` to `export/usd` when `pxr` is importable;

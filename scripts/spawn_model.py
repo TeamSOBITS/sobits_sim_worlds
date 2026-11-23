@@ -1,38 +1,13 @@
 #!/usr/bin/env python3
+"""Command line of sobits_sim_worlds.gz_models.spawn_model."""
 import subprocess
+import sys
+from pathlib import Path
 
 from geometry_msgs.msg import Pose
 
-
-def spawn_model(model_type: str, new_model_name: str, pose: Pose) -> None:
-    req_string = (
-        f'name: "{new_model_name}" '
-        f'sdf_filename: "model://{model_type}" '
-        f"pose {{ "
-        f"  position {{ "
-        f"    x: {pose.position.x} "
-        f"    y: {pose.position.y} "
-        f"    z: {pose.position.z} "
-        f"  }} "
-        f"  orientation {{ "
-        f"    x: {pose.orientation.x} "
-        f"    y: {pose.orientation.y} "
-        f"    z: {pose.orientation.z} "
-        f"    w: {pose.orientation.w} "
-        f"  }} "
-        f"}}"
-    )
-
-    command = [
-        "gz",        "service",
-        "-s",        "/world/rcw2026_arena/create",
-        "--reqtype", "gz.msgs.EntityFactory",
-        "--reptype", "gz.msgs.Boolean",
-        "--timeout", "2000",
-        "--req",     req_string,
-    ]
-
-    subprocess.run(command, capture_output=True, text=True, check=True)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the sobits_sim_worlds package of this source tree
+from sobits_sim_worlds.gz_models import spawn_model  # noqa: E402
 
 
 if __name__ == "__main__":

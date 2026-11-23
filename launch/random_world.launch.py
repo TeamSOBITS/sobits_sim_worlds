@@ -12,12 +12,8 @@ import os
 import subprocess
 import sys
 import tempfile
-SCRIPTS_DIR = os.path.join(os.path.dirname(__file__), '..', 'scripts')
-if SCRIPTS_DIR not in sys.path:
-    sys.path.insert(0, SCRIPTS_DIR)
-
-from human_spawn_utils import generate_human_spawn_poses, get_world_name
-from launch_utils import build_gz_resource_path
+from sobits_sim_worlds.human_spawn_utils import generate_human_spawn_poses, get_world_name
+from sobits_sim_worlds.launch_utils import build_gz_resource_path
 
 
 def generate_launch_description():

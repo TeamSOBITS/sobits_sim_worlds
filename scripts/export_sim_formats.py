@@ -27,10 +27,10 @@ import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from launch_utils import (  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the sobits_sim_worlds package of this source tree
+from sobits_sim_worlds import sim_assets  # noqa: E402
+from sobits_sim_worlds.launch_utils import (  # noqa: E402
     EXTERNAL_WORLDS, build_gz_resource_path, expand_world, resolve_world_path)
-import sim_assets  # noqa: E402
 
 PKG = sim_assets.PKG
 FORMATS = sim_assets.CONVERTED
@@ -257,7 +257,7 @@ def export_models(args, out, paths, env, results):
 def postprocess_usd(usd_dir):
     """PhysX-only settings (postprocess_usd.py); needs a pxr python, else tell the user to run it."""
     try:
-        import postprocess_usd
+        from sobits_sim_worlds import postprocess_usd
     except ImportError:
         print('note: pxr not importable; run  python3 scripts/postprocess_usd.py %s  '
               'with the IsaacLab venv before validating or publishing' % usd_dir)
