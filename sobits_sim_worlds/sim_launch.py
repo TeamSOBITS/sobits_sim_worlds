@@ -253,6 +253,66 @@ def real_minimal(robot):
 
 # ---------------------------------------------------------------- Gazebo
 
+def _ros2_control_joints(root):
+    """{joint: initial position} of the joints listed in the <ros2_control> blocks of a URDF root."""
+    joints = {}
+    for rc in root.iter('ros2_control'):
+        for j in rc.findall('joint'):
+            value = 0.0
+            for p in j.iter('param'):
+                if p.get('name') == 'initial_value':
+                    try:
+                        value = float((p.text or '').strip())
+                    except ValueError:
+                        pass
+            joints[j.get('name')] = value
+    return joints
+
+
+def gz_full_model(full_urdf, robot_description, hold=None):
+    """Spawn file for Gazebo: the robot with every module, while robot_description (TF, MoveIt, Gazebo's
+    ros2_control, which reads it from robot_state_publisher) keeps only the enabled ones.
+
+    A disabled module thus stays in the world for collisions, but has no controller, no joint states and no
+    sensors (every Gazebo <sensor> on a link robot_description does not have is dropped). Its joints are held by
+    Gazebo's own JointPositionController at hold[joint], else at the joint's ros2_control initial_value. Returns
+    the path of the written URDF (it is too long for a command-line argument).
+    """
+    import tempfile
+    import xml.etree.ElementTree as ET
+    full = ET.fromstring(full_urdf)
+    reduced = ET.fromstring(robot_description)
+    links = {link.get('name') for link in reduced.findall('link')}
+    for gz in full.findall('gazebo'):
+        if gz.get('reference') and gz.get('reference') not in links:
+            for sensor in gz.findall('sensor'):
+                gz.remove(sensor)
+    enabled = _ros2_control_joints(reduced)
+    for joint, initial in _ros2_control_joints(full).items():
+        if joint in enabled:
+            continue
+        gz = ET.SubElement(full, 'gazebo')
+        plugin = ET.SubElement(gz, 'plugin', filename='gz-sim-joint-position-controller-system',
+                               name='gz::sim::systems::JointPositionController')
+        for tag, value in (('joint_name', joint), ('initial_position', (hold or {}).get(joint, initial)),
+                           ('use_velocity_commands', 'true'), ('p_gain', 5.0), ('cmd_max', 1.0), ('cmd_min', -1.0),
+                           ('topic', f'held/{joint}')):
+            ET.SubElement(plugin, tag).text = str(value)
+    with tempfile.NamedTemporaryFile('w', suffix='.urdf', prefix='gz_full_', delete=False) as f:
+        f.write(ET.tostring(full, encoding='unicode'))
+    return f.name
+
+
+def srdf_group_state(srdf_xml, name='initial_pose'):
+    """{joint: value} of every group_state called name in an SRDF."""
+    import xml.etree.ElementTree as ET
+    out = {}
+    for gs in ET.fromstring(srdf_xml).iter('group_state'):
+        if gs.get('name') == name:
+            out.update({j.get('name'): float(j.get('value')) for j in gs.iter('joint')})
+    return out
+
+
 def gz_minimal(robot):
     """Gazebo: the world through world.launch.py (world resolution, xacro expansion, GZ_SIM_RESOURCE_PATH,
     /world/<name>/* services), the /clock and /tf bridge, then robot.launch.py."""
