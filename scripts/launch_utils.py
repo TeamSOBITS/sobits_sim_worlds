@@ -19,8 +19,8 @@ def resolve_world_path(world):
 
     Accepts an absolute path, an EXTERNAL_WORLDS alias, or a bare name /
     filename under sobits_sim_worlds/worlds (bare names try '.world.xacro',
-    then '.world', then '.sdf'). Unknown names fall back to 'empty', as
-    sobit_home_bringup's world_model did before this moved here.
+    then '.world', then '.sdf'). An unknown name is an error (a typo must not
+    silently load the empty world).
     """
     if os.path.isabs(world):
         return world
@@ -42,7 +42,17 @@ def resolve_world_path(world):
         if os.path.exists(candidate):
             return candidate
 
-    return os.path.join(worlds_dir, 'empty.world')
+    raise FileNotFoundError(
+        f"world '{world}' is neither a world of sobits_sim_worlds "
+        f"({', '.join(known_worlds())}) nor {', '.join(sorted(EXTERNAL_WORLDS))}")
+
+
+def known_worlds():
+    """Bare names of the worlds under sobits_sim_worlds/worlds."""
+    worlds_dir = os.path.join(
+        get_package_share_directory('sobits_sim_worlds'), 'worlds')
+    return sorted({f.split('.')[0] for f in os.listdir(worlds_dir)
+                   if f.endswith(('.world.xacro', '.world', '.sdf'))})
 
 
 def gz_world_name(path):
