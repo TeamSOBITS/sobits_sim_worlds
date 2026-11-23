@@ -44,6 +44,11 @@ def robot_dir(fmt, robot):
     return Path(fmt) / 'robots' / robot
 
 
+def robot_file(fmt, robot):
+    """The robot's own file in its fmt dir (the entry point the simulators load)."""
+    return robot_dir(fmt, robot) / (robot + {'usd': '.usd', 'mjcf': '.xml'}[fmt])
+
+
 def robot_json(robot):
     return Path('robots') / ('%s.json' % robot)
 
