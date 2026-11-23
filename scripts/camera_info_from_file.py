@@ -1,10 +1,17 @@
 #!/usr/bin/env python3
 """Republish a simulated camera image with the real camera's frame and calibration.
 
-For cameras whose simulator cannot carry them: Gazebo's wide-angle camera ignores gz_frame_id and publishes a
-pinhole camera_info, while the real driver publishes its calibration file (e.g. a fisheye). Each image on
-`image_in` goes out on `image` with frame_id, together with the camera_info of `camera_info_url` (a ROS
-camera_info YAML: package://<pkg>/<file>, file:// or a path) with the same header.
+Each image on `image_in` goes out on `image` with frame_id, together with the camera_info of `camera_info_url`
+(a ROS camera_info YAML: package://<pkg>/<file>, file:// or a path) with the same header.
+
+Workaround for two gz-sensors problems of Gazebo's wide-angle camera (Harmonic, gz-sensors 8.3.0 and older):
+  1. The image header carries the sensor's scoped name, not gz_frame_id (WideAngleCameraSensor.cc stamps
+     this->Name()). Fixed upstream by gz-sensors #708 (backport of #703, merged on gz-sensors8 2026-11-16),
+     not in a release yet: drop frame_id once ros-jazzy-gz-sensors-vendor ships a gz-sensors 8 release with it.
+  2. camera_info always says plumb_bob with pinhole intrinsics from the SDF (CameraSensor::PopulateInfo), whatever
+     the lens: gz-sensors issue #592, fix proposed in PR #702 (draft, main). Once released (and backported to
+     gz-sensors 8), bridge Gazebo's camera_info instead, which then describes the rendered equidistant image.
+Deprecate this node when both are released for Harmonic.
 
   ros2 run sobits_sim_worlds camera_info_from_file.py --ros-args -r image_in:=... -r image:=... \\
       -r camera_info:=... -p camera_info_url:=package://yubi_description/config/elp_fisheye_640x480.yaml \\
