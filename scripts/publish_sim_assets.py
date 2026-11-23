@@ -67,7 +67,7 @@ def build_manifest(export, files):
     return {
         'date': datetime.datetime.now().astimezone().isoformat(
             timespec='seconds'),
-        'sobits_gazebo_worlds': {
+        'sobits_sim_worlds': {
             'describe': git(sim_assets.PKG, 'describe', '--always', '--dirty'),
             'sha': git(sim_assets.PKG, 'rev-parse', 'HEAD')},
         'gz-usd': git(sim_assets.PKG.parent / 'gz-usd', 'rev-parse', 'HEAD'),

@@ -14,7 +14,7 @@ tags:
 # SOBITS Simulation Assets
 
 RoboCup@Home arena worlds and furniture models from
-[sobits_gazebo_worlds](https://github.com/TeamSOBITS/sobits_gazebo_worlds), exported from SDF to
+[sobits_sim_worlds](https://github.com/TeamSOBITS/sobits_gazebo_worlds), exported from SDF to
 **USD** (NVIDIA Isaac Sim 5.0–6.1) and **MJCF** (MuJoCo 3.x, lerobot/gym-hil range `<3.9`).
 Generated files only; the SDF sources live in the GitHub repository.
 
@@ -31,7 +31,7 @@ usd/robots/<robot>/<robot>.usd   robot wrapper stage (+ <robot>/ package dir: pa
 usd/robots/<robot>/<robot>_ros2_control.yaml   controller_manager config of the USD's ROS2_Control graph
 mjcf/robots/<robot>/<robot>.xml  robot MJCF
 robots/<robot>.json              robot provenance (see Robots)
-MANIFEST.json                    date, source commits (sobits_gazebo_worlds, gz-usd, gz-mujoco), counts, robots
+MANIFEST.json                    date, source commits (sobits_sim_worlds, gz-usd, gz-mujoco), counts, robots
 ```
 
 Worlds: `precomp2025_arena`, `rcjo2025_arena`, `rcjo2026_arena`, `rcjo2026_data_collection`,
@@ -43,7 +43,7 @@ Worlds: `precomp2025_arena`, `rcjo2025_arena`, `rcjo2026_arena`, `rcjo2026_data_
 pip install huggingface_hub
 # everything
 hf download team-sobits/sobits_sim_assets --repo-type dataset --local-dir export
-# one world, one model, USD only (script from sobits_gazebo_worlds/scripts)
+# one world, one model, USD only (script from sobits_sim_worlds/scripts)
 python3 download_sim_assets.py --worlds rcw2026_arena --models rcw26_shelf --formats usd --dest export
 ```
 
@@ -100,7 +100,7 @@ Since v0.4.0 every `ROS2Context` node takes the domain from the Isaac process' `
 (`useDomainIDEnvVar`), so a spawned robot and Isaac's in-process `controller_manager` agree without editing
 the stage; the SOBIT HOME wheel steer drives carry the gains that let the swerve base drive. The USD can also be
 spawned through the `simulation_interfaces` services (`isaacsim.ros2.sim_control`), see the
-`sobits_gazebo_worlds` README "Isaac Sim".
+`sobits_sim_worlds` README "Isaac Sim".
 
 Since v0.5.0 the robot MJCFs carry `<position>`/`<velocity>` actuators named after the joints, one `<camera>` per descriptor camera and rangefinder fans (`<lidar>-<i>`) per 2D lidar, so `mujoco_ros2_control` drives them natively; `scripts/mujoco_scene.py` builds the world + robot scene.
 
@@ -129,7 +129,7 @@ Download only a robot: `python3 download_sim_assets.py --formats usd,mjcf --robo
 ## Regenerate
 
 ```bash
-python3 scripts/export_sim_formats.py --closed both --models   # in sobits_gazebo_worlds
+python3 scripts/export_sim_formats.py --closed both --models   # in sobits_sim_worlds
 python3 scripts/postprocess_usd.py export/usd                    # pxr python; PhysX-only settings (sleep)
 python3 scripts/import_robot_assets.py --robot sobit_home        # robots, from urdf2usd_ros/output
 python3 scripts/publish_sim_assets.py --tag vX.Y.Z
@@ -147,7 +147,7 @@ OpenUSD 24.08/25.05) and [gz-mujoco](https://github.com/MrKeith99/gz-mujoco/tree
 
 ## License
 
-BSD-3-Clause, same as `sobits_gazebo_worlds`. YCB and `wrc_*` models originate from
+BSD-3-Clause, same as `sobits_sim_worlds`. YCB and `wrc_*` models originate from
 [tmc_wrs_gz](https://github.com/TeamSOBITS/tmc_wrs_gz) (Clear BSD, Toyota Motor Corporation).
 Furniture meshes (`rcw26_*`) were sourced for RoboCup@Home 2026; verify their original terms before
 redistributing publicly.

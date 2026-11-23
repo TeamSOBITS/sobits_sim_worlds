@@ -10,11 +10,11 @@ def generate_launch_description():
     world_arg = DeclareLaunchArgument(
         'world',
         default_value='doing_laundry.world.xacro',
-        description='World filename under sobits_gazebo_worlds/worlds.',
+        description='World filename under sobits_sim_worlds/worlds.',
     )
 
     world_file_path = PathJoinSubstitution([
-        get_package_share_directory('sobits_gazebo_worlds'),
+        get_package_share_directory('sobits_sim_worlds'),
         'worlds',
         LaunchConfiguration('world')
     ])

@@ -36,7 +36,7 @@ def generate_launch_description():
             default_value='rcjo2025_arena.world.xacro',
             description=(
                 'World to load. A filename or bare name under '
-                'sobits_gazebo_worlds/worlds (empty, precomp2025_arena, '
+                'sobits_sim_worlds/worlds (empty, precomp2025_arena, '
                 'rcjo2025_arena, rcjo2026_arena, rcw2026_arena, '
                 'pnp_challenge), one of the '
                 'external aliases '
@@ -48,7 +48,7 @@ def generate_launch_description():
             default_value='false',
             description=(
                 'Closed environment: 2.5 m walls + solid ceiling + per-room '
-                'lights. The sobits_gazebo_worlds arenas implement it; forwarded '
+                'lights. The sobits_sim_worlds arenas implement it; forwarded '
                 'to xacro and ignored by every other world.'
             ),
         ),
@@ -81,7 +81,7 @@ def generate_launch_description():
         SetEnvironmentVariable(
             name='GZ_SIM_RESOURCE_PATH',
             value=build_gz_resource_path(
-                get_package_share_directory('sobits_gazebo_worlds')),
+                get_package_share_directory('sobits_sim_worlds')),
         ),
         OpaqueFunction(function=_launch_setup),
     ])

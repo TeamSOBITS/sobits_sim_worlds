@@ -6,7 +6,7 @@ import tempfile
 from ament_index_python.packages import PackageNotFoundError, get_package_share_directory
 
 
-# Short aliases for worlds that do NOT live in sobits_gazebo_worlds/worlds.
+# Short aliases for worlds that do NOT live in sobits_sim_worlds/worlds.
 # Each maps to (package_name, relative_path_under_share).
 EXTERNAL_WORLDS = {
     'wrs':         ('tmc_wrs_gz_worlds',      'worlds/wrs2020.world.xacro'),
@@ -18,7 +18,7 @@ def resolve_world_path(world):
     """Turn a `world` argument into an absolute world-file path.
 
     Accepts an absolute path, an EXTERNAL_WORLDS alias, or a bare name /
-    filename under sobits_gazebo_worlds/worlds (bare names try '.world.xacro',
+    filename under sobits_sim_worlds/worlds (bare names try '.world.xacro',
     then '.world', then '.sdf'). Unknown names fall back to 'empty', as
     sobit_home_bringup's world_model did before this moved here.
     """
@@ -30,7 +30,7 @@ def resolve_world_path(world):
         return os.path.join(get_package_share_directory(package), relative)
 
     worlds_dir = os.path.join(
-        get_package_share_directory('sobits_gazebo_worlds'), 'worlds')
+        get_package_share_directory('sobits_sim_worlds'), 'worlds')
 
     if world.endswith(('.world.xacro', '.world', '.sdf')):
         filenames = [world]

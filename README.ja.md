@@ -10,7 +10,7 @@
 
 ![](img/RCJO2025_OPL.png)
 
-# SOBITS Gazebo Worlds
+# SOBITS Sim Worlds
 
 <!--目次-->
 <details>
@@ -59,6 +59,11 @@
 
 Gazebo Harmonicのワールドファイルを複数含んだリポジトリ．
 特に，家具を自由にカスタマイズできるような構成となっている．
+
+> [!IMPORTANT]
+> ROSパッケージ名を`sobits_gazebo_worlds`から`sobits_sim_worlds`に変更した（USD・MJCFへのエクスポートも行うため）．
+> 既存のワークスペースでは再ビルド前に`build/sobits_gazebo_worlds`と`install/sobits_gazebo_worlds`を削除すること（残すと古いパッケージが
+> 見つかり続ける）．また`install.sh`が`~/.bashrc`に追加した`GZ_SIM_RESOURCE_PATH`の行も更新すること．
 
 現在は以下の機能に対応している．
 
@@ -138,7 +143,7 @@ Gazebo Harmonicのワールドファイルを複数含んだリポジトリ．
 
 2. [world.launch.py](launch/world.launch.py)というlaunchファイルを起動
    ```sh
-   $ ros2 launch sobits_gazebo_worlds world.launch.py
+   $ ros2 launch sobits_sim_worlds world.launch.py
    ```
    これによってGazeboを起動することができます．
 
@@ -151,7 +156,7 @@ Gazebo Harmonicのワールドファイルを複数含んだリポジトリ．
 [random_world.launch.py](launch/random_world.launch.py)を用いることで，固定家具をベースにYCB物体と人をランダム配置したWorldを生成して起動できる．
 
 ```sh
-$ ros2 launch sobits_gazebo_worlds random_world.launch.py
+$ ros2 launch sobits_sim_worlds random_world.launch.py
 ```
 
 主な引数は以下の通り．
@@ -173,7 +178,7 @@ $ ros2 launch sobits_gazebo_worlds random_world.launch.py
 例:
 
 ```sh
-$ ros2 launch sobits_gazebo_worlds random_world.launch.py \
+$ ros2 launch sobits_sim_worlds random_world.launch.py \
     object_count:=15 \
     human_count:=3 \
     seed:=42
@@ -182,7 +187,7 @@ $ ros2 launch sobits_gazebo_worlds random_world.launch.py \
 生成worldを保存する例:
 
 ```sh
-$ ros2 launch sobits_gazebo_worlds random_world.launch.py \
+$ ros2 launch sobits_sim_worlds random_world.launch.py \
     save_world:=true \
     output_world_name:=rcjo2025_version_1
 ```
@@ -192,7 +197,7 @@ $ ros2 launch sobits_gazebo_worlds random_world.launch.py \
 GPSRコマンドに基づいて追加スポーンする例:
 
 ```sh
-$ ros2 launch sobits_gazebo_worlds random_world.launch.py \
+$ ros2 launch sobits_sim_worlds random_world.launch.py \
     task_command:="Grasp an apple on the tall table in the living room and place it on the shelf in study_room." \
     object_count:=15 \
     human_count:=2
@@ -204,7 +209,7 @@ $ ros2 launch sobits_gazebo_worlds random_world.launch.py \
 follow系タスクの例:
 
 ```sh
-$ ros2 launch sobits_gazebo_worlds random_world.launch.py \
+$ ros2 launch sobits_sim_worlds random_world.launch.py \
     task_command:="Follow Alex in the bedroom." \
     object_count:=15
 ```
@@ -221,7 +226,7 @@ Gazeboやロボットを再起動せずに，ランダムレイアウトを更�
 | Service | Type | Description |
 | --- | --- | --- |
 | `/random_world/regenerate` | `std_srvs/srv/Trigger` | 現在のランダム物体を削除して再生成する |
-| `/sobits_gazebo_worlds/change_world` | `std_srvs/srv/Trigger` | `/random_world/regenerate`と同じ動作 |
+| `/sobits_sim_worlds/change_world` | `std_srvs/srv/Trigger` | `/random_world/regenerate`と同じ動作 |
 | `/random_world/clear` | `std_srvs/srv/Trigger` | 現在のランダム物体だけを削除する |
 
 基本的な使い方:
@@ -229,7 +234,7 @@ Gazeboやロボットを再起動せずに，ランダムレイアウトを更�
 1. まずランダムWorldを起動する．
 
    ```sh
-   $ ros2 launch sobits_gazebo_worlds random_world.launch.py
+   $ ros2 launch sobits_sim_worlds random_world.launch.py
    ```
 
 2. ランダム物体をすべて削除する．
@@ -271,7 +276,7 @@ $ ros2 param set /random_world_manager seed ""
 
 > [!IMPORTANT]
 > このランタイム再生成機能は`random_world.launch.py`の起動を前提としている．
-> `ros2 launch sobit_home_bringup gz_minimal.launch.py`と`ros2 launch sobits_gazebo_worlds random_world.launch.py`は，どちらもGazeboを起動するため，同じシミュレーションに対して同時に使わないこと．
+> `ros2 launch sobit_home_bringup gz_minimal.launch.py`と`ros2 launch sobits_sim_worlds random_world.launch.py`は，どちらもGazeboを起動するため，同じシミュレーションに対して同時に使わないこと．
 
 > [!NOTE]
 > `gz_minimal.launch.py`側で同じ機能を使いたい場合は，既存のGazeboに対して`/world/<world_name>/create`，`/remove`，`/control`のbridgeと`random_world_manager.py`を追加する構成にする必要がある．
@@ -326,7 +331,7 @@ placement_areas:
 作成したYAMLを指定して起動する．
 
 ```sh
-$ ros2 launch sobits_gazebo_worlds random_world.launch.py \
+$ ros2 launch sobits_sim_worlds random_world.launch.py \
     base_world:=/home/rg-station-03/colcon_ws/src/sobits_gazebo_worlds/worlds/rcjo2025_arena.world.xacro \
     placement_config:=/home/rg-station-03/colcon_ws/src/sobits_gazebo_worlds/config/placement/rcjo2025_arena.yaml \
     object_count:=20 \
@@ -534,7 +539,7 @@ PhysXは既定でCPUで動く（MBPブロードフェーズ）．ロボット1�
 
 ### サービス一覧
 
-コンテナ内で`ros2 run sobits_gazebo_worlds isaac_sim_control.py <コマンド>`として実行する．
+コンテナ内で`ros2 run sobits_sim_worlds isaac_sim_control.py <コマンド>`として実行する．
 終了コードは0が成功，1がサービスエラー，2がサービス利用不可．すべてのコマンドが`--timeout S`を受け付ける．
 
 | コマンド | 説明 |

@@ -10,7 +10,7 @@
 
 ![](img/RCJO2025_OPL.png)
 
-# SOBITS Gazebo Worlds
+# SOBITS Sim Worlds
 
 <!-- Table of contents -->
 <details>
@@ -59,6 +59,11 @@
 
 A repository bundling multiple Gazebo Harmonic world files.
 It is structured so that furniture can be freely customized.
+
+> [!IMPORTANT]
+> The ROS package was renamed from `sobits_gazebo_worlds` to `sobits_sim_worlds` (it also exports USD and MJCF now).
+> In an existing workspace, delete `build/sobits_gazebo_worlds` and `install/sobits_gazebo_worlds` before rebuilding, or ROS keeps
+> finding the old package, and update the `GZ_SIM_RESOURCE_PATH` line that `install.sh` added to `~/.bashrc`.
 
 The following features are currently supported:
 
@@ -138,7 +143,7 @@ First prepare the following environment, then proceed to the installation step.
 
 2. Launch the [world.launch.py](launch/world.launch.py) launch file.
    ```sh
-   $ ros2 launch sobits_gazebo_worlds world.launch.py
+   $ ros2 launch sobits_sim_worlds world.launch.py
    ```
    This starts Gazebo.
 
@@ -151,7 +156,7 @@ First prepare the following environment, then proceed to the installation step.
 Using [random_world.launch.py](launch/random_world.launch.py), you can generate and launch a world that randomly places YCB objects and people on top of the fixed furniture base.
 
 ```sh
-$ ros2 launch sobits_gazebo_worlds random_world.launch.py
+$ ros2 launch sobits_sim_worlds random_world.launch.py
 ```
 
 The main arguments are as follows.
@@ -173,7 +178,7 @@ The main arguments are as follows.
 Example:
 
 ```sh
-$ ros2 launch sobits_gazebo_worlds random_world.launch.py \
+$ ros2 launch sobits_sim_worlds random_world.launch.py \
     object_count:=15 \
     human_count:=3 \
     seed:=42
@@ -182,7 +187,7 @@ $ ros2 launch sobits_gazebo_worlds random_world.launch.py \
 Example that saves the generated world:
 
 ```sh
-$ ros2 launch sobits_gazebo_worlds random_world.launch.py \
+$ ros2 launch sobits_sim_worlds random_world.launch.py \
     save_world:=true \
     output_world_name:=rcjo2025_version_1
 ```
@@ -192,7 +197,7 @@ In this case it is saved to `worlds/rcjo2025_version_1.world.xacro`.
 Example that spawns extra items from a GPSR command:
 
 ```sh
-$ ros2 launch sobits_gazebo_worlds random_world.launch.py \
+$ ros2 launch sobits_sim_worlds random_world.launch.py \
     task_command:="Grasp an apple on the tall table in the living room and place it on the shelf in study_room." \
     object_count:=15 \
     human_count:=2
@@ -204,7 +209,7 @@ Objects are added according to the `room_name#furniture_name` defined in the pla
 Example of a follow-type task:
 
 ```sh
-$ ros2 launch sobits_gazebo_worlds random_world.launch.py \
+$ ros2 launch sobits_sim_worlds random_world.launch.py \
     task_command:="Follow Alex in the bedroom." \
     object_count:=15
 ```
@@ -221,7 +226,7 @@ Available services:
 | Service | Type | Description |
 | --- | --- | --- |
 | `/random_world/regenerate` | `std_srvs/srv/Trigger` | Delete the current random objects and regenerate them |
-| `/sobits_gazebo_worlds/change_world` | `std_srvs/srv/Trigger` | Same behavior as `/random_world/regenerate` |
+| `/sobits_sim_worlds/change_world` | `std_srvs/srv/Trigger` | Same behavior as `/random_world/regenerate` |
 | `/random_world/clear` | `std_srvs/srv/Trigger` | Delete only the current random objects |
 
 Basic usage:
@@ -229,7 +234,7 @@ Basic usage:
 1. First launch a random world.
 
    ```sh
-   $ ros2 launch sobits_gazebo_worlds random_world.launch.py
+   $ ros2 launch sobits_sim_worlds random_world.launch.py
    ```
 
 2. Delete all random objects.
@@ -271,7 +276,7 @@ Main runtime parameters:
 
 > [!IMPORTANT]
 > This runtime-regeneration feature assumes that `random_world.launch.py` is running.
-> `ros2 launch sobit_home_bringup gz_minimal.launch.py` and `ros2 launch sobits_gazebo_worlds random_world.launch.py` both start Gazebo, so do not use them on the same simulation at the same time.
+> `ros2 launch sobit_home_bringup gz_minimal.launch.py` and `ros2 launch sobits_sim_worlds random_world.launch.py` both start Gazebo, so do not use them on the same simulation at the same time.
 
 > [!NOTE]
 > To use the same feature on the `gz_minimal.launch.py` side, you need to add bridges for `/world/<world_name>/create`, `/remove`, and `/control`, plus `random_world_manager.py`, against the existing Gazebo instance.
@@ -326,7 +331,7 @@ They are estimated automatically from the furniture's `model.sdf` and its pose i
 Launch with the YAML you created.
 
 ```sh
-$ ros2 launch sobits_gazebo_worlds random_world.launch.py \
+$ ros2 launch sobits_sim_worlds random_world.launch.py \
     base_world:=/home/rg-station-03/colcon_ws/src/sobits_gazebo_worlds/worlds/rcjo2025_arena.world.xacro \
     placement_config:=/home/rg-station-03/colcon_ws/src/sobits_gazebo_worlds/config/placement/rcjo2025_arena.yaml \
     object_count:=20 \
@@ -546,7 +551,7 @@ PhysX runs on the CPU by default (MBP broadphase): for one robot plus a few door
 
 ### Service Cheat-Sheet
 
-Run in the container as `ros2 run sobits_gazebo_worlds isaac_sim_control.py <command>`.
+Run in the container as `ros2 run sobits_sim_worlds isaac_sim_control.py <command>`.
 Exit codes: 0 ok, 1 service error, 2 service unavailable. Every command accepts `--timeout S`.
 
 | Command | Description |

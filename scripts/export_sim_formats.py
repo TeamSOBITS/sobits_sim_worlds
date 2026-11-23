@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export sobits_gazebo_worlds worlds/models to USD (Isaac Sim) and MJCF.
+"""Export sobits_sim_worlds worlds/models to USD (Isaac Sim) and MJCF.
 
 Expands each world xacro to SDF, then runs sdf2usd / sdf2mjcf as
 subprocesses (binaries from env SDF2USD_BIN / SDF2MJCF_BIN). If env

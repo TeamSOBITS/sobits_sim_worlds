@@ -9,7 +9,7 @@ from geometry_msgs.msg import Pose
 from ament_index_python.packages import get_package_share_directory
 
 
-SCRIPTS_DIR = os.path.join(get_package_share_directory('sobits_gazebo_worlds'), 'scripts')
+SCRIPTS_DIR = os.path.join(get_package_share_directory('sobits_sim_worlds'), 'scripts')
 if SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, SCRIPTS_DIR)
 
