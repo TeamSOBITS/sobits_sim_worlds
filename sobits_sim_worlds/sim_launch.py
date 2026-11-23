@@ -8,8 +8,6 @@ A robot describes itself in <robot>_bringup/launch/include/robot_arguments.py:
   optional:
   ROBOT_COORDS_Z          spawn height default (else DEFAULT_POSE)
   EMPTY_WORLD             (package, path) of its own world for world_model:=empty in Gazebo
-  RVIZ_CONFIGS            {'sim': file, 'real': file} under <package>/rviz, for enable_viz:=rviz when
-                          sobits_viz has no config for the robot
 
 and its launch files are one call each:
 
@@ -179,35 +177,24 @@ def robot_launch(context, robot, sim, extra=None):
 
 
 def viewer(context, robot, sim):
-    """Action of the enable_viz viewer (sobits_viz_<choice> with config/<robot_name>), or [] when empty.
-
-    A robot without a sobits_viz config can still get enable_viz:=rviz through its RVIZ_CONFIGS.
-    """
+    """Action of the enable_viz viewer (sobits_viz_<choice> with its config/<robot_name>), or [] when empty."""
     choice = arg(context, 'enable_viz').strip().lower()
     if not choice:
         return []
     if choice not in VIEWERS:
         raise RuntimeError(f"enable_viz must be {', '.join(VIEWERS)} or empty, not '{choice}'")
-    use_sim_time = sim != 'real'
     package = f'sobits_viz_{choice}'
     try:
-        has_config = os.path.isdir(os.path.join(get_package_share_directory(package), 'config',
-                                                robot.ROBOT_NAME))
+        config_dir = os.path.join(get_package_share_directory(package), 'config', robot.ROBOT_NAME)
     except PackageNotFoundError:
-        has_config = False
-    if has_config:
-        return [include(package, f'{choice}.launch.py', {
-            'robot_name': robot.ROBOT_NAME,
-            'use_sim_time': 'true' if use_sim_time else 'false',
-            'enable_tf_prefix': arg_bool(context, 'enable_tf_prefix'),
-        })]
-    configs = getattr(robot, 'RVIZ_CONFIGS', {})
-    if choice == 'rviz' and configs:
-        config = os.path.join(get_package_share_directory(_package(robot)), 'rviz',
-                              configs['real' if sim == 'real' else 'sim'])
-        return [Node(package='rviz2', executable='rviz2', output='screen', arguments=['-d', config],
-                     parameters=[{'use_sim_time': use_sim_time}])]
-    raise RuntimeError(f"enable_viz:={choice}: {package} has no config for {robot.ROBOT_NAME}")
+        raise RuntimeError(f'enable_viz:={choice}: {package} is not installed')
+    if not os.path.isdir(config_dir):
+        raise RuntimeError(f'enable_viz:={choice}: {package} has no config for {robot.ROBOT_NAME}')
+    return [include(package, f'{choice}.launch.py', {
+        'robot_name': robot.ROBOT_NAME,
+        'use_sim_time': 'false' if sim == 'real' else 'true',
+        'enable_tf_prefix': arg_bool(context, 'enable_tf_prefix'),
+    })]
 
 
 # ---------------------------------------------------------------- sim_minimal / real_minimal
