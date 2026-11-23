@@ -10,7 +10,7 @@ mujoco>=3.2              # tested 3.12
 numpy
 imageio
 
-# postprocess_usd.py, validate_usd.py, import_robot_assets.py and isaac_sim.py need pxr.
+# postprocess_usd.py, validate_usd.py and import_robot_assets.py need pxr (the Isaac Sim runner is in urdf2usd_ros).
 # Use the IsaacLab venv (Isaac Sim 6.1); do not add usd-core there, it shadows Isaac's pxr.
 # Outside it, `pip install usd-core` provides pxr for postprocess/validate.
 # Optional: newton + warp-lang (validate_usd.py Newton load check), defusedxml (import_robot_assets.py).

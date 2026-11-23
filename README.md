@@ -514,7 +514,7 @@ The export tools are not needed to run the worlds and use three Python environme
 | Environment | Scripts | Needs |
 | ------------- | ------------- | ------------- |
 | ROS python | `export_sim_formats.py`, `mujoco_scene.py`, `download_sim_assets.py`, `publish_sim_assets.py` | ROS Jazzy + `xacro`; `huggingface_hub` for download/publish |
-| IsaacLab venv | `postprocess_usd.py`, `validate_usd.py`, `import_robot_assets.py`, `isaac_sim.py` | `pxr` (Isaac Sim 6.1); optional `newton`, `warp-lang` |
+| IsaacLab venv | `postprocess_usd.py`, `validate_usd.py`, `import_robot_assets.py` (and the urdf2usd_ros Isaac runner) | `pxr` (Isaac Sim 6.1); optional `newton`, `warp-lang` |
 | any venv with MuJoCo | `validate_mjcf.py` | `mujoco`, `numpy`, `imageio` |
 | converters | `export_sim_formats.py` | `sdf2usd` (gz-usd, `SDF2USD_BIN`), `sdf2mjcf` (gz-mujoco with CoACD, `SDF2MJCF_BIN`) |
 
@@ -537,27 +537,14 @@ Isaac Sim 6.1 runs on the host, not in the ROS container. The container drives i
   ```
   Alternatively, pass `asset_root:=<host path to export>` to the launch file.
 - Assets from `scripts/download_sim_assets.py` (v0.4.0 or later for Isaac) or a local export.
-- `urdf2usd_ros` next to this package (`URDF2USD_ROS` overrides it); the runner imports its `utils/`.
 
 ### Start the Runner
 
-Start the runner by hand on the host and leave it running. It enables the ROS 2 bridge and `isaacsim.ros2.sim_control`, then idles.
-The default domain is 69 (not the shell's `ROS_DOMAIN_ID`), RMW is CycloneDDS, and the CycloneDDS URI is `sobit_home/cyclonedds_local.xml` (loopback).
+The runner lives in [urdf2usd_ros](https://github.com/TeamSOBITS/urdf2usd_ros) (`scripts/isaac_sim.sh`, see its README section *Isaac Sim runner*). Start it on the host and leave it running:
 
 ```sh
-$ scripts/isaac_sim.sh [--headless | --viewer] [--gpu-physics] [--off GRAPH,...] [--domain 69] [--rmw rmw_cyclonedds_cpp] [--cyclonedds-uri file://…]
-$ scripts/isaac_sim.sh --world export/usd/rcw2026_arena.usda --robot export/usd/robots/sobit_home/sobit_home.usd --pose -6 1.5 0 0 --play
+$ <src>/urdf2usd_ros/scripts/isaac_sim.sh --headless
 ```
-
-`--world` and `--robot` are for a quick host-only check without the container. The runner prints `READY …` when idle.
-`--viewer` keeps only the viewport (no Stage/Property/Console panels) and frames the camera on each spawned robot.
-PhysX runs on the CPU by default (MBP broadphase): for one robot plus a few door articulations the GPU pipeline's fixed cost dominates, measured 22 → 41 Hz `/clock` in the GUI with all sensors (RTX 3080 Ti), and the GPU articulation sleep stall cannot occur. `--gpu-physics` keeps GPU dynamics for learning workloads (many robots, tensor API). `--headless` also stops the hidden viewport from rendering.
-
-| Variable | Default | Description |
-| --- | --- | --- |
-| `ISAACSIM_PYTHON` | (unset) | Python with `isaacsim` installed. Takes precedence over `ISAACLAB_DIR`. |
-| `ISAACLAB_DIR` | `~/Documents/IsaacLab` | IsaacLab checkout whose `.venv` is used through `uv run --no-sync`. |
-| `URDF2USD_ROS` | `../urdf2usd_ros` | `urdf2usd_ros` checkout. |
 
 ### Service Cheat-Sheet
 
@@ -576,19 +563,6 @@ Exit codes: 0 ok, 1 service error, 2 service unavailable. Every command accepts 
 | `entities [--filter REGEX]` | List entity prim paths, filtered by a regex on the prim path. |
 
 `delete` and `reset` do not tear a robot down cleanly: its sensor writers and in-process controller_manager outlive the prim and keep re-authoring it, so a respawn under the same name fails. Reload the world instead (`isaac_minimal.launch.py` does).
-
-The runner adds a physics scene to every opened stage that has none on its root layer, and a `/clock` graph.
-On each spawned robot it rewrites the baked absolute `controllerConfig` path to the `<robot>_ros2_control.yaml` next to the USD.
-
-#### Performance notes
-
-Measured with `rcw2026_arena` + SOBIT HOME, all sensors, headless, RTX 3080 Ti, 20 cores (`/clock` Hz at a 1/60 s step,
-60 = real time). GPU PhysX: 24. CPU PhysX (default): 49; plus physics on the main thread (`numThreads=0`, default): 53.
-No gain from RT2 `retrace=0.1`, texture streaming off, or helper `frameSkipCount` (render products still render every
-frame, only publishing halves); asynchronous rendering stops the ROS graphs. What remains is per-sensor rendering
-(~12 ms/frame for five render products): switch off what a task does not need (`--off`, the launch's `enable_*` flags)
-or lower the resolutions in the descriptor. `--kit-arg=--/path=value`, `--cpu-threads N` and `--set GLOB:attr=value`
-are there for your own experiments.
 
 For the robot bringup command, see [Run on Isaac Sim](../sobit_home/README.md#run-on-isaac-sim) in the sobit_home README.
 

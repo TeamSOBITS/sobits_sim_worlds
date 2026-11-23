@@ -502,7 +502,7 @@ python3 scripts/download_sim_assets.py --formats usd,mjcf --robots sobit_home
 | 環境 | スクリプト | 必要なもの |
 | ------------- | ------------- | ------------- |
 | ROSのpython | `export_sim_formats.py`，`mujoco_scene.py`，`download_sim_assets.py`，`publish_sim_assets.py` | ROS Jazzy + `xacro`．download/publishには`huggingface_hub` |
-| IsaacLab venv | `postprocess_usd.py`，`validate_usd.py`，`import_robot_assets.py`，`isaac_sim.py` | `pxr`（Isaac Sim 6.1）．任意で`newton`，`warp-lang` |
+| IsaacLab venv | `postprocess_usd.py`，`validate_usd.py`，`import_robot_assets.py`（およびurdf2usd_rosのIsaacランナー） | `pxr`（Isaac Sim 6.1）．任意で`newton`，`warp-lang` |
 | MuJoCoを入れた任意のvenv | `validate_mjcf.py` | `mujoco`，`numpy`，`imageio` |
 | 変換器 | `export_sim_formats.py` | `sdf2usd`（gz-usd，`SDF2USD_BIN`），`sdf2mjcf`（CoACD付きgz-mujoco，`SDF2MJCF_BIN`） |
 
@@ -525,27 +525,14 @@ Isaac Sim 6.1はROSコンテナ内ではなくホスト上で動作する．コ�
   ```
   代わりに，launchへ`asset_root:=<ホスト上のexportのパス>`を渡してもよい．
 - アセットは`scripts/download_sim_assets.py`（Isaac向けにはv0.4.0以降）またはローカルの`export`を使う．
-- 本パッケージと同じ階層に`urdf2usd_ros`を置く（`URDF2USD_ROS`で変更可）．ランナーはその`utils/`をimportする．
 
 ### ランナーの起動
 
-ランナーはホストで手動起動し，そのまま起動したままにする．ROS 2ブリッジと`isaacsim.ros2.sim_control`を有効にしたあと，待機状態になる．
-既定のドメインは69（シェルの`ROS_DOMAIN_ID`ではない），RMWはCycloneDDS，CycloneDDSのURIは`sobit_home/cyclonedds_local.xml`（ループバック）．
+ランナーは[urdf2usd_ros](https://github.com/TeamSOBITS/urdf2usd_ros)にある（`scripts/isaac_sim.sh`，READMEの「Isaac Simランナー」の節を参照）．ホストで起動し，そのまま起動したままにする．
 
 ```sh
-$ scripts/isaac_sim.sh [--headless | --viewer] [--gpu-physics] [--off GRAPH,...] [--domain 69] [--rmw rmw_cyclonedds_cpp] [--cyclonedds-uri file://…]
-$ scripts/isaac_sim.sh --world export/usd/rcw2026_arena.usda --robot export/usd/robots/sobit_home/sobit_home.usd --pose -6 1.5 0 0 --play
+$ <src>/urdf2usd_ros/scripts/isaac_sim.sh --headless
 ```
-
-`--world`と`--robot`は，コンテナを使わずホストだけで動作を確認する場合に使う．待機状態になると`READY …`を表示する．
-`--viewer`はビューポートだけの最小ウィンドウにし（Stage／Property／Consoleなどのパネルを隠す），生成されたロボットにカメラを向ける．
-PhysXは既定でCPUで動く（MBPブロードフェーズ）．ロボット1台とドア数枚の規模ではGPUパイプラインの固定コストが支配的で，全センサ有効のGUIで`/clock`が22→41 Hzになった（RTX 3080 Ti）．GPUアーティキュレーションのスリープ停止も起きない．学習用途（多数のロボット，tensor API）では`--gpu-physics`でGPUダイナミクスに戻す．`--headless`では非表示ビューポートの描画も止める．
-
-| 変数 | 既定値 | 説明 |
-| --- | --- | --- |
-| `ISAACSIM_PYTHON` | （未設定） | `isaacsim`がインストールされたPython．`ISAACLAB_DIR`より優先される． |
-| `ISAACLAB_DIR` | `~/Documents/IsaacLab` | `.venv`を`uv run --no-sync`で使うIsaacLabのチェックアウト． |
-| `URDF2USD_ROS` | `../urdf2usd_ros` | `urdf2usd_ros`のチェックアウト． |
 
 ### サービス一覧
 
@@ -564,18 +551,6 @@ PhysXは既定でCPUで動く（MBPブロードフェーズ）．ロボット1�
 | `entities [--filter REGEX]` | エンティティのprimパスを一覧表示する．`--filter`はprimパスに対する正規表現． |
 
 `delete`と`reset`ではロボットを完全には片付けられない．センサのwriterとプロセス内のcontroller_managerがprimより長生きしてprimを書き戻すため，同名での再生成は失敗する．代わりにワールドを読み直す（`isaac_minimal.launch.py`はそうしている）．
-
-ランナーは，開いたすべてのステージにルートレイヤーで物理シーンがなければ物理シーンを追加し，`/clock`グラフも追加する．
-生成したロボットごとに，USDの隣の`<robot>_ros2_control.yaml`を指すように，焼き込まれた絶対パスの`controllerConfig`を書き換える．
-
-#### 性能メモ
-
-`rcw2026_arena`＋SOBIT HOME，全センサ，ヘッドレス，RTX 3080 Ti，20コアで計測（ステップ1/60 sでの`/clock` Hz，60が実時間）．
-GPU PhysX: 24．CPU PhysX（既定）: 49，さらに物理をメインスレッドに（`numThreads=0`，既定）: 53．
-RT2の`retrace=0.1`，テクスチャストリーミング無効，ヘルパの`frameSkipCount`（レンダプロダクトは毎フレーム描画され，配信だけ半減）は効果なし．
-非同期レンダリングはROSグラフが止まる．残るのはセンサ描画（レンダプロダクト5つで約12 ms/フレーム）なので，タスクに不要なものを
-`--off`や launch の`enable_*`で切るか，記述子の解像度を下げる．`--kit-arg=--/path=value`，`--cpu-threads N`，`--set GLOB:attr=value`は
-各自の実験用．
 
 ロボットの起動コマンドは，sobit_homeのREADMEの[Run on Isaac Sim](../sobit_home/README.md#run-on-isaac-sim)を参照すること．
 
