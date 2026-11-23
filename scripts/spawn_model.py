@@ -65,6 +65,13 @@ if __name__ == "__main__":
         help="Rotation around the Z axis in degrees (default: 0.0)",
     )
 
+    parser.add_argument(
+        "--world",
+        "-w",
+        default=None,
+        help="Gazebo world name (default: the running world)",
+    )
+
     args = parser.parse_args()
 
     target_pose = Pose()
@@ -89,6 +96,9 @@ if __name__ == "__main__":
             model_type=args.model_id,
             new_model_name=args.model_name,
             pose=target_pose,
+            world=args.world,
         )
     except subprocess.CalledProcessError as e:
-        print(f"Error executing Gazebo service: {e.stderr}")
+        sys.exit(f"Error executing Gazebo service: {e.stderr}")
+    except RuntimeError as e:
+        sys.exit(f"Error: {e}")

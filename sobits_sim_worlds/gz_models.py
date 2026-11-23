@@ -1,4 +1,7 @@
-"""Gazebo model helpers through the gz CLI: get a model pose, spawn and remove models."""
+"""Gazebo model helpers through the gz CLI: get a model pose, spawn and remove models.
+
+They act on the running Gazebo world; world=None finds it from its /world/<name>/create service.
+"""
 import math
 import re
 import subprocess
@@ -15,6 +18,15 @@ def quaternion_from_euler(roll: float, pitch: float, yaw: float) -> tuple[float,
             cr * sp * cy + sr * cp * sy,
             cr * cp * sy - sr * sp * cy,
             cr * cp * cy + sr * sp * sy)
+
+
+def current_world() -> str:
+    """Name of the running Gazebo world, read from its /world/<name>/create service."""
+    services = subprocess.run(["gz", "service", "-l"], capture_output=True, text=True, check=True).stdout
+    worlds = sorted(set(re.findall(r"^/world/([^/\s]+)/create$", services, re.M)))
+    if len(worlds) != 1:
+        raise RuntimeError(f"expected one running Gazebo world, found {worlds or 'none'}; give the world name (--world)")
+    return worlds[0]
 
 
 def get_model_pose_raw(target: str) -> list[float]:
@@ -65,56 +77,29 @@ def get_model_pose(target: str) -> Pose:
     return pose
 
 
-def spawn_model(model_type: str, new_model_name: str, pose: Pose) -> None:
-    req_string = (
-        f'name: "{new_model_name}" '
-        f'sdf_filename: "model://{model_type}" '
-        f"pose {{ "
-        f"  position {{ "
-        f"    x: {pose.position.x} "
-        f"    y: {pose.position.y} "
-        f"    z: {pose.position.z} "
-        f"  }} "
-        f"  orientation {{ "
-        f"    x: {pose.orientation.x} "
-        f"    y: {pose.orientation.y} "
-        f"    z: {pose.orientation.z} "
-        f"    w: {pose.orientation.w} "
-        f"  }} "
-        f"}}"
-    )
+def _world_service(world: str | None, service: str, reqtype: str, req: str) -> None:
+    """Call /world/<world>/<service> (gz.msgs.Boolean reply); raise unless Gazebo answers true.
 
-    command = [
-        "gz",        "service",
-        "-s",        "/world/rcw2026_arena/create",
-        "--reqtype", "gz.msgs.EntityFactory",
-        "--reptype", "gz.msgs.Boolean",
-        "--timeout", "2000",
-        "--req",     req_string,
-    ]
-
-    subprocess.run(command, capture_output=True, text=True, check=True)
-
-
-def remove_model(target: str) -> None:
-    req_string = f'name: "{target}" ' f"type: MODEL"
-
-    command = [
-        "gz",
-        "service",
-        "-s",
-        "/world/rcw2026_arena/remove",
-        "--reqtype",
-        "gz.msgs.Entity",
-        "--reptype",
-        "gz.msgs.Boolean",
-        "--timeout",
-        "2000",
-        "--req",
-        req_string,
-    ]
-
+    gz service exits 0 even when the call times out (e.g. a wrong world name), so the reply is checked.
+    """
+    world = world or current_world()
     result = subprocess.run(
-        command, capture_output=True, text=True, check=True
-    )
+        ["gz", "service", "-s", f"/world/{world}/{service}", "--reqtype", reqtype,
+         "--reptype", "gz.msgs.Boolean", "--timeout", "2000", "--req", req],
+        capture_output=True, text=True, check=True)
+    if "data: true" not in result.stdout:
+        reply = (result.stdout + result.stderr).strip() or "no reply"
+        raise RuntimeError(f"/world/{world}/{service} failed: {reply}")
+
+
+def spawn_model(model_type: str, new_model_name: str, pose: Pose, world: str | None = None) -> None:
+    p, q = pose.position, pose.orientation
+    _world_service(world, "create", "gz.msgs.EntityFactory",
+                   f'name: "{new_model_name}" sdf_filename: "model://{model_type}" '
+                   f"pose {{ position {{ x: {p.x} y: {p.y} z: {p.z} }} "
+                   f"orientation {{ x: {q.x} y: {q.y} z: {q.z} w: {q.w} }} }}")
+
+
+def remove_model(target: str, world: str | None = None) -> None:
+    _world_service(world, "remove", "gz.msgs.Entity", f'name: "{target}" type: MODEL')
     print(f"Successfully removed model: {target}")

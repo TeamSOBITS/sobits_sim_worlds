@@ -24,9 +24,18 @@ if __name__ == "__main__":
         help="Name of the model to remove from the Gazebo simulation.",
     )
 
+    parser.add_argument(
+        "--world",
+        "-w",
+        default=None,
+        help="Gazebo world name (default: the running world)",
+    )
+
     args = parser.parse_args()
 
     try:
-        remove_model(target=args.model_name)
+        remove_model(target=args.model_name, world=args.world)
     except subprocess.CalledProcessError as e:
-        print(f"Error executing Gazebo service: {e.stderr}")
+        sys.exit(f"Error executing Gazebo service: {e.stderr}")
+    except RuntimeError as e:
+        sys.exit(f"Error: {e}")
