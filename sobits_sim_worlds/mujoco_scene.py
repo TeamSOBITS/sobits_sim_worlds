@@ -101,6 +101,17 @@ def build(world_path, robot_path, pose, name, keyframe):
         src = robot.find(tag)
         if src is not None:
             scene.append(src)
+    # Clip planes scale with the model extent (24 m for an arena: near 0.24 m hid the hand cameras'
+    # fingers and held objects). A fixed extent gives near 0.01 m and far 100 m in every world.
+    vis = scene.find("visual")
+    if vis is None:
+        vis = ET.SubElement(scene, "visual")
+    vmap = vis.find("map")
+    if vmap is None:
+        vmap = ET.SubElement(vis, "map")
+    vmap.set("znear", "0.005")
+    vmap.set("zfar", "50")
+    ET.SubElement(scene, "statistic", extent="2")
     default = merge_defaults(robot, world)
     if default is not None:
         scene.append(default)
