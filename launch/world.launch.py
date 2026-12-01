@@ -6,6 +6,7 @@ arguments (see sobit_home_bringup/launch/include/gz_minimal.launch.py, the Gazeb
 
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
+from launch.actions import ExecuteProcess
 from launch.actions import IncludeLaunchDescription
 from launch.actions import OpaqueFunction
 from launch.actions import SetEnvironmentVariable
@@ -65,6 +66,15 @@ def generate_launch_description():
             ),
         ),
         DeclareLaunchArgument(
+            'server_node',
+            default_value='false',
+            description=(
+                'Run the server as ros_gz_sim gzserver (gz_server.launch.py) instead of gz sim: '
+                'it also serves simulation_interfaces (get/set_entity_state, spawn_entity, ...). '
+                'gz_args_extra is not used; the GUI attaches with gz sim -g unless headless.'
+            ),
+        ),
+        DeclareLaunchArgument(
             'bridge_world_services',
             default_value='true',
             description=(
@@ -109,14 +119,23 @@ def _launch_setup(context, *args, **kwargs):
     gz_args = ' '.join(
         part for part in (headless_flags, gz_args_extra, world_file) if part)
 
-    actions = [
-        IncludeLaunchDescription(
+    if LaunchConfiguration('server_node').perform(context).lower() in ('true', '1', 'yes'):
+        actions = [IncludeLaunchDescription(
             PythonLaunchDescriptionSource([os.path.join(
-                get_package_share_directory('ros_gz_sim'),
-                'launch', 'gz_sim.launch.py')]),
-            launch_arguments=[('gz_args', gz_args)],
-        )
-    ]
+                get_package_share_directory('ros_gz_sim'), 'launch', 'gz_server.launch.py')]),
+            launch_arguments=[('world_sdf_file', world_file)],
+        )]
+        if headless.lower() not in ('true', '1', 'yes'):
+            actions.append(ExecuteProcess(cmd=['gz', 'sim', '-g'], output='screen'))
+    else:
+        actions = [
+            IncludeLaunchDescription(
+                PythonLaunchDescriptionSource([os.path.join(
+                    get_package_share_directory('ros_gz_sim'),
+                    'launch', 'gz_sim.launch.py')]),
+                launch_arguments=[('gz_args', gz_args)],
+            )
+        ]
 
     if bridge_services.lower() in ('true', '1', 'yes'):
         actions.append(Node(
