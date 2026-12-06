@@ -50,12 +50,12 @@ chair:
   note: lab member; confirm it may be public
 
 chair_gray:
-  source: unknown
-  author: craftermame (committer)
+  source: own
+  author: craftermame
   license: unknown
   visibility: private
   confirmed: true
-  note: origin asked (re-exported glb, source metadata lost)
+  note: generated with Codex 3D; private until the generator's terms are checked
 
 dining_table:
   source: lab
@@ -418,20 +418,20 @@ sitting_arisumi:
   note: "3D scan of a real person (likeness): never public"
 
 sitting_man_young:
-  source: unknown
-  author: craftermame (committer)
+  source: own
+  author: craftermame
   license: unknown
   visibility: private
   confirmed: true
-  note: origin asked (re-exported glb, source metadata lost)
+  note: generated with Codex 3D; private until the generator's terms are checked
 
 sitting_woman:
-  source: unknown
-  author: craftermame (committer)
+  source: own
+  author: craftermame
   license: unknown
   visibility: private
   confirmed: true
-  note: origin asked (re-exported glb, source metadata lost)
+  note: generated with Codex 3D; private until the generator's terms are checked
 
 sofa_2_seats:
   source: sketchfab
@@ -472,12 +472,12 @@ spawn_point_marker:
   note: no author in model.config; assumed ours
 
 standing_man_casual:
-  source: unknown
-  author: craftermame (committer)
+  source: own
+  author: craftermame
   license: unknown
   visibility: private
   confirmed: true
-  note: origin asked (re-exported glb, source metadata lost)
+  note: generated with Codex 3D; private until the generator's terms are checked
 
 t-shirt_black:
   source: own
