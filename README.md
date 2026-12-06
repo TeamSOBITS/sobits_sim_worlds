@@ -512,7 +512,11 @@ worlds and their xacro macros (`worlds/include/`) stay in git. After cloning, be
 
 ```bash
 python3 scripts/download_models.py          # private models need team-sobits access (hf auth login)
+python3 scripts/download_models.py --public-only   # without team-sobits access
 ```
+
+Without access the private models are skipped with a warning (exit status 0); only `rcw2026_hri` and
+`restaurant` include them, and Gazebo loads those worlds without the missing people and chair.
 
 A new or changed model: add or update its entry in `config/model_assets.yaml` (source, author, licence,
 url/title for third-party models, visibility), check with `python3 scripts/check_model_assets.py

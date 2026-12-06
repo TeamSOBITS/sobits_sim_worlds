@@ -507,7 +507,11 @@ Worldとそのxacroマクロ（`worlds/include/`）はgitに残す．clone後，
 
 ```bash
 python3 scripts/download_models.py          # 非公開モデルはteam-sobitsへのアクセスが必要（hf auth login）
+python3 scripts/download_models.py --public-only   # team-sobitsへのアクセスがない場合
 ```
+
+アクセスがない場合，非公開モデルは警告を出してスキップされる（終了ステータス0）．それらを含むのは`rcw2026_hri`と
+`restaurant`のみで，Gazeboは欠けた人物・椅子なしでこれらのワールドを読み込む．
 
 モデルを追加・変更したら`config/model_assets.yaml`の項目（source・author・license・第三者モデルは
 url/title・visibility）を追加・更新し，`python3 scripts/check_model_assets.py --publishable`で確認してから

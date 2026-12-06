@@ -3,7 +3,9 @@
 
 Run once after cloning (and after model changes), before colcon build: git does not hold the models. Public models come from team-sobits/sobits_sim_assets without a token; private
 ones from team-sobits/sobits_sim_assets_private need access to the team-sobits organization
-(`hf auth login` or HF_TOKEN) and are skipped with a warning without it. Examples:
+(`hf auth login` or HF_TOKEN). Without it they are skipped with a warning and the exit status stays 0
+(the worlds that include them, rcw2026_hri and restaurant, load without those models), unless --models
+asked for one of them by name. Examples:
   python3 scripts/download_models.py
   python3 scripts/download_models.py --public-only
   python3 scripts/download_models.py --models rcw26_shelf owada_standing
@@ -43,9 +45,11 @@ def main(argv=None):
         try:  # snapshot_download into an existing local_dir does not fail on a repo it cannot reach
             remote = HfApi().list_repo_files(repo, repo_type='dataset', revision=args.revision)
         except (RepositoryNotFoundError, GatedRepoError, HfHubHTTPError) as exc:
-            failed += len(names)
+            optional = visibility == 'private' and not args.models  # non-members get everything else
+            failed += 0 if optional else len(names)
             print(f'warning: {repo}: {type(exc).__name__}; {len(names)} {visibility} models missing'
-                  + (' (needs team-sobits access: `hf auth login` or HF_TOKEN)' if visibility == 'private' else ''),
+                  + (' (needs team-sobits access: `hf auth login` or HF_TOKEN; '
+                     'use --public-only to skip them)' if visibility == 'private' else ''),
                   file=sys.stderr)
             continue
         files = list(filter_repo_objects(remote, allow_patterns=pats))
