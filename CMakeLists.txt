@@ -36,6 +36,9 @@ if(BUILD_TESTING)
   # comment the line when a copyright and license is added to all source files
   set(ament_cmake_copyright_FOUND TRUE)
   ament_lint_auto_find_test_dependencies()
+
+  find_package(ament_cmake_pytest REQUIRED)
+  ament_add_pytest_test(test_package_layout test/test_package_layout.py TIMEOUT 120)
 endif()
 
 ament_package()
