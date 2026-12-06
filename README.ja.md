@@ -361,7 +361,7 @@ WorldファイルはXacro（`.world.xacro`）として[worlds/](worlds/)に，�
 ランダム配置launchのベースWorldとして渡すこともできる．モデルは2系統に分かれる．
 
 - **レガシー/共有モデル**（接頭辞なし）：`long_table`・`tall_table`・`dining_table`・
-  `shelf`・`sofa`・`bed`・`kachaka_shelf`など．従来のアリーナやランダム配置システムで使用．
+  `shelf`・`bed`・`kachaka_shelf`など．従来のアリーナやランダム配置システムで使用．
 - **実物家具GLBモデル**（`rcw26_*`）：実寸にスケールした埋め込みテクスチャのGLBメッシュ．
   下記参照．
 
@@ -382,7 +382,7 @@ WorldファイルはXacro（`.world.xacro`）として[worlds/](worlds/)に，�
 補足:
 
 - 家具面が`box`形状として定義されている場合は，自動でサイズ推定される
-- `sofa` / `bed` / `kachaka_shelf`のような一部mesh家具は，人スポーン用に保守的なfootprintを内部で使用している
+- ソファ（`aws_robomaker_residential_SofaB_01`）/ `bed` / `kachaka_shelf`のような一部mesh家具は，人スポーン用に保守的なfootprintを内部で使用している
 
 ### 新しいGLB家具モデルの追加
 
@@ -491,7 +491,7 @@ python3 scripts/download_sim_assets.py --formats usd,mjcf --robots sobit_home
 `WARNING: <model> link <link>: mass without <inertia>; identity tensor assumed`を表示する
 （sdformatは各軸1 kg m^2の単位テンソルを使うため，Gazebo・Isaac・MuJoCoいずれでも非現実的な
 挙動になる）．`<inertial>`自体がないリンクにも同様に警告する．現在の該当モデルは
-`book_shelf`，`chair`，`sofa`，`wrc_long_table`，`wrc_tall_table`（慣性なし），
+`book_shelf`，`chair`，`wrc_long_table`，`wrc_tall_table`（慣性なし），
 `rcw26_door`（`door_link`．`hinge_link`は`<inertial>`なし），`floor_plane`．対処は
 各モデルの`model.sdf`に`<inertia>`を記述すること．
 

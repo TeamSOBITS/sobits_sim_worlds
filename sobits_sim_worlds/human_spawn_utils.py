@@ -17,7 +17,7 @@ FLOOR_MODEL_URI = 'model://floor_plane'
 FRAME_MODEL_URIS = {'model://rcjo2025_frame'}
 
 MODEL_FOOTPRINT_OVERRIDES = {
-    'sofa': [(0.0, 0.0, 0.95, 0.95, 0.0)],
+    'aws_robomaker_residential_SofaB_01': [(0.0, 0.0, 0.95, 0.95, 0.0)],
     'bed': [(0.0, 0.0, 1.40, 2.10, 0.0)],
     'kachaka_shelf': [(0.0, 0.22, 0.46, 0.44, 0.0)],
 }

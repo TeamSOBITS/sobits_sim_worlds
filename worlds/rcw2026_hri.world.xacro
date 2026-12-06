@@ -180,7 +180,7 @@
 
     <include>
       <name>sofa</name>
-      <uri>model://sofa</uri>
+      <uri>model://aws_robomaker_residential_SofaB_01</uri>
       <static>1</static>
       <pose>-0.57557 0.5 0 0 0 1.54078</pose>
     </include>

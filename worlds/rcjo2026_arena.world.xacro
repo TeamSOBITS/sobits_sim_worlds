@@ -262,14 +262,14 @@
 
     <include>
       <name>couch_left</name>
-      <uri>model://sofa</uri>
+      <uri>model://aws_robomaker_residential_SofaB_01</uri>
       <static>1</static>
       <pose relative_to=''>-3.35 -2.75 0.0 0.0 0.0 0.0</pose>
     </include>
 
     <include>
       <name>couch_right</name>
-      <uri>model://sofa</uri>
+      <uri>model://aws_robomaker_residential_SofaB_01</uri>
       <static>1</static>
       <pose relative_to=''>-3.35 -1.75 0.0 0.0 0.0 0.0</pose>
     </include>
