@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Upload export/ (USD, MJCF, SDF, robots) to a Hugging Face dataset repo.
 
-Writes export/MANIFEST.json first. Token: env HF_TOKEN or the hf cache.
+Writes export/MANIFEST.json first. Token: env HF_TOKEN or the hf cache. The upload only adds and
+replaces files; --prune also deletes the dataset's files of the published formats that the export no
+longer has (worlds or models removed), never robots or the Gazebo models (models/, publish_models.py).
 Example:
-  python3 scripts/publish_sim_assets.py --tag v1 --dry-run
+  python3 scripts/publish_sim_assets.py --tag v1 --prune --dry-run
 """
 import argparse
 import datetime
@@ -12,7 +14,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from huggingface_hub import HfApi, get_token
+from huggingface_hub import CommitOperationDelete, HfApi, get_token
 from huggingface_hub.utils import filter_repo_objects
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the sobits_sim_worlds package of this source tree
@@ -56,6 +58,13 @@ def select_files(export, allow, ignore):
         files, allow_patterns=allow, ignore_patterns=ignore))
 
 
+def stale_files(remote, files, allow, ignore):
+    """Dataset files within the upload patterns that the export no longer has; robots are never stale."""
+    keep = set(files) | {sim_assets.MANIFEST, 'README.md'}  # both written just before the upload
+    return sorted(f for f in filter_repo_objects(remote, allow_patterns=allow, ignore_patterns=ignore)
+                  if f not in keep and not f.startswith('robots/') and '/robots/' not in f)
+
+
 def build_manifest(export, files):
     robots = {}
     for f in files:
@@ -97,6 +106,8 @@ def main(argv=None):
     ap.add_argument('--dry-run', action='store_true',
                     help='list files and sizes; no manifest, no upload')
     ap.add_argument('--formats', default='usd,mjcf')
+    ap.add_argument('--prune', action='store_true',
+                    help='delete dataset files of the published formats missing from the export')
     ap.add_argument('--robots', nargs='+', metavar='NAME',
                     help='only these robots (default: all in export/robots)')
     args = ap.parse_args(argv)
@@ -122,6 +133,17 @@ def main(argv=None):
     print('%d files, %.1f MB -> %s' % (
         len(files), manifest['total_bytes'] / 1e6, args.repo_id))
     print(json.dumps(manifest, indent=2))
+    stale = []
+    if args.prune:
+        try:
+            remote = HfApi(token=get_token()).list_repo_files(args.repo_id, repo_type='dataset')
+        except Exception as exc:  # a new repo has nothing to prune
+            print('prune: cannot list %s (%s)' % (args.repo_id, type(exc).__name__))
+            remote = []
+        stale = stale_files(remote, files, allow, ignore)
+        for f in stale:
+            print('    prune  %s' % f)
+        print('%d stale files to delete' % len(stale))
     if args.dry_run:
         return 0
 
@@ -136,6 +158,10 @@ def main(argv=None):
     api.upload_large_folder(
         repo_id=args.repo_id, repo_type='dataset', folder_path=export,
         allow_patterns=allow, ignore_patterns=ignore)  # the same filter as select_files, not one pattern per file
+    if stale:
+        api.create_commit(
+            repo_id=args.repo_id, repo_type='dataset', commit_message='prune %d files no longer exported' % len(stale),
+            operations=[CommitOperationDelete(path_in_repo=f) for f in stale])
     if args.tag:
         api.create_tag(args.repo_id, tag=args.tag, repo_type='dataset')
     print('uploaded: https://huggingface.co/datasets/%s' % args.repo_id)
