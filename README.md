@@ -8,7 +8,7 @@
 [![Issues][issues-shield]][issues-url]
 [![License][license-shield]][license-url]
 
-![](img/RCJO2025_OPL.png)
+![sobits_sim_worlds: the same world in Gazebo, Isaac Sim and MuJoCo](img/sim_worlds_overview.jpg)
 
 # SOBITS Sim Worlds
 
@@ -48,6 +48,8 @@
         <li><a href="#adding-a-new-glb-furniture-model">Adding a New GLB Furniture Model</a></li>
       </ul>
     </li>
+    <li><a href="#exporting-to-usd-isaac-sim-and-mjcf-mujoco">Exporting to USD (Isaac Sim) and MJCF (MuJoCo)</a></li>
+    <li><a href="#isaac-sim">Isaac Sim</a></li>
     <li><a href="#milestones">Milestones</a></li>
     <li><a href="#references">References</a></li>
    </ol>
@@ -57,8 +59,28 @@
 <!-- Repository overview -->
 ## Overview
 
-A repository bundling multiple Gazebo Harmonic world files.
-It is structured so that furniture can be freely customized.
+Simulation worlds and furniture models for the SOBITS robots, written once and used in three simulators.
+The worlds are xacro files (`worlds/*.world.xacro`) built from Gazebo models (`models/`). Gazebo Harmonic runs them directly;
+`scripts/export_sim_formats.py` converts the same worlds and models to USD for Isaac Sim and MJCF for MuJoCo. The picture above
+is one arena rendered by all three from the same camera pose.
+
+| Simulator | Format | Where it comes from |
+| --- | --- | --- |
+| Gazebo Harmonic | SDF | `worlds/*.world.xacro`, expanded at launch (`world.launch.py`) |
+| Isaac Sim 6.1 | USD | `export/usd/` (`export_sim_formats.py` + `postprocess_usd.py`) |
+| MuJoCo 3.8 | MJCF | `export/mjcf/` (`export_sim_formats.py`), merged with the robot at launch (`mujoco_scene.py`) |
+
+The robot bringups (sobit_home, sobit_light, sobit_pro) share one launch layer, [sobits_sim_worlds.sim_launch](sobits_sim_worlds/sim_launch.py),
+so switching simulators is one argument; world, spawn pose and sensor flags keep their names:
+
+```bash
+ros2 launch sobit_light_bringup sim_minimal.launch.py simulator:=gz     world_model:=rcw2026_arena   # or isaac, mujoco
+```
+
+The tools of every simulator find models the same way (`sobits_sim_worlds/sdf_models.py`: `model://` and Gazebo Fuel URLs).
+`models/` and `export/` are not in git: [team-sobits/sobits_sim_assets](https://huggingface.co/datasets/team-sobits/sobits_sim_assets)
+holds them (`scripts/download_models.py`, `scripts/download_sim_assets.py`), with each model's origin and licence in
+`config/model_assets.yaml`.
 
 > [!IMPORTANT]
 > The ROS package was renamed from `sobits_gazebo_worlds` to `sobits_sim_worlds` (it also exports USD and MJCF now).
@@ -68,6 +90,8 @@ It is structured so that furniture can be freely customized.
 
 The following features are currently supported:
 
+- One world source for Gazebo (SDF), Isaac Sim (USD) and MuJoCo (MJCF), and one `sim_minimal` launch per robot for all three
+- Xacro arguments per world (`world_args`, e.g. who sits on each seat of rcw2026_hri)
 - Launching worlds with fixed furniture layouts
 - Random placement of YCB objects
 - Placement-surface configuration via YAML

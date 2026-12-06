@@ -8,7 +8,7 @@
 [![Issues][issues-shield]][issues-url]
 [![License][license-shield]][license-url]
 
-![](img/RCJO2025_OPL.png)
+![sobits_sim_worlds：同じワールドをGazebo・Isaac Sim・MuJoCoで表示](img/sim_worlds_overview.jpg)
 
 # SOBITS Sim Worlds
 
@@ -48,6 +48,8 @@
         <li><a href="#新しいglb家具モデルの追加">新しいGLB家具モデルの追加</a></li>
       </ul>
     </li>
+    <li><a href="#usdisaac-simmjcfmujocoへのエクスポート">USD（Isaac Sim）・MJCF（MuJoCo）へのエクスポート</a></li>
+    <li><a href="#isaac-sim">Isaac Sim</a></li>
     <li><a href="#マイルストーン">マイルストーン</a></li>
     <li><a href="#参考文献">参考文献</a></li>
    </ol>
@@ -57,8 +59,27 @@
 <!--レポジトリの概要-->
 ## 概要
 
-Gazebo Harmonicのワールドファイルを複数含んだリポジトリ．
-特に，家具を自由にカスタマイズできるような構成となっている．
+SOBITSロボット用のシミュレーションワールドと家具モデル．一度書いたワールドを3つのシミュレータで使う．
+ワールドはGazeboモデル（`models/`）で組んだxacroファイル（`worlds/*.world.xacro`）である．Gazebo Harmonicはそのまま実行し，
+`scripts/export_sim_formats.py`が同じワールドとモデルをIsaac Sim用のUSDとMuJoCo用のMJCFに変換する．上の画像は1つのアリーナを
+3つのシミュレータで同じカメラ姿勢から描画したもの．
+
+| シミュレータ | 形式 | 出所 |
+| --- | --- | --- |
+| Gazebo Harmonic | SDF | `worlds/*.world.xacro`（起動時に展開，`world.launch.py`） |
+| Isaac Sim 6.1 | USD | `export/usd/`（`export_sim_formats.py`＋`postprocess_usd.py`） |
+| MuJoCo 3.8 | MJCF | `export/mjcf/`（`export_sim_formats.py`）．起動時にロボットと結合（`mujoco_scene.py`） |
+
+ロボットのbringup（sobit_home，sobit_light，sobit_pro）は共通のlaunch層[sobits_sim_worlds.sim_launch](sobits_sim_worlds/sim_launch.py)を
+使うため，シミュレータの切り替えは引数1つで済み，ワールド・スポーン姿勢・センサフラグの名前は変わらない：
+
+```bash
+ros2 launch sobit_light_bringup sim_minimal.launch.py simulator:=gz     world_model:=rcw2026_arena   # isaac，mujocoも可
+```
+
+どのシミュレータのツールも同じ方法でモデルを探す（`sobits_sim_worlds/sdf_models.py`：`model://`とGazebo FuelのURL）．
+`models/`と`export/`はgitに含めず，[team-sobits/sobits_sim_assets](https://huggingface.co/datasets/team-sobits/sobits_sim_assets)に置く
+（`scripts/download_models.py`，`scripts/download_sim_assets.py`）．各モデルの出所とライセンスは`config/model_assets.yaml`に記載．
 
 > [!IMPORTANT]
 > ROSパッケージ名を`sobits_gazebo_worlds`から`sobits_sim_worlds`に変更した（USD・MJCFへのエクスポートも行うため）．
@@ -68,6 +89,8 @@ Gazebo Harmonicのワールドファイルを複数含んだリポジトリ．
 
 現在は以下の機能に対応している．
 
+- Gazebo（SDF）・Isaac Sim（USD）・MuJoCo（MJCF）で共通のワールドと，3つ全てに使えるロボットごとの`sim_minimal`
+- ワールドごとのxacro引数（`world_args`．例：rcw2026_hriの各席に座る人）
 - 固定の家具レイアウトを持つWorldの起動
 - YCB物体のランダム配置
 - YAMLによる配置面設定
