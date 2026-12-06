@@ -468,10 +468,10 @@ python3 scripts/publish_sim_assets.py --tag v1      # HF_TOKENまたは`hf auth 
 ダウンロードは`--formats usd,mjcf,sdf`，`--worlds`，`--models`で絞り込め，`--revision`（ブランチ/タグ）と
 `--force`も指定できる．公開リポジトリならトークン不要．
 
-**モデルのメッシュ**　gitにはモデルの`model.sdf`／`model.config`のみを置き，メッシュとテクスチャ
-（glb・dae・obj・stl・pngなど）はHugging Faceに置く．`config/model_assets.yaml`に従い，公開モデルは
-`team-sobits/sobits_sim_assets`，非公開モデル（人物スキャン，ライセンス不明のもの）は
-`team-sobits/sobits_sim_assets_private`に入る．clone後，`colcon build`の前に実行する．
+**モデル**　モデルフォルダ（`models/<model>/`：SDF・config・メッシュ・テクスチャ）はgitに置かず
+Hugging Faceに置く．`config/model_assets.yaml`に従い，公開モデルは`team-sobits/sobits_sim_assets`，
+非公開モデル（人物スキャン，ライセンス不明のもの）は`team-sobits/sobits_sim_assets_private`に入る．
+Worldとそのxacroマクロ（`worlds/include/`）はgitに残す．clone後，`colcon build`の前に実行する．
 
 ```bash
 python3 scripts/download_models.py          # 非公開モデルはteam-sobitsへのアクセスが必要（hf auth login）

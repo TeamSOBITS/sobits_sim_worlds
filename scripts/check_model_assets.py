@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Check config/model_assets.yaml against models/: every model has an entry and every entry a model.
 
-Errors (exit 1): a model without an entry, an entry without a model, a missing field or a bad value,
-a public entry whose licence is unknown. Entries with confirmed: false are listed; with --publishable
-they are errors too (the publisher runs this before an upload).
+Errors (exit 1): a model without an entry, a missing field or a bad value, a public entry whose licence
+is unknown. Unconfirmed entries and entries whose model is not in models/ (not downloaded yet, or
+deleted) are listed; with --publishable they are errors too (the publisher runs this before an upload,
+and an upload makes the Hub match models/).
 
   python3 scripts/check_model_assets.py [--publishable]
 """
@@ -29,8 +30,9 @@ def problems(entries, models, publishable=False):
     errors, pending = [], []
     for m in sorted(set(models) - set(entries)):
         errors.append(f'{m}: model without an entry in {MANIFEST.name}')
-    for m in sorted(set(entries) - set(models)):
-        errors.append(f'{m}: entry without a model in models/')
+    for m in sorted(set(entries) - set(models)):  # publishing mirrors models/: a missing model would be deleted
+        (errors if publishable else pending).append(
+            f'{m}: entry without a model in models/ (deleted, or not downloaded: scripts/download_models.py)')
     for m, e in sorted(entries.items()):
         e = e or {}
         errors += [f'{m}: missing {k}' for k in REQUIRED if k not in e]
@@ -49,7 +51,8 @@ def problems(entries, models, publishable=False):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--publishable', action='store_true', help='unconfirmed entries are errors')
+    ap.add_argument('--publishable', action='store_true',
+                    help='unconfirmed entries and models missing from models/ are errors')
     args = ap.parse_args(argv)
     entries = load()
     models = [p.name for p in MODELS.iterdir() if p.is_dir()] if MODELS.is_dir() else list(entries)

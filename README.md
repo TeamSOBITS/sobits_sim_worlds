@@ -472,10 +472,10 @@ python3 scripts/publish_sim_assets.py --tag v1      # needs HF_TOKEN or `hf auth
 
 Both default to the dataset `team-sobits/sobits_sim_assets` (`--repo-id`).
 
-**Model meshes.** git holds the models' `model.sdf` / `model.config` only; their meshes and textures
-(glb, dae, obj, stl, png, ...) are on Hugging Face, public models in `team-sobits/sobits_sim_assets`,
-private ones (scans of people, models of unclear licence) in `team-sobits/sobits_sim_assets_private`,
-as `config/model_assets.yaml` says. After cloning, before `colcon build`:
+**Models.** The model folders (`models/<model>/`: SDF, config, meshes, textures) are not in git; they are
+on Hugging Face, public models in `team-sobits/sobits_sim_assets`, private ones (scans of people, models
+of unclear licence) in `team-sobits/sobits_sim_assets_private`, as `config/model_assets.yaml` says. The
+worlds and their xacro macros (`worlds/include/`) stay in git. After cloning, before `colcon build`:
 
 ```bash
 python3 scripts/download_models.py          # private models need team-sobits access (hf auth login)

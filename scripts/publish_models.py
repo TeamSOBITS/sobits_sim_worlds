@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Upload the Gazebo models' meshes and textures to Hugging Face, public and private apart.
+"""Upload the Gazebo models (models/<model>/) to Hugging Face, public and private apart.
 
 config/model_assets.yaml decides the repo of each model: visibility public goes to
 team-sobits/sobits_sim_assets, private to team-sobits/sobits_sim_assets_private, both under
@@ -7,7 +7,7 @@ models/<model>/ with a models_attribution.md generated from the manifest. The re
 match models/ here: files of models that were deleted or changed visibility are removed from it.
 Refuses to run while check_model_assets.py --publishable reports errors.
 
-SDF and config files stay in git; scripts/download_models.py brings the meshes back.
+git keeps only models/README.md; scripts/download_models.py brings the models back.
 Token: env HF_TOKEN or the hf cache. Example:
   python3 scripts/publish_models.py --dry-run
 """
@@ -34,8 +34,8 @@ def attribution(entries, visibility):
     lines = [f'# Model attribution ({visibility})', '',
              'Generated from config/model_assets.yaml of '
              f'[sobits_sim_worlds](https://github.com/TeamSOBITS/sobits_gazebo_worlds) at {sha}. '
-             'Files under models/<model>/ are the meshes and textures of the Gazebo models; '
-             'their SDF lives in the GitHub repository.', '',
+             'models/<model>/ holds each Gazebo model (SDF, meshes, textures); '
+             'the worlds that use them live in the GitHub repository.', '',
              '| Model | Title | Author | Licence | Source | Changes |',
              '|---|---|---|---|---|---|']
     for name, e in sorted(entries.items(), key=lambda kv: kv[0].lower()):
@@ -52,7 +52,7 @@ def attribution(entries, visibility):
 def plan(entries, models_dir):
     """{repo_id: [paths relative to the package]} of the model files to upload."""
     out = {repo: [] for repo in sim_assets.MODEL_REPOS.values()}
-    for model, files in sim_assets.model_asset_files(models_dir).items():
+    for model, files in sim_assets.model_files(models_dir).items():
         repo = sim_assets.MODEL_REPOS[entries[model]['visibility']]
         out[repo] += ['models/' + f for f in files]
     return out

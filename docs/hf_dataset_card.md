@@ -16,8 +16,8 @@ tags:
 RoboCup@Home arena worlds and furniture models from
 [sobits_sim_worlds](https://github.com/TeamSOBITS/sobits_gazebo_worlds), exported from SDF to
 **USD** (NVIDIA Isaac Sim 5.0–6.1) and **MJCF** (MuJoCo 3.x, lerobot/gym-hil range `<3.9`).
-Besides the generated files, `models/` holds the meshes and textures of the public Gazebo models (their
-SDF lives in the GitHub repository; `scripts/download_models.py` puts them back into a checkout).
+Besides the generated files, `models/` holds the public Gazebo models themselves (SDF and meshes; the
+worlds live in the GitHub repository, and `scripts/download_models.py` puts the models into a checkout).
 
 ## Layout
 
@@ -32,7 +32,7 @@ usd/robots/<robot>/<robot>.usd   robot wrapper stage (+ <robot>/ package dir: pa
 usd/robots/<robot>/<robot>_ros2_control.yaml   controller_manager config of the USD's ROS2_Control graph
 mjcf/robots/<robot>/<robot>.xml  robot MJCF
 robots/<robot>.json              robot provenance (see Robots)
-models/<model>/                  meshes / textures of the public Gazebo models (sources, not generated)
+models/<model>/                  public Gazebo models: model.sdf, model.config, meshes (sources, not generated)
 models_attribution.md            origin, author and licence of each of those models
 MANIFEST.json                    date, source commits (sobits_sim_worlds, gz-usd, gz-mujoco), counts, robots
 ```

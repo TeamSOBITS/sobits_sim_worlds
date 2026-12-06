@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Download the Gazebo models' meshes and textures from Hugging Face into models/.
+"""Download the Gazebo models from Hugging Face into models/.
 
-Run once after cloning (and after pulling model changes), before colcon build: git holds the models'
-SDF and config only. Public models come from team-sobits/sobits_sim_assets without a token; private
+Run once after cloning (and after model changes), before colcon build: git does not hold the models. Public models come from team-sobits/sobits_sim_assets without a token; private
 ones from team-sobits/sobits_sim_assets_private need access to the team-sobits organization
 (`hf auth login` or HF_TOKEN) and are skipped with a warning without it. Examples:
   python3 scripts/download_models.py
@@ -46,7 +45,7 @@ def main(argv=None):
             remote = HfApi().list_repo_files(repo, repo_type='dataset', revision=args.revision)
         except (RepositoryNotFoundError, GatedRepoError, HfHubHTTPError) as exc:
             failed += len(names)
-            print(f'warning: {repo}: {type(exc).__name__}; {len(names)} {visibility} models without meshes'
+            print(f'warning: {repo}: {type(exc).__name__}; {len(names)} {visibility} models missing'
                   + (' (needs team-sobits access: `hf auth login` or HF_TOKEN)' if visibility == 'private' else ''),
                   file=sys.stderr)
             continue
@@ -54,8 +53,8 @@ def main(argv=None):
         snapshot_download(repo_id=repo, repo_type='dataset', revision=args.revision,
                           local_dir=sim_assets.PKG, allow_patterns=pats, force_download=args.force)
         print(f'{repo}: {len(files)} files of {len({f.split("/")[1] for f in files})} {visibility} models')
-    have = sim_assets.model_asset_files()
-    print('models/: %d models with meshes or textures, %.1f MB' % (
+    have = sim_assets.model_files()
+    print('models/: %d models, %.1f MB' % (
         len(have), sum((sim_assets.MODELS_DIR / f).stat().st_size for fs in have.values() for f in fs) / 1e6))
     return 1 if failed else 0
 
