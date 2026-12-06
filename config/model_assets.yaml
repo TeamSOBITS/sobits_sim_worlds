@@ -169,14 +169,6 @@ person_sitting:
   confirmed: false
   note: confirm whether it is a scan of a real person
 
-pick_and_place_challenge_frame:
-  source: lab
-  author: DaiyoHamachi
-  license: BSD-3-Clause
-  visibility: public
-  confirmed: false
-  note: lab member; confirm it may be public
-
 pile_of_clothes:
   source: own
   author: Team SOBITS
