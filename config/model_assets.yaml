@@ -30,16 +30,16 @@ book_shelf:
   author: OnoFumiya
   license: BSD-3-Clause
   visibility: public
-  confirmed: false
-  note: lab member; confirm it may be public
+  confirmed: true
+  note: lab member; not a copy of tmc_wrs_gz / AWS models; licence = package licence
 
 chair:
   source: lab
   author: OnoFumiya
   license: BSD-3-Clause
   visibility: public
-  confirmed: false
-  note: lab member; confirm it may be public
+  confirmed: true
+  note: lab member; not a copy of tmc_wrs_gz / AWS models; licence = package licence
 
 chair_gray:
   source: own
@@ -54,8 +54,8 @@ dining_table:
   author: OnoFumiya
   license: BSD-3-Clause
   visibility: public
-  confirmed: false
-  note: lab member; confirm it may be public
+  confirmed: true
+  note: lab member; not a copy of tmc_wrs_gz / AWS models; licence = package licence
 
 dishwasher:
   source: own
@@ -150,8 +150,8 @@ person_sitting:
   author: unknown
   license: unknown
   visibility: private
-  confirmed: false
-  note: confirm whether it is a scan of a real person
+  confirmed: true
+  note: possibly a scan of a real person, so private (team-sobits/sobits_sim_assets_private)
 
 pile_of_clothes:
   source: own
@@ -358,8 +358,8 @@ shelf:
   author: OnoFumiya
   license: BSD-3-Clause
   visibility: public
-  confirmed: false
-  note: lab member; confirm it may be public
+  confirmed: true
+  note: lab member; not a copy of tmc_wrs_gz / AWS models; licence = package licence
 
 sitting_arisumi:
   source: own
@@ -460,8 +460,8 @@ trash_box:
   author: OnoFumiya
   license: BSD-3-Clause
   visibility: public
-  confirmed: false
-  note: lab member; confirm it may be public
+  confirmed: true
+  note: lab member; not a copy of tmc_wrs_gz / AWS models; licence = package licence
 
 uema_sitting:
   source: own
