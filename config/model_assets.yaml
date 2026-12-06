@@ -263,15 +263,6 @@ pile_of_clothes:
   confirmed: true
   note: licence = package licence (BSD-3-Clause)
 
-pine_tree:
-  source: fuel
-  author: OpenRobotics
-  title: Pine Tree
-  license: CC0-1.0
-  url: "https://app.gazebosim.org/OpenRobotics/fuel/models/Pine%20Tree"
-  visibility: public
-  confirmed: true
-
 pnp_challenge_frame:
   source: lab
   author: DaiyoHamachi
@@ -541,24 +532,6 @@ standing_man_casual:
   visibility: private
   confirmed: true
   note: origin asked (re-exported glb, source metadata lost)
-
-stop_light:
-  source: fuel
-  author: OpenRobotics
-  title: Stop light
-  license: CC0-1.0
-  url: "https://app.gazebosim.org/OpenRobotics/fuel/models/Stop%20light"
-  visibility: public
-  confirmed: true
-
-stop_light_post:
-  source: fuel
-  author: OpenRobotics
-  title: Stop light post
-  license: CC0-1.0
-  url: "https://app.gazebosim.org/OpenRobotics/fuel/models/Stop%20light%20post"
-  visibility: public
-  confirmed: true
 
 t-shirt_black:
   source: own
