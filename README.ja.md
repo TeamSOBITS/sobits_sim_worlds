@@ -82,7 +82,7 @@ ros2 launch sobit_light_bringup sim_minimal.launch.py simulator:=gz     world_mo
 （`scripts/download_models.py`，`scripts/download_sim_assets.py`）．各モデルの出所とライセンスは`config/model_assets.yaml`に記載．
 
 > [!IMPORTANT]
-> ROSパッケージ名を`sobits_gazebo_worlds`から`sobits_sim_worlds`に変更した（USD・MJCFへのエクスポートも行うため）．
+> ROSパッケージ名とリポジトリ名を`sobits_gazebo_worlds`から`sobits_sim_worlds`に変更した（USD・MJCFへのエクスポートも行うため．旧GitHub URLはリダイレクトされる）．
 > 既存のワークスペースでは再ビルド前に`build/sobits_gazebo_worlds`と`install/sobits_gazebo_worlds`を削除すること（残すと古いパッケージが
 > 見つかり続ける）．`source install/setup.bash`で`models/`が`GZ_SIM_RESOURCE_PATH`に追加されるようになった（環境フック）ため，
 > 古い`install.sh`が`~/.bashrc`に追加した`GZ_SIM_RESOURCE_PATH`の行は削除すること．
@@ -136,11 +136,11 @@ ros2 launch sobit_light_bringup sim_minimal.launch.py simulator:=gz     world_mo
    ```
 2. 本レポジトリをcloneします．
    ```sh
-   $ git clone -b humble-devel https://github.com/TeamSOBITS/sobits_gazebo_worlds.git
+   $ git clone -b humble-devel https://github.com/TeamSOBITS/sobits_sim_worlds.git
    ```
 3. レポジトリの中へ移動します．
    ```sh
-   $ cd sobits_gazebo_worlds/
+   $ cd sobits_sim_worlds/
    ```
 4. 依存パッケージをインストールします．
    ```sh
@@ -375,8 +375,8 @@ placement_areas:
 
 ```sh
 $ ros2 launch sobits_sim_worlds random_world.launch.py \
-    base_world:=/home/rg-station-03/colcon_ws/src/sobits_gazebo_worlds/worlds/rcjo2025_arena.world.xacro \
-    placement_config:=/home/rg-station-03/colcon_ws/src/sobits_gazebo_worlds/config/placement/rcjo2025_arena.yaml \
+    base_world:=/home/rg-station-03/colcon_ws/src/sobits_sim_worlds/worlds/rcjo2025_arena.world.xacro \
+    placement_config:=/home/rg-station-03/colcon_ws/src/sobits_sim_worlds/config/placement/rcjo2025_arena.yaml \
     object_count:=20 \
     human_count:=2
 ```
@@ -565,7 +565,7 @@ Isaac Sim 6.1はROSコンテナ内ではなくホスト上で動作する．コ�
   ```sh
   $ cd ~/Documents/IsaacLab && uv run --no-sync python <src>/urdf2usd_ros/scripts/fetch_ros2_controllers.py
   ```
-- コンテナが送るアセットパス（`~/colcon_ws/src/sobits_gazebo_worlds/export/...`）をホストでも解決できるようにリンクを張る．
+- コンテナが送るアセットパス（`~/colcon_ws/src/sobits_sim_worlds/export/...`）をホストでも解決できるようにリンクを張る．
   ```sh
   $ ln -s ~/docker_containers/jazzy_sobit_home_2_moveit_ws ~/colcon_ws
   ```
@@ -621,13 +621,13 @@ $ <src>/urdf2usd_ros/scripts/isaac_sim.sh --headless
 * [AWS Gazebo](---)
 
 
-[contributors-shield]: https://img.shields.io/github/contributors/TeamSOBITS/sobits_gazebo_worlds.svg?style=for-the-badge
-[contributors-url]: https://github.com/TeamSOBITS/sobits_gazebo_worlds/graphs/contributors
-[forks-shield]: https://img.shields.io/github/forks/TeamSOBITS/sobits_gazebo_worlds.svg?style=for-the-badge
-[forks-url]: https://github.com/TeamSOBITS/sobits_gazebo_worlds/network/members
-[stars-shield]: https://img.shields.io/github/stars/TeamSOBITS/sobits_gazebo_worlds.svg?style=for-the-badge
-[stars-url]: https://github.com/TeamSOBITS/sobits_gazebo_worlds/stargazers
-[issues-shield]: https://img.shields.io/github/issues/TeamSOBITS/sobits_gazebo_worlds.svg?style=for-the-badge
-[issues-url]: https://github.com/TeamSOBITS/sobits_gazebo_worlds/issues
-[license-shield]: https://img.shields.io/github/license/TeamSOBITS/sobits_gazebo_worlds.svg?style=for-the-badge
+[contributors-shield]: https://img.shields.io/github/contributors/TeamSOBITS/sobits_sim_worlds.svg?style=for-the-badge
+[contributors-url]: https://github.com/TeamSOBITS/sobits_sim_worlds/graphs/contributors
+[forks-shield]: https://img.shields.io/github/forks/TeamSOBITS/sobits_sim_worlds.svg?style=for-the-badge
+[forks-url]: https://github.com/TeamSOBITS/sobits_sim_worlds/network/members
+[stars-shield]: https://img.shields.io/github/stars/TeamSOBITS/sobits_sim_worlds.svg?style=for-the-badge
+[stars-url]: https://github.com/TeamSOBITS/sobits_sim_worlds/stargazers
+[issues-shield]: https://img.shields.io/github/issues/TeamSOBITS/sobits_sim_worlds.svg?style=for-the-badge
+[issues-url]: https://github.com/TeamSOBITS/sobits_sim_worlds/issues
+[license-shield]: https://img.shields.io/github/license/TeamSOBITS/sobits_sim_worlds.svg?style=for-the-badge
 [license-url]: LICENSE

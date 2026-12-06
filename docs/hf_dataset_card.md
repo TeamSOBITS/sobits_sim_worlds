@@ -14,7 +14,7 @@ tags:
 # SOBITS Simulation Assets
 
 RoboCup@Home arena worlds and furniture models from
-[sobits_sim_worlds](https://github.com/TeamSOBITS/sobits_gazebo_worlds), exported from SDF to
+[sobits_sim_worlds](https://github.com/TeamSOBITS/sobits_sim_worlds), exported from SDF to
 **USD** (NVIDIA Isaac Sim 5.0–6.1) and **MJCF** (MuJoCo 3.x, lerobot/gym-hil range `<3.9`).
 Besides the generated files, `models/` holds the public Gazebo models themselves (SDF and meshes; the
 worlds live in the GitHub repository, and `scripts/download_models.py` puts the models into a checkout).

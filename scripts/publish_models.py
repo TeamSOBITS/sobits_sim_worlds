@@ -32,7 +32,7 @@ def attribution(entries, visibility):
     sha = git(sim_assets.PKG, 'rev-parse', '--short', 'HEAD') or 'unknown'
     lines = [f'# Model attribution ({visibility})', '',
              'Generated from config/model_assets.yaml of '
-             f'[sobits_sim_worlds](https://github.com/TeamSOBITS/sobits_gazebo_worlds) at {sha}. '
+             f'[sobits_sim_worlds](https://github.com/TeamSOBITS/sobits_sim_worlds) at {sha}. '
              'models/<model>/ holds each Gazebo model (SDF, meshes, textures); '
              'the worlds that use them live in the GitHub repository.', '',
              '| Model | Title | Author | Licence | Source | Changes |',

@@ -83,7 +83,7 @@ holds them (`scripts/download_models.py`, `scripts/download_sim_assets.py`), wit
 `config/model_assets.yaml`.
 
 > [!IMPORTANT]
-> The ROS package was renamed from `sobits_gazebo_worlds` to `sobits_sim_worlds` (it also exports USD and MJCF now).
+> The ROS package and the repository were renamed from `sobits_gazebo_worlds` to `sobits_sim_worlds` (it also exports USD and MJCF now; the old GitHub URL redirects).
 > In an existing workspace, delete `build/sobits_gazebo_worlds` and `install/sobits_gazebo_worlds` before rebuilding, or ROS keeps
 > finding the old package. `source install/setup.bash` now puts `models/` on `GZ_SIM_RESOURCE_PATH` (environment hook), so delete the
 > `GZ_SIM_RESOURCE_PATH` lines that older `install.sh` versions added to `~/.bashrc`.
@@ -137,11 +137,11 @@ First prepare the following environment, then proceed to the installation step.
    ```
 2. Clone this repository.
    ```sh
-   $ git clone -b jazzy-devel https://github.com/TeamSOBITS/sobits_gazebo_worlds.git
+   $ git clone -b jazzy-devel https://github.com/TeamSOBITS/sobits_sim_worlds.git
    ```
 3. Move into the repository.
    ```sh
-   $ cd sobits_gazebo_worlds/
+   $ cd sobits_sim_worlds/
    ```
 4. Install the dependencies.
    ```sh
@@ -376,8 +376,8 @@ Launch with the YAML you created.
 
 ```sh
 $ ros2 launch sobits_sim_worlds random_world.launch.py \
-    base_world:=/home/rg-station-03/colcon_ws/src/sobits_gazebo_worlds/worlds/rcjo2025_arena.world.xacro \
-    placement_config:=/home/rg-station-03/colcon_ws/src/sobits_gazebo_worlds/config/placement/rcjo2025_arena.yaml \
+    base_world:=/home/rg-station-03/colcon_ws/src/sobits_sim_worlds/worlds/rcjo2025_arena.world.xacro \
+    placement_config:=/home/rg-station-03/colcon_ws/src/sobits_sim_worlds/config/placement/rcjo2025_arena.yaml \
     object_count:=20 \
     human_count:=2
 ```
@@ -578,7 +578,7 @@ Isaac Sim 6.1 runs on the host, not in the ROS container. The container drives i
   ```sh
   $ cd ~/Documents/IsaacLab && uv run --no-sync python <src>/urdf2usd_ros/scripts/fetch_ros2_controllers.py
   ```
-- Link the workspace so the asset paths sent by the container (`~/colcon_ws/src/sobits_gazebo_worlds/export/...`) also resolve on the host:
+- Link the workspace so the asset paths sent by the container (`~/colcon_ws/src/sobits_sim_worlds/export/...`) also resolve on the host:
   ```sh
   $ ln -s ~/docker_containers/jazzy_sobit_home_2_moveit_ws ~/colcon_ws
   ```
@@ -634,13 +634,13 @@ See the [Issues page][issues-url] to check current bugs and feature requests.
 * [AWS Gazebo](---)
 
 
-[contributors-shield]: https://img.shields.io/github/contributors/TeamSOBITS/sobits_gazebo_worlds.svg?style=for-the-badge
-[contributors-url]: https://github.com/TeamSOBITS/sobits_gazebo_worlds/graphs/contributors
-[forks-shield]: https://img.shields.io/github/forks/TeamSOBITS/sobits_gazebo_worlds.svg?style=for-the-badge
-[forks-url]: https://github.com/TeamSOBITS/sobits_gazebo_worlds/network/members
-[stars-shield]: https://img.shields.io/github/stars/TeamSOBITS/sobits_gazebo_worlds.svg?style=for-the-badge
-[stars-url]: https://github.com/TeamSOBITS/sobits_gazebo_worlds/stargazers
-[issues-shield]: https://img.shields.io/github/issues/TeamSOBITS/sobits_gazebo_worlds.svg?style=for-the-badge
-[issues-url]: https://github.com/TeamSOBITS/sobits_gazebo_worlds/issues
-[license-shield]: https://img.shields.io/github/license/TeamSOBITS/sobits_gazebo_worlds.svg?style=for-the-badge
+[contributors-shield]: https://img.shields.io/github/contributors/TeamSOBITS/sobits_sim_worlds.svg?style=for-the-badge
+[contributors-url]: https://github.com/TeamSOBITS/sobits_sim_worlds/graphs/contributors
+[forks-shield]: https://img.shields.io/github/forks/TeamSOBITS/sobits_sim_worlds.svg?style=for-the-badge
+[forks-url]: https://github.com/TeamSOBITS/sobits_sim_worlds/network/members
+[stars-shield]: https://img.shields.io/github/stars/TeamSOBITS/sobits_sim_worlds.svg?style=for-the-badge
+[stars-url]: https://github.com/TeamSOBITS/sobits_sim_worlds/stargazers
+[issues-shield]: https://img.shields.io/github/issues/TeamSOBITS/sobits_sim_worlds.svg?style=for-the-badge
+[issues-url]: https://github.com/TeamSOBITS/sobits_sim_worlds/issues
+[license-shield]: https://img.shields.io/github/license/TeamSOBITS/sobits_sim_worlds.svg?style=for-the-badge
 [license-url]: LICENSE
