@@ -201,7 +201,7 @@
 
     <include>
       <name>dining#counter</name>
-      <uri>model://KitchenCountertop</uri>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/KitchenCountertop</uri>
       <static>1</static>
       <pose relative_to=''>-4.3 -5.4 0 0 0 1.57</pose>
     </include>
@@ -229,7 +229,7 @@
 
     <include>
       <name>dining#fridge</name>
-      <uri>model://Fridge</uri>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Fridge</uri>
       <static>1</static>
       <pose relative_to=''>-6.2 -5.2 0 0 0 3.12</pose>
     </include>

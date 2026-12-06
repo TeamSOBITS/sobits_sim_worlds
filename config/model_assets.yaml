@@ -33,24 +33,6 @@ bag_black:
   confirmed: true
   changes: packaged as a Gazebo model (model.sdf, collision)
 
-bag_blue:
-  source: fuel
-  author: OpenRobotics
-  title: Small Dry Bag Handle
-  license: CC-BY-4.0
-  url: "https://app.gazebosim.org/OpenRobotics/fuel/models/Small%20Dry%20Bag%20Handle"
-  visibility: public
-  confirmed: true
-
-bench_modern:
-  source: fuel
-  author: OpenRobotics
-  title: AirportBench
-  license: CC0-1.0
-  url: "https://app.gazebosim.org/OpenRobotics/fuel/models/AirportBench"
-  visibility: public
-  confirmed: true
-
 book_shelf:
   source: lab
   author: OnoFumiya
@@ -123,15 +105,6 @@ folded_shirt_white:
   confirmed: true
   note: licence = package licence (BSD-3-Clause)
 
-Fridge:
-  source: fuel
-  author: OpenRobotics
-  title: Fridge
-  license: CC-BY-4.0
-  url: "https://app.gazebosim.org/OpenRobotics/fuel/models/Fridge"
-  visibility: public
-  confirmed: true
-
 human:
   source: lab
   author: kowada
@@ -147,15 +120,6 @@ kachaka_shelf:
   visibility: public
   confirmed: false
   note: lab member; confirm it may be public
-
-KitchenCountertop:
-  source: fuel
-  author: OpenRobotics
-  title: KitchenCountertop
-  license: CC-BY-4.0
-  url: "https://app.gazebosim.org/OpenRobotics/fuel/models/KitchenCountertop"
-  visibility: public
-  confirmed: true
 
 laundry_basket:
   source: own
@@ -228,15 +192,6 @@ person_sitting:
   visibility: private
   confirmed: false
   note: confirm whether it is a scan of a real person
-
-person_standing:
-  source: fuel
-  author: OpenRobotics
-  title: Standing person
-  license: CC0-1.0
-  url: "https://app.gazebosim.org/OpenRobotics/fuel/models/Standing%20person"
-  visibility: public
-  confirmed: true
 
 person_walking:
   source: fuel

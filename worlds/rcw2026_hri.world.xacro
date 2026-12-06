@@ -290,7 +290,7 @@
 
     <!-- <include> -->
       <!-- <name>bench_modern</name> -->
-      <!-- <uri>model://bench_modern</uri> -->
+      <!-- <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/AirportBench</uri> -->
       <!-- <static>true</static> -->
       <!-- <pose>-0.708929 3.71263 0.0 0.0 -0.0 1.5894</pose> -->
     <!-- </include> -->
@@ -428,7 +428,7 @@
 
     <include>
       <name>bag</name>
-      <uri>model://bag_blue</uri>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Small Dry Bag Handle</uri>
       <pose>-5.40941 2.5021 0.023547 0.0 0.0 -1.57</pose>
     </include>
 
