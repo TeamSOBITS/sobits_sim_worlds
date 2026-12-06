@@ -4,6 +4,7 @@ import random
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from sobits_sim_worlds import fuel_models
 from sobits_sim_worlds.generate_worlds import resolve_model_sdf
 
 
@@ -128,15 +129,18 @@ def transform_rect(center_x, center_y, size_x, size_y, local_yaw, world_pose):
 
 
 def model_collision_rects(models_root, model_uri):
-    if not model_uri.startswith('model://'):
+    if fuel_models.is_fuel(model_uri):
+        model_name = None
+        model_dir = str(fuel_models.local_dir(model_uri))
+    elif model_uri.startswith('model://'):
+        model_name = model_uri.removeprefix('model://')
+        override = MODEL_FOOTPRINT_OVERRIDES.get(model_name)
+        if override is not None:
+            return override
+        model_dir = os.path.join(models_root, model_name)
+    else:
         return []
 
-    model_name = model_uri.removeprefix('model://')
-    override = MODEL_FOOTPRINT_OVERRIDES.get(model_name)
-    if override is not None:
-        return override
-
-    model_dir = os.path.join(models_root, model_name)
     if os.path.isdir(model_dir):
         model_sdf_path = find_model_sdf(model_dir)
     else:

@@ -5,6 +5,7 @@ from pathlib import Path
 
 from geometry_msgs.msg import Pose
 
+from sobits_sim_worlds import fuel_models
 from sobits_sim_worlds.generate_worlds import extract_random_object_specs_from_world, generate_random_object_specs, resolve_model_sdf
 
 
@@ -27,6 +28,9 @@ def build_pose(x, y, z, yaw):
 
 
 def resolve_model_sdf_path(models_root, model_uri):
+    if fuel_models.is_fuel(model_uri):
+        from sobits_sim_worlds.generate_worlds import find_model_sdf
+        return find_model_sdf(fuel_models.local_dir(model_uri))
     if not model_uri.startswith('model://'):
         raise RuntimeError(f'Unsupported model URI format: {model_uri}')
 

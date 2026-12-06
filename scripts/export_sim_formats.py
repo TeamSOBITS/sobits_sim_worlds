@@ -28,7 +28,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the sobits_sim_worlds package of this source tree
-from sobits_sim_worlds import sim_assets  # noqa: E402
+from sobits_sim_worlds import fuel_models, sim_assets  # noqa: E402
 from sobits_sim_worlds.launch_utils import (  # noqa: E402
     EXTERNAL_WORLDS, build_gz_resource_path, expand_world, resolve_world_path)
 
@@ -128,9 +128,14 @@ def lint_inertia(sdf, paths):
             check(model, False)
     for inc in root.iter('include'):
         uri = (inc.findtext('uri') or '').strip()
-        if not uri.startswith('model://') or is_static(inc):
+        if is_static(inc):
             continue
-        inc_sdf = next(filter(None, (model_sdf(d / uri[len('model://'):]) for d in paths)), None)
+        if fuel_models.is_fuel(uri):
+            inc_sdf = model_sdf(fuel_models.local_dir(uri))
+        elif uri.startswith('model://'):
+            inc_sdf = next(filter(None, (model_sdf(d / uri[len('model://'):]) for d in paths)), None)
+        else:
+            continue
         if inc_sdf is not None:
             lint_inertia(inc_sdf, paths)
 
@@ -206,6 +211,18 @@ def convert(name, src, args, out, paths, env, results, model=False):
                         'cmd': converter_cmd(fmt, paths, src, dst, args)})
 
 
+def localize_fuel(sdf, tag, out):
+    """Converter input for sdf: the published SDF keeps its Fuel URLs, the converters (no Fuel support)
+    get a copy whose Fuel includes point to local copies of the models (fuel_models.localize)."""
+    text, urls = fuel_models.localize(sdf.read_text(), out / '.cache' / 'fuel')
+    if not urls:
+        return sdf
+    src = out / '.cache' / (tag + '.fuel.sdf')
+    src.write_text(text)
+    print('fuel: %d include(s) from the Fuel cache: %s' % (len(urls), ', '.join(sorted(set(urls)))), flush=True)
+    return src
+
+
 def export_world(name, closed, args, out, paths, env, results):
     path = world_file(name)
     tag = world_stem(name) + ('_closed' if closed else '')
@@ -224,7 +241,8 @@ def export_world(name, closed, args, out, paths, env, results):
     results.append({'name': tag, 'fmt': 'sdf', 'ok': True, 'secs': time.monotonic() - start})
     lint_inertia(sdf, paths)
     print('expanded %s -> %s' % (path.name, sdf), flush=True)
-    convert(tag, sdf, args, out, paths, env, results)
+    src = sdf if args.dry_run else localize_fuel(sdf, tag, out)
+    convert(tag, src, args, out, paths, env, results)
     if args.keep_sdf and not args.dry_run:
         for fmt in args.formats:
             d = out / sim_assets.world_dir(fmt, tag)

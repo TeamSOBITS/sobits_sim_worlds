@@ -9,6 +9,8 @@ import yaml
 
 from ament_index_python.packages import PackageNotFoundError, get_package_share_directory
 
+from sobits_sim_worlds import fuel_models
+
 
 MARKER = "<!-- RANDOM_YCB_OBJECTS -->"
 
@@ -202,6 +204,15 @@ def resolve_model_sdf(base_world_path, model_relative_path):
     raise RuntimeError(f"No model.sdf was found for model://{model_relative_path}. Checked:\n  - {checked}")
 
 
+def resolve_uri_sdf(base_world_path, uri):
+    """Model SDF of an include <uri>: model://<path> from the model roots, a Fuel URL from the Fuel cache."""
+    if fuel_models.is_fuel(uri):
+        return find_model_sdf(fuel_models.local_dir(uri))
+    if not uri.startswith("model://"):
+        raise RuntimeError(f"Unsupported model URI: {uri}")
+    return resolve_model_sdf(base_world_path, uri.removeprefix("model://"))
+
+
 def find_surface_element(link, surface_name):
     if surface_name:
         surface = link.find(f"./collision[@name='{surface_name}']")
@@ -228,12 +239,10 @@ def load_surface_geometry(base_world_path, area_name, surface_name=None):
     if include is None:
         raise RuntimeError(f"Placement area '{area_name}' was not found in base world {base_world_path}")
 
-    uri = include["uri"]
-    if not uri.startswith("model://"):
-        raise RuntimeError(f"Unsupported model URI for '{area_name}': {uri}")
-
-    model_relative_path = uri.removeprefix("model://")
-    model_sdf_path = resolve_model_sdf(base_world_path, model_relative_path)
+    try:
+        model_sdf_path = resolve_uri_sdf(base_world_path, include["uri"])
+    except RuntimeError as exc:
+        raise RuntimeError(f"Placement area '{area_name}': {exc}") from exc
 
     model_root = ET.fromstring(model_sdf_path.read_text())
     link = model_root.find(".//link")
