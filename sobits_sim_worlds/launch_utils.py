@@ -1,5 +1,6 @@
 import os
 import re
+import shlex
 import subprocess
 import tempfile
 
@@ -16,13 +17,45 @@ EXTERNAL_WORLDS = {
 }
 
 
-def resolve_world_path(world):
+WORLD_EXTS = ('.world.xacro', '.world', '.sdf')
+
+
+def is_true(value):
+    """A launch argument as a bool: true, 1, yes (any case) are true."""
+    return str(value).strip().lower() in ('true', '1', 'yes')
+
+
+def parse_xacro_args(text):
+    """{name: value} of space-separated name:=value items (the world_args launch argument)."""
+    out = {}
+    for item in shlex.split(text or ''):
+        name, sep, value = item.partition(':=')
+        if not sep or not name:
+            raise RuntimeError(f"world_args: expected name:=value, got '{item}'")
+        out[name] = value
+    return out
+
+
+def _worlds_dir():
+    return os.path.join(get_package_share_directory('sobits_sim_worlds'), 'worlds')
+
+
+def world_stem(path):
+    """Name of a world file without directory and world extension."""
+    base = os.path.basename(path)
+    for ext in WORLD_EXTS:
+        if base.endswith(ext):
+            return base[:-len(ext)]
+    return base
+
+
+def resolve_world_path(world, worlds_dir=None):
     """Turn a `world` argument into an absolute world-file path.
 
     Accepts an absolute path, an EXTERNAL_WORLDS alias, or a bare name /
-    filename under sobits_sim_worlds/worlds (bare names try '.world.xacro',
-    then '.world', then '.sdf'). An unknown name is an error (a typo must not
-    silently load the empty world).
+    filename under worlds_dir (default: the installed sobits_sim_worlds/worlds;
+    bare names try '.world.xacro', then '.world', then '.sdf'). An unknown name
+    is an error (a typo must not silently load the empty world).
     """
     if os.path.isabs(world):
         return world
@@ -31,14 +64,8 @@ def resolve_world_path(world):
         package, relative = EXTERNAL_WORLDS[world]
         return os.path.join(get_package_share_directory(package), relative)
 
-    worlds_dir = os.path.join(
-        get_package_share_directory('sobits_sim_worlds'), 'worlds')
-
-    if world.endswith(('.world.xacro', '.world', '.sdf')):
-        filenames = [world]
-    else:
-        filenames = [world + ext for ext in ('.world.xacro', '.world', '.sdf')]
-
+    worlds_dir = str(worlds_dir or _worlds_dir())
+    filenames = [world] if world.endswith(WORLD_EXTS) else [world + ext for ext in WORLD_EXTS]
     for filename in filenames:
         candidate = os.path.join(worlds_dir, filename)
         if os.path.exists(candidate):
@@ -46,15 +73,13 @@ def resolve_world_path(world):
 
     raise FileNotFoundError(
         f"world '{world}' is neither a world of sobits_sim_worlds "
-        f"({', '.join(known_worlds())}) nor {', '.join(sorted(EXTERNAL_WORLDS))}")
+        f"({', '.join(known_worlds(worlds_dir))}) nor {', '.join(sorted(EXTERNAL_WORLDS))}")
 
 
-def known_worlds():
-    """Bare names of the worlds under sobits_sim_worlds/worlds."""
-    worlds_dir = os.path.join(
-        get_package_share_directory('sobits_sim_worlds'), 'worlds')
-    return sorted({f.split('.')[0] for f in os.listdir(worlds_dir)
-                   if f.endswith(('.world.xacro', '.world', '.sdf'))})
+def known_worlds(worlds_dir=None):
+    """Bare names of the worlds under worlds_dir (default: the installed sobits_sim_worlds/worlds)."""
+    worlds_dir = str(worlds_dir or _worlds_dir())
+    return sorted({world_stem(f) for f in os.listdir(worlds_dir) if f.endswith(WORLD_EXTS)})
 
 
 def gz_world_name(path):

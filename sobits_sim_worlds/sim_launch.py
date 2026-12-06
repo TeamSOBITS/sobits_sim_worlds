@@ -33,6 +33,7 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 from sobits_sim_worlds import mujoco_scene as _mujoco_scene
+from sobits_sim_worlds.launch_utils import is_true  # noqa: F401  (bringups use sim_launch.is_true)
 from sobits_sim_worlds import sim_assets
 
 SIMULATORS = ('gz', 'isaac', 'mujoco')
@@ -48,10 +49,6 @@ WORLD_HELP = ('World: rcjo2026_arena, rcw2026_arena, rcjo2025_arena, precomp2025
 
 
 # ---------------------------------------------------------------- values
-
-def is_true(value):
-    return str(value).strip().lower() in ('true', '1', 'yes')
-
 
 def to_bool(value):
     """'True' / 'False', the spelling xacro and the robot.launch.py files expect."""

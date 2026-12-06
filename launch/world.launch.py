@@ -15,13 +15,15 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 from ament_index_python.packages import get_package_share_directory
 import os
-import shlex
 
 from sobits_sim_worlds.launch_utils import (
     EXTERNAL_WORLDS,
     build_gz_resource_path,
     expand_world,
     gz_world_name,
+    is_true,
+    known_worlds,
+    parse_xacro_args,
     resolve_world_path,
 )
 
@@ -33,9 +35,7 @@ def generate_launch_description():
             default_value='rcjo2025_arena.world.xacro',
             description=(
                 'World to load. A filename or bare name under '
-                'sobits_sim_worlds/worlds (empty, precomp2025_arena, '
-                'rcjo2025_arena, rcjo2026_arena, rcw2026_arena, '
-                'pnp_challenge), one of the '
+                f'sobits_sim_worlds/worlds ({", ".join(known_worlds())}), one of the '
                 'external aliases '
                 f'({", ".join(sorted(EXTERNAL_WORLDS))}), or an absolute path.'
             ),
@@ -110,7 +110,7 @@ def _launch_setup(context, *args, **kwargs):
     bridge_services = LaunchConfiguration(
         'bridge_world_services').perform(context)
 
-    closed = 'true' if closed.lower() in ('true', '1', 'yes') else 'false'
+    closed = 'true' if is_true(closed) else 'false'
 
     world_file = resolve_world_path(world)
     # Read the name from the original file: it is a literal, so expansion
@@ -119,29 +119,24 @@ def _launch_setup(context, *args, **kwargs):
 
     # Expand xacro so macro-generated models actually spawn. No-op for plain
     # .sdf/.world; falls back to world_file if xacro is unavailable.
-    xacro_args = {'closed': closed}
-    for item in shlex.split(LaunchConfiguration('world_args').perform(context)):
-        name, sep, value = item.partition(':=')
-        if not sep or not name:
-            raise RuntimeError(f"world_args: expected name:=value, got '{item}'")
-        xacro_args[name] = value
+    xacro_args = {'closed': closed,
+                  **parse_xacro_args(LaunchConfiguration('world_args').perform(context))}
     world_file = expand_world(world_file, xacro_args)
 
     # --headless-rendering needs -s (server only) alongside it, and both must
     # precede the world path.
-    headless_flags = ('--headless-rendering -s'
-                      if headless.lower() in ('true', '1', 'yes') else '')
+    headless_flags = '--headless-rendering -s' if is_true(headless) else ''
 
     gz_args = ' '.join(
         part for part in (headless_flags, gz_args_extra, world_file) if part)
 
-    if LaunchConfiguration('server_node').perform(context).lower() in ('true', '1', 'yes'):
+    if is_true(LaunchConfiguration('server_node').perform(context)):
         actions = [IncludeLaunchDescription(
             PythonLaunchDescriptionSource([os.path.join(
                 get_package_share_directory('ros_gz_sim'), 'launch', 'gz_server.launch.py')]),
             launch_arguments=[('world_sdf_file', world_file)],
         )]
-        if headless.lower() not in ('true', '1', 'yes'):
+        if not is_true(headless):
             actions.append(ExecuteProcess(cmd=['gz', 'sim', '-g'], output='screen'))
     else:
         actions = [
@@ -153,7 +148,7 @@ def _launch_setup(context, *args, **kwargs):
             )
         ]
 
-    if bridge_services.lower() in ('true', '1', 'yes'):
+    if is_true(bridge_services):
         actions.append(Node(
             package='ros_gz_bridge',
             executable='parameter_bridge',

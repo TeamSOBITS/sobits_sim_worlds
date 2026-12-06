@@ -29,7 +29,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the sobits_sim_worlds package of this source tree
 from sobits_sim_worlds import fuel_models, sdf_models, sim_assets  # noqa: E402
-from sobits_sim_worlds.launch_utils import EXTERNAL_WORLDS, expand_world, resolve_world_path  # noqa: E402
+from sobits_sim_worlds.launch_utils import expand_world, known_worlds, resolve_world_path, world_stem  # noqa: E402
 from sobits_sim_worlds.sdf_models import model_roots, resolve_uri  # noqa: E402
 
 PKG = sim_assets.PKG
@@ -37,29 +37,11 @@ FORMATS = sim_assets.CONVERTED
 LINTED = set()  # (model, link) pairs already reported
 
 
-def default_worlds():
-    names = sorted(p.name[:-len('.world.xacro')]
-                   for p in (PKG / 'worlds').glob('*.world.xacro'))
-    return names + ['empty']
-
-
-def world_stem(name):
-    """Output name of a world: no directory, no .world.xacro/.world/.sdf suffix."""
-    base = Path(name).name
-    for ext in ('.world.xacro', '.world', '.sdf'):
-        if base.endswith(ext):
-            return base[:-len(ext)]
-    return base
-
-
 def world_file(name):
-    if name in EXTERNAL_WORLDS or os.path.isabs(name):
-        return Path(resolve_world_path(name))
-    for ext in ('.world.xacro', '.world', '.sdf'):
-        cand = PKG / 'worlds' / (name if name.endswith(ext) else name + ext)
-        if cand.exists():
-            return cand
-    sys.exit('error: world not found: %s' % name)
+    try:
+        return Path(resolve_world_path(name, PKG / 'worlds'))
+    except FileNotFoundError as exc:
+        sys.exit(f'error: {exc}')
 
 
 def is_static(model, inherited=False):
@@ -318,7 +300,7 @@ def main(argv=None):
 
     results = []
     states = {'false': [False], 'true': [True], 'both': [False, True]}
-    for name in [] if args.no_worlds else args.worlds or default_worlds():
+    for name in [] if args.no_worlds else args.worlds or known_worlds(PKG / 'worlds'):
         has_arg = 'name="closed"' in world_file(name).read_text()
         for closed in states[args.closed]:
             if closed and not has_arg:  # e.g. empty.world: no closed variant
