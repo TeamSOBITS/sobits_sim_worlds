@@ -660,7 +660,6 @@
 
     <include>
       <name>bag</name>
-      <!-- <uri>model://bag_black</uri> -->
       <uri>model://bag_blue</uri>
       <pose>-5.40941 2.5021 0.023547 0.0 0.0 -1.57</pose>
     </include>

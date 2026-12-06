@@ -235,12 +235,6 @@
       <!-- <pose>-1.5532 3.25 0 0 0 -1.57</pose> -->
     <!-- </include> -->
 
-    <!-- <include> -->
-      <!-- <name>sofa_corner</name> -->
-      <!-- <uri>model://sofa_corner</uri> -->
-      <!-- <static>true</static> -->
-      <!-- <pose>-1.16869 3.24935 0.0 0.0 0.0 -1.57</pose> -->
-    <!-- </include> -->
 
     <!-- <include> -->
       <!-- <name>person_sitting_on_sofa_corner_left</name> -->
@@ -327,12 +321,6 @@
       <!-- <pose>-0.43 3.56505 0.0 0.0 -0.0 -1.57</pose> -->
     <!-- </include> -->
 
-    <!-- <include> -->
-      <!-- <name>sofa_2_seats</name> -->
-      <!-- <uri>model://sofa_2_seats</uri> -->
-      <!-- <static>true</static> -->
-      <!-- <pose>-2.0458 3.52248 0.0 0.0 -0.0 0.0</pose> -->
-    <!-- </include> -->
 
     <!-- <include> -->
       <!-- <name>person_sitting_on_sofa_2_seats_right</name> -->
@@ -440,7 +428,6 @@
 
     <include>
       <name>bag</name>
-      <!-- <uri>model://bag_black</uri> -->
       <uri>model://bag_blue</uri>
       <pose>-5.40941 2.5021 0.023547 0.0 0.0 -1.57</pose>
     </include>
