@@ -139,17 +139,18 @@ def run(job, dry, capture):
 
 
 def run_jobs(jobs, n, dry):
-    """USD jobs run one after another (all world USDs write the shared usd/materials/); MJCF jobs use n workers."""
-    usd = [j for j in jobs if j['fmt'] == 'usd']
-    mjcf = [j for j in jobs if j['fmt'] != 'usd']
+    """World USD jobs run one after another (they all write the shared usd/materials/); the others (MJCF,
+    model USDs, which keep their materials in usd/models/<model>/) use n workers."""
+    serial = [j for j in jobs if j['fmt'] == 'usd' and not j['model']]
+    pooled = [j for j in jobs if j not in serial]
     if n <= 1 or dry:
         for j in jobs:
             run(j, dry, capture=False)
         return
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(n) as pool:
-        lane = pool.submit(lambda: [run(j, dry, True) for j in usd])
-        for f in [pool.submit(run, j, dry, True) for j in mjcf] + [lane]:
+        lane = pool.submit(lambda: [run(j, dry, True) for j in serial])
+        for f in [pool.submit(run, j, dry, True) for j in pooled] + [lane]:
             f.result()
 
 
@@ -162,7 +163,7 @@ def convert(name, src, args, out, paths, env, results, model=False):
             lib = os.path.join(os.environ['USD_PATH'], 'lib')
             cenv = dict(env, LD_LIBRARY_PATH=os.pathsep.join(
                 filter(None, [lib, env.get('LD_LIBRARY_PATH', '')])))
-        results.append({'name': name, 'fmt': fmt, 'dst': dst, 'env': cenv,
+        results.append({'name': name, 'fmt': fmt, 'dst': dst, 'env': cenv, 'model': model,
                         'cmd': converter_cmd(fmt, paths, src, dst, args)})
 
 
@@ -227,16 +228,17 @@ def export_models(args, out, paths, env, results):
         convert(mdir.name, sdf, args, out, paths, env, results, model=True)
 
 
-def postprocess_usd(usd_dir):
-    """PhysX-only settings (postprocess_usd.py); needs a pxr python, else tell the user to run it."""
+def postprocess_usd(files):
+    """PhysX-only settings (postprocess_usd.py) on the USDs this run wrote; needs a pxr python, else tell the
+    user to run it."""
     try:
         from sobits_sim_worlds import postprocess_usd
     except ImportError:
         print('note: pxr not importable; run  python3 scripts/postprocess_usd.py %s  '
-              'with the IsaacLab venv before validating or publishing' % usd_dir)
+              'with the IsaacLab venv before validating or publishing' % ' '.join(map(str, files)))
         return
     n = 0
-    for f in postprocess_usd.find_usd([usd_dir]):
+    for f in files:
         result = postprocess_usd.process(f)  # (sleep-disabled prims, floor, sky), None if unopenable
         if result:
             n += len(result[0])
@@ -271,8 +273,8 @@ def parse_args(argv):
     ap.add_argument('--dry-run', action='store_true',
                     help='print converter commands; only expand xacro')
     ap.add_argument('--jobs', '-j', type=int, default=min(4, os.cpu_count() or 1),
-                    help='parallel MJCF conversions (USD always runs one at a time: '
-                    'worlds share usd/materials/); default %(default)s')
+                    help='parallel conversions (world USDs run one at a time: '
+                    'they share usd/materials/); default %(default)s')
     ap.add_argument('--keep-sdf', action='store_true',
                     help='also copy the expanded SDF next to the outputs')
     args = ap.parse_args(argv)
@@ -309,8 +311,9 @@ def main(argv=None):
     if args.models is not None:
         export_models(args, out, paths, env, results)
     run_jobs([r for r in results if 'cmd' in r], args.jobs, args.dry_run)
-    if 'usd' in args.formats and not args.dry_run:
-        postprocess_usd(out / 'usd')
+    written = [r['dst'] for r in results if r.get('fmt') == 'usd' and r.get('ok') and 'dst' in r]
+    if written and not args.dry_run:
+        postprocess_usd(written)
 
     print('\n%-36s %-5s %-5s %8s' % ('target', 'fmt', 'ok', 'seconds'))
     for r in results:

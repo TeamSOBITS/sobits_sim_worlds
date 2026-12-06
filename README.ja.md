@@ -443,7 +443,7 @@ python3 scripts/export_sim_formats.py --closed both --models --out export
 ```
 
 `--models`のみ指定で全モデル．存在しない名前はエラー．
-MJCF変換は並列実行（`--jobs N`，既定は最大4）．全ワールドのUSDが共有の`usd/materials/`に書き込むため，USD変換は常に1つずつ実行する．
+変換は並列実行（`--jobs N`，既定は最大4）．ただしワールドのUSDは全て共有の`usd/materials/`に書き込むため，1つずつ実行する．
 
 ```
 export/sdf/<world>[_closed].sdf            展開済みSDF
@@ -455,8 +455,8 @@ export/usd/models/<m>/<m>.usda, export/mjcf/models/<m>/<m>.xml   （--models指�
 このレイアウト（とデータセットID）は`sobits_sim_worlds/sim_assets.py`（標準ライブラリのみ）に一元化されており，export・import・
 publish・downloadの各スクリプトが共有する．
 
-変換後，`pxr`が使える環境では`scripts/postprocess_usd.py`が`export/usd`に自動適用される（使えない場合はIsaacLab venvで
-手動実行）．全articulation root（ドア）に`physxArticulation:sleepThreshold = 0`を書き込む．PhysX 110.3／Isaac Sim 6.1は
+変換後，`pxr`が使える環境では`scripts/postprocess_usd.py`が今回書き出したUSDに自動適用される（`import_robot_assets.py`も
+取り込んだロボットに適用する．使えない場合はIsaacLab venvで手動実行）．全articulation root（ドア）に`physxArticulation:sleepThreshold = 0`を書き込む．PhysX 110.3／Isaac Sim 6.1は
 tensor APIのview（ros2_control，IMU，Isaac Lab）がある状態でarticulationがスリープするとGPUソルバが停止する
 （`urdf2usd_ros/docs/isaac_gpu_articulation_sleep_stall.md`）．未設定のrootは`validate_usd.py`が失敗にする．
 

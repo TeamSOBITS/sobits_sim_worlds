@@ -449,8 +449,8 @@ everything). Narrow the export with:
 ```
 
 `--models` without names exports every model; unknown names are an error.
-MJCF conversions run in parallel (`--jobs N`, default up to 4); USD conversions always run one at a time because all
-world USDs write the shared `usd/materials/`.
+Conversions run in parallel (`--jobs N`, default up to 4), except the world USDs, which run one at a time because they
+all write the shared `usd/materials/`.
 
 ```
 export/sdf/<world>[_closed].sdf            expanded SDF
@@ -462,8 +462,8 @@ export/usd/models/<m>/<m>.usda, export/mjcf/models/<m>/<m>.xml   (with --models)
 The layout (and the dataset id) is defined once in `sobits_sim_worlds/sim_assets.py` (standard library only), which the export,
 import, publish and download scripts share.
 
-After conversion the driver applies `scripts/postprocess_usd.py` to `export/usd` when `pxr` is importable;
-otherwise run it yourself with the IsaacLab venv. It authors `physxArticulation:sleepThreshold = 0` on every
+After conversion the driver applies `scripts/postprocess_usd.py` to the USDs it wrote when `pxr` is importable
+(`import_robot_assets.py` does the same for a robot it imports); otherwise run it yourself with the IsaacLab venv. It authors `physxArticulation:sleepThreshold = 0` on every
 articulation root (doors): PhysX 110.3 / Isaac Sim 6.1 freezes the GPU articulation solver when an
 articulation falls asleep while a tensor-API view (ros2_control, IMU, Isaac Lab) exists, see
 `urdf2usd_ros/docs/isaac_gpu_articulation_sleep_stall.md`. `validate_usd.py` fails on roots without it.

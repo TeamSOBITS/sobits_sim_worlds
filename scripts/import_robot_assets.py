@@ -41,6 +41,18 @@ def find_descriptor(robot, description_dir):
         return hits[0] if hits else None
 
 
+def postprocess(robot_dir):
+    """postprocess_usd.py on the copied robot layers (articulation sleep off), once at import."""
+    try:
+        from sobits_sim_worlds import postprocess_usd
+    except ImportError:
+        print('note: pxr not importable; run  python3 scripts/postprocess_usd.py %s  with the IsaacLab venv'
+              % robot_dir)
+        return
+    for f in postprocess_usd.find_usd([robot_dir]):
+        postprocess_usd.process(f)
+
+
 def isaac_version(usd):
     """Isaac Sim version from a content URL in the layer, else None."""
     try:
@@ -142,6 +154,7 @@ def main(argv=None):
     if usd.is_file():
         rdir = sim_assets.robot_dir('usd', robot)
         copy_usd(usd, usd.parent / usd.stem, export / rdir, robot)
+        postprocess(export / rdir)
         prov['usd'] = (rdir / usd.name).as_posix()
         prov['isaac_sim'] = isaac_version(usd)
         print('usd:  %s' % prov['usd'])
