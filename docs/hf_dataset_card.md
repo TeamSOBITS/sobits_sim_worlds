@@ -121,8 +121,10 @@ mujoco.mj_resetDataKeyframe(m, d, mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_KEY, 
 `robots/<robot>.json` records `robot_id`, the description repo (`repo`, `sha`, `describe`), the sha256 of the
 `<robot>.robot.yaml` descriptor, the `urdf2usd_ros` commit, the Isaac Sim version the USD was built with (if
 known), the `ros2_control` YAML path and the export date; the same blocks are collected in `MANIFEST.json` under `robots`.
-The robot USD's `ROS2_Control/ControlManager.inputs:controllerConfig` holds the absolute path of that YAML on the
-machine that converted it; point it at your copy (`usd/robots/<robot>/<robot>_ros2_control.yaml`) before Play.
+The robot USD's `ROS2_Control/ControlManager.inputs:controllerConfig` names that YAML relative to the USD
+(`<robot>_ros2_control.yaml`). The node passes it to ROS as `--params-file`, which resolves a relative path against
+the working directory: urdf2usd_ros' `scripts/isaac_sim.sh` resolves it next to the USD at spawn; elsewhere set it to
+the absolute path of your copy before Play.
 
 Sources: the robot description repos ([sobit_home](https://github.com/TeamSOBITS/sobit_home),
 [sobit_light](https://github.com/TeamSOBITS/sobit_light)) converted with

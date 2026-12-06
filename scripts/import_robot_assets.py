@@ -143,6 +143,8 @@ def main(argv=None):
     ap.add_argument('--description-dir', type=Path,
                     help='robot description package (default: descriptor)')
     ap.add_argument('--export-dir', type=Path, default=layout.EXPORT_DIR)
+    ap.add_argument('--urdf2usd-dir', type=Path, default=SRC / 'urdf2usd_ros',
+                    help='urdf2usd_ros checkout that converted the robot (its commit goes into the provenance)')
     args = ap.parse_args(argv)
     robot, export = args.robot, args.export_dir.resolve()
     usd = (args.usd or args.source_dir / ('%s.usd' % robot)).resolve()
@@ -162,8 +164,8 @@ def main(argv=None):
         if yaml.is_file():
             shutil.copyfile(yaml, export / rdir / yaml.name)
             prov['ros2_control'] = (rdir / yaml.name).as_posix()
-            print('ros2_control: %s (the USD bakes the absolute source path; '
-                  'retarget ControlManager.inputs:controllerConfig on other machines)' % prov['ros2_control'])
+            print('ros2_control: %s (ControlManager.inputs:controllerConfig names it relative to the USD)'
+                  % prov['ros2_control'])
     else:
         print('warning: %s missing, USD skipped' % usd)
     if mjcf.is_file():
@@ -188,7 +190,7 @@ def main(argv=None):
     else:
         print('warning: descriptor for %s not found (--description-dir)'
               % robot)
-    u2u = SRC / 'urdf2usd_ros'
+    u2u = args.urdf2usd_dir
     prov['urdf2usd_ros'] = {'sha': git(u2u, 'rev-parse', 'HEAD'),
                             'describe': git(u2u, 'describe', '--always',
                                             '--dirty')}
