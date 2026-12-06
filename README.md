@@ -504,6 +504,9 @@ python3 scripts/publish_sim_assets.py --tag v1      # needs HF_TOKEN or `hf auth
 ```
 
 Both default to the dataset `team-sobits/sobits_sim_assets` (`--repo-id`).
+The data-collection worlds (`rcjo2026_data_collection`, `rcw2026_data_collection`, `PRIVATE_WORLDS` in
+`sobits_sim_worlds/assets/layout.py`) are only in the private dataset: `download_sim_assets.py --repo-id
+team-sobits/sobits_sim_assets_private --worlds <name>`, published with `publish_sim_assets.py --private-worlds`.
 
 **Models.** The model folders (`models/<model>/`: SDF, config, meshes, textures) are not in git; they are
 on Hugging Face, public models in `team-sobits/sobits_sim_assets`, private ones (scans of people, models

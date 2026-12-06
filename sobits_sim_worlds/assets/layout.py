@@ -31,8 +31,8 @@ MODELS_DIR = PKG / 'models'
 PRIVATE_REPO_ID = 'team-sobits/sobits_sim_assets_private'
 MODEL_REPOS = {'public': REPO_ID, 'private': PRIVATE_REPO_ID}
 MODEL_ATTRIBUTION = 'models_attribution.md'
-# Worlds exported locally but never uploaded to the dataset (closed variants included).
-UNPUBLISHED_WORLDS = ('rcw2026_data_collection',)
+# Worlds published only to the private dataset (closed variants included): publish_sim_assets.py --private-worlds.
+PRIVATE_WORLDS = ('rcjo2026_data_collection', 'rcw2026_data_collection')
 
 
 def world_dir(fmt, world):

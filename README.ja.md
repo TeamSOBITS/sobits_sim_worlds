@@ -499,6 +499,9 @@ python3 scripts/publish_sim_assets.py --tag v1      # HF_TOKENまたは`hf auth 
 `export/MANIFEST.json`（日付・gitのSHA・実行コマンド・個数・サイズ）を書き出し，`_renders/`とログは除外する．
 ダウンロードは`--formats usd,mjcf,sdf`，`--worlds`，`--models`で絞り込め，`--revision`（ブランチ/タグ）と
 `--force`も指定できる．公開リポジトリならトークン不要．
+データ収集用ワールド（`rcjo2026_data_collection`，`rcw2026_data_collection`．`sobits_sim_worlds/assets/layout.py`の
+`PRIVATE_WORLDS`）は非公開データセットにのみある：`download_sim_assets.py --repo-id team-sobits/sobits_sim_assets_private
+--worlds <名前>`で取得し，`publish_sim_assets.py --private-worlds`で公開する．
 
 **モデル**　モデルフォルダ（`models/<model>/`：SDF・config・メッシュ・テクスチャ）はgitに置かず
 Hugging Faceに置く．`config/model_assets.yaml`に従い，公開モデルは`team-sobits/sobits_sim_assets`，

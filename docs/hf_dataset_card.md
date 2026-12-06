@@ -37,8 +37,8 @@ models_attribution.md            origin, author and licence of each of those mod
 MANIFEST.json                    date, source commits (sobits_sim_worlds, gz-usd, gz-mujoco), counts, robots
 ```
 
-Worlds: `precomp2025_arena`, `rcjo2025_arena`, `rcjo2026_arena`, `rcjo2026_data_collection`,
-`rcw2026_arena`, `rcw2026_data_collection`, `empty` (+ `_closed` variants except `empty`).
+Worlds: `precomp2025_arena`, `rcjo2025_arena`, `rcjo2026_arena`, `rcw2026_arena`, `empty` (+ `_closed` variants
+except `empty`).
 
 ## Download
 
