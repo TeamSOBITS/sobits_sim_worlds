@@ -39,6 +39,7 @@ if(BUILD_TESTING)
 
   find_package(ament_cmake_pytest REQUIRED)
   ament_add_pytest_test(test_package_layout test/test_package_layout.py TIMEOUT 120)
+  ament_add_pytest_test(test_publish_sim_assets test/test_publish_sim_assets.py TIMEOUT 120)
 endif()
 
 ament_package()
