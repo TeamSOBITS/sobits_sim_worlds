@@ -14,8 +14,8 @@ from ros_gz_interfaces.msg import Entity, WorldControl
 from ros_gz_interfaces.srv import ControlWorld, DeleteEntity, SpawnEntity
 from std_srvs.srv import Trigger
 
-from sobits_sim_worlds.generate_worlds import generate_random_object_specs
-from sobits_sim_worlds.random_world_runtime_lib import build_pose, build_spawn_sdf, load_initial_layout_specs
+from sobits_sim_worlds.worldgen.placement import generate_random_object_specs
+from sobits_sim_worlds.worldgen.runtime import build_pose, build_spawn_sdf, load_initial_layout_specs
 
 
 class RandomWorldManager(Node):

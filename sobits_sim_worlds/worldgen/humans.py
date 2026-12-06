@@ -3,7 +3,7 @@ import random
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from sobits_sim_worlds.generate_worlds import rect_half_extents
+from sobits_sim_worlds.worldgen.placement import rect_half_extents
 from sobits_sim_worlds.assets.sdf_models import model_roots, parse_pose, resolve_uri, world_includes
 
 

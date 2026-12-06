@@ -4,7 +4,7 @@ from pathlib import Path
 
 from geometry_msgs.msg import Pose
 
-from sobits_sim_worlds.generate_worlds import extract_random_object_specs_from_world
+from sobits_sim_worlds.worldgen.placement import extract_random_object_specs_from_world
 from sobits_sim_worlds.gz_models import quaternion_from_euler
 from sobits_sim_worlds.assets.sdf_models import model_roots, resolve_uri
 

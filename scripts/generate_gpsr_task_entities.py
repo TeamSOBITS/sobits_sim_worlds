@@ -13,8 +13,8 @@ from rclpy.node import Node
 from sobits_interfaces.action import ChatLlmRecognition
 
 
-from sobits_sim_worlds.generate_worlds import discover_ycb_uris, load_placement_areas, sample_pose
-from sobits_sim_worlds.human_spawn_utils import generate_human_spawn_poses_near_room
+from sobits_sim_worlds.worldgen.placement import discover_ycb_uris, load_placement_areas, sample_pose
+from sobits_sim_worlds.worldgen.humans import generate_human_spawn_poses_near_room
 from sobits_sim_worlds.assets.sdf_models import world_includes
 
 
