@@ -658,12 +658,6 @@
       <pose>0.869 0.656 0.470 0.0 0.0 1.0472</pose>
     </include>
 
-    <include>
-      <name>bag</name>
-      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Small Dry Bag Handle</uri>
-      <pose>-5.40941 2.5021 0.023547 0.0 0.0 -1.57</pose>
-    </include>
-
     <!-- ════════════════════════════════════════════════════════════════════ -->
     <!-- CLOSED ENVIRONMENT: CEILING + PER-ROOM LIGHTING                        -->
     <!--                                                                        -->
