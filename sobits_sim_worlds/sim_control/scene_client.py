@@ -93,13 +93,15 @@ class SceneClient:
     def set_pose(self, name, pose, missing_ok=False):
         """Teleport with zero velocity. Robots (entities this client did not spawn) go through the profile's robot
         state service when the simulator offers one."""
+        robot = self.profile.robot_state_service
+        via_robot = bool(robot and name not in self._uris
+                         and self._client(SetEntityState, robot).wait_for_service(timeout_sec=1.0))
+        return self._set_state(name, pose, robot if via_robot else 'set_entity_state', missing_ok)
+
+    def _set_state(self, name, pose, service, missing_ok=False):
         req = SetEntityState.Request(entity=self._entity(name))
         req.state.header.frame_id = 'world'
         req.state.pose = to_pose(pose)
-        service = 'set_entity_state'
-        robot = self.profile.robot_state_service
-        if robot and name not in self._uris and self._client(SetEntityState, robot).wait_for_service(timeout_sec=1.0):
-            service = robot
         res = self._call(SetEntityState, service, req, 5.0)
         if res is None:
             return False
@@ -140,9 +142,12 @@ class SceneClient:
     def remove(self, name):
         """Take an entity out of the scene: delete it, or park it off the arena where the profile says so.
         Removing an entity that is not there succeeds."""
-        if self.profile.park_on_remove:
+        if self.profile.park_on_remove:  # objects only: never through the robot state service
+            if name not in self._uris and name not in (self.entities() or ()):
+                return True
             slot = self._parked.get(name, len(self._parked))
-            ok = self.set_pose(name, profiles.park_pose(slot) + (0.0, 0.0, 0.0, 1.0), missing_ok=True)
+            ok = self._set_state(name, profiles.park_pose(slot) + (0.0, 0.0, 0.0, 1.0), 'set_entity_state',
+                                 missing_ok=True)
             if ok:
                 self._parked[name] = slot
             return ok
