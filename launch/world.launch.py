@@ -15,6 +15,7 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 from ament_index_python.packages import get_package_share_directory
 import os
+import shlex
 
 from sobits_sim_worlds.launch_utils import (
     EXTERNAL_WORLDS,
@@ -46,6 +47,15 @@ def generate_launch_description():
                 'Closed environment: 2.5 m walls + solid ceiling + per-room '
                 'lights. The sobits_sim_worlds arenas implement it; forwarded '
                 'to xacro and ignored by every other world.'
+            ),
+        ),
+        DeclareLaunchArgument(
+            'world_args',
+            default_value='',
+            description=(
+                'More xacro args for the world, space separated name:=value '
+                '(e.g. "person_sofa:=owada_sitting person_chair_right:=none" '
+                'for rcw2026_hri). Worlds ignore args they do not declare.'
             ),
         ),
         DeclareLaunchArgument(
@@ -109,7 +119,13 @@ def _launch_setup(context, *args, **kwargs):
 
     # Expand xacro so macro-generated models actually spawn. No-op for plain
     # .sdf/.world; falls back to world_file if xacro is unavailable.
-    world_file = expand_world(world_file, {'closed': closed})
+    xacro_args = {'closed': closed}
+    for item in shlex.split(LaunchConfiguration('world_args').perform(context)):
+        name, sep, value = item.partition(':=')
+        if not sep or not name:
+            raise RuntimeError(f"world_args: expected name:=value, got '{item}'")
+        xacro_args[name] = value
+    world_file = expand_world(world_file, xacro_args)
 
     # --headless-rendering needs -s (server only) alongside it, and both must
     # precede the world path.

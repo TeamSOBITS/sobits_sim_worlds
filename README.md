@@ -144,6 +144,14 @@ Launch [world.launch.py](launch/world.launch.py) with the `world` argument: a wo
 $ ros2 launch sobits_sim_worlds world.launch.py world:=rcw2026_arena closed:=true
 ```
 
+`world_args` passes more xacro args to the world, space separated `name:=value`. rcw2026_hri takes one per seat
+(`person_sofa`, `person_chair_left`, `person_chair_right`, `person_sofa_leather_left`, `person_sofa_leather_right`):
+a seated person model, or `none` for a free seat; the world file lists the person models.
+
+```sh
+$ ros2 launch sobits_sim_worlds world.launch.py world:=rcw2026_hri world_args:="person_sofa:=owada_sitting person_chair_right:=none"
+```
+
 ### Use from a Robot Bringup
 
 The SOBITS robots (sobit_home, sobit_light, sobit_pro) build their `sim_minimal`, `include/<sim>_minimal` and `real_minimal` launchers from [sobits_sim_worlds.sim_launch](sobits_sim_worlds/sim_launch.py), so the arguments they share have one name and one default on every robot:
@@ -154,6 +162,7 @@ The SOBITS robots (sobit_home, sobit_light, sobit_pro) build their `sim_minimal`
 | `robot_name`, `robot_id` | robot, `0` | Model and namespace (`<robot_name>_<robot_id>` for a non-zero id) |
 | `world_model` | `rcjo2026_arena` | World name or absolute path; an unknown name is an error |
 | `world_closed` | `false` | Closed arena variant |
+| `world_args` | (empty) | Gazebo only: more xacro args for the world (`name:=value ...`) |
 | `robot_coords_x/y/z/Y` | `-6.0` / `1.5` / robot / `0.0` | Spawn pose |
 | `headless` | `false` | Gazebo / MuJoCo without GUI |
 | `asset_root`, `robot_usd`, `spawn_only`, `wait_timeout` | | Isaac / MuJoCo assets and runner |

@@ -144,6 +144,14 @@ Gazebo Harmonicのワールドファイルを複数含んだリポジトリ．
 $ ros2 launch sobits_sim_worlds world.launch.py world:=rcw2026_arena closed:=true
 ```
 
+`world_args`でWorldに追加のxacro引数を渡せる（空白区切りの`name:=value`）．rcw2026_hriは席ごとに引数を持つ
+（`person_sofa`・`person_chair_left`・`person_chair_right`・`person_sofa_leather_left`・`person_sofa_leather_right`）．
+値は座る人のモデル名，空席は`none`．使えるモデルはWorldファイルに記載．
+
+```sh
+$ ros2 launch sobits_sim_worlds world.launch.py world:=rcw2026_hri world_args:="person_sofa:=owada_sitting person_chair_right:=none"
+```
+
 ### ロボットのbringupから使う
 
 SOBITSのロボット（sobit_home，sobit_light，sobit_pro）の`sim_minimal`，`include/<sim>_minimal`，`real_minimal`は[sobits_sim_worlds.sim_launch](sobits_sim_worlds/sim_launch.py)で構成されており，共通の引数はどのロボットでも同じ名前・デフォルトである．
@@ -154,6 +162,7 @@ SOBITSのロボット（sobit_home，sobit_light，sobit_pro）の`sim_minimal`�
 | `robot_name`，`robot_id` | ロボット名，`0` | モデルと名前空間（idが0以外なら`<robot_name>_<robot_id>`） |
 | `world_model` | `rcjo2026_arena` | ワールド名または絶対パス．存在しない名前はエラー |
 | `world_closed` | `false` | 閉じたアリーナ |
+| `world_args` | （空） | Gazeboのみ：Worldへの追加xacro引数（`name:=value ...`） |
 | `robot_coords_x/y/z/Y` | `-6.0` / `1.5` / ロボット毎 / `0.0` | 出現位置 |
 | `headless` | `false` | Gazebo / MuJoCoをGUIなしで起動 |
 | `asset_root`，`robot_usd`，`spawn_only`，`wait_timeout` | | Isaac / MuJoCoのアセットとランナー |

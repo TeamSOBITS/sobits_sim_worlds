@@ -133,6 +133,10 @@ def common_arguments(sim, robot):
         args.append(DeclareLaunchArgument(
             'gz_server_node', default_value='false',
             description='Run ros_gz_sim gzserver: the server also serves simulation_interfaces'))
+        args.append(DeclareLaunchArgument(
+            'world_args', default_value='',
+            description='More xacro args for the world, space separated name:=value '
+                        '(e.g. "person_sofa:=owada_sitting" for rcw2026_hri)'))
     if sim in ('isaac', 'mujoco'):
         # Isaac runs on the HOST and opens these paths itself; the README's ~/colcon_ws symlink on the
         # host makes the container's ~/colcon_ws/src/... paths resolve there too.
@@ -411,6 +415,7 @@ def gz_minimal(robot):
                 'closed': arg(context, 'world_closed'),
                 'headless': arg(context, 'headless'),
                 'server_node': arg(context, 'gz_server_node'),
+                'world_args': arg(context, 'world_args'),
             }),
             Node(package='ros_gz_bridge', executable='parameter_bridge', output='screen',
                  arguments=['/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock',
