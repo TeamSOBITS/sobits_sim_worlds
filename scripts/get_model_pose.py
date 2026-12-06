@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Command line of sobits_sim_worlds.gz_models.get_model_pose."""
+"""Command line of sobits_sim_worlds.sim_control.gz_cli.get_model_pose."""
 import subprocess
 import sys
 from pathlib import Path
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the sobits_sim_worlds package of this source tree
-from sobits_sim_worlds.gz_models import get_model_pose  # noqa: E402
+from sobits_sim_worlds.sim_control.gz_cli import get_model_pose  # noqa: E402
 
 
 if __name__ == "__main__":

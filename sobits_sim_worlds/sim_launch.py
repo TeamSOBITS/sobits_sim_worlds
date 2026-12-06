@@ -32,7 +32,7 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
-from sobits_sim_worlds import mujoco_scene as _mujoco_scene
+from sobits_sim_worlds.mujoco import scene as _mujoco_scene
 from sobits_sim_worlds.launch_utils import is_true  # noqa: F401  (bringups use sim_launch.is_true)
 from sobits_sim_worlds.assets import layout
 

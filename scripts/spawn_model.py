@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Command line of sobits_sim_worlds.gz_models.spawn_model."""
+"""Command line of sobits_sim_worlds.sim_control.gz_cli.spawn_model."""
 import subprocess
 import sys
 from pathlib import Path
@@ -7,7 +7,7 @@ from pathlib import Path
 from geometry_msgs.msg import Pose
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the sobits_sim_worlds package of this source tree
-from sobits_sim_worlds.gz_models import quaternion_from_euler, spawn_model  # noqa: E402
+from sobits_sim_worlds.sim_control.gz_cli import quaternion_from_euler, spawn_model  # noqa: E402
 
 
 if __name__ == "__main__":

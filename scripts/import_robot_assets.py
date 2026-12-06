@@ -44,7 +44,7 @@ def find_descriptor(robot, description_dir):
 def postprocess(robot_dir):
     """postprocess_usd.py on the copied robot layers (articulation sleep off), once at import."""
     try:
-        from sobits_sim_worlds import postprocess_usd
+        from sobits_sim_worlds.export import usd_postprocess as postprocess_usd
     except ImportError:
         print('note: pxr not importable; run  python3 scripts/postprocess_usd.py %s  with the IsaacLab venv'
               % robot_dir)

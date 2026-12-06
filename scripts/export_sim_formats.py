@@ -232,7 +232,7 @@ def postprocess_usd(files):
     """PhysX-only settings (postprocess_usd.py) on the USDs this run wrote; needs a pxr python, else tell the
     user to run it."""
     try:
-        from sobits_sim_worlds import postprocess_usd
+        from sobits_sim_worlds.export import usd_postprocess as postprocess_usd
     except ImportError:
         print('note: pxr not importable; run  python3 scripts/postprocess_usd.py %s  '
               'with the IsaacLab venv before validating or publishing' % ' '.join(map(str, files)))
