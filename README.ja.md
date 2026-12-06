@@ -8,9 +8,9 @@
 [![Issues][issues-shield]][issues-url]
 [![License][license-shield]][license-url]
 
-![](img/RCJO2025_OPL.png)
+![sobits_sim_worlds：同じワールドをGazebo・Isaac Sim・MuJoCoで表示](img/sim_worlds_overview.jpg)
 
-# SOBITS Gazebo Worlds
+# SOBITS Sim Worlds
 
 <!--目次-->
 <details>
@@ -48,6 +48,8 @@
         <li><a href="#新しいglb家具モデルの追加">新しいGLB家具モデルの追加</a></li>
       </ul>
     </li>
+    <li><a href="#usdisaac-simmjcfmujocoへのエクスポート">USD（Isaac Sim）・MJCF（MuJoCo）へのエクスポート</a></li>
+    <li><a href="#isaac-sim">Isaac Sim</a></li>
     <li><a href="#マイルストーン">マイルストーン</a></li>
     <li><a href="#参考文献">参考文献</a></li>
    </ol>
@@ -57,11 +59,38 @@
 <!--レポジトリの概要-->
 ## 概要
 
-ignition Gazeboのファイルを複数含んだリポジトリ．
-特に，家具を自由にカスタマイズできるような構成となっている．
+SOBITSロボット用のシミュレーションワールドと家具モデル．一度書いたワールドを3つのシミュレータで使う．
+ワールドはGazeboモデル（`models/`）で組んだxacroファイル（`worlds/*.world.xacro`）である．Gazebo Harmonicはそのまま実行し，
+`scripts/export_sim_formats.py`が同じワールドとモデルをIsaac Sim用のUSDとMuJoCo用のMJCFに変換する．上の画像は1つのアリーナを
+3つのシミュレータで同じカメラ姿勢から描画したもの．
+
+| シミュレータ | 形式 | 出所 |
+| --- | --- | --- |
+| Gazebo Harmonic | SDF | `worlds/*.world.xacro`（起動時に展開，`world.launch.py`） |
+| Isaac Sim 6.1 | USD | `export/usd/`（`export_sim_formats.py`＋`postprocess_usd.py`） |
+| MuJoCo 3.8 | MJCF | `export/mjcf/`（`export_sim_formats.py`）．起動時にロボットと結合（`mujoco_scene.py`） |
+
+ロボットのbringup（sobit_home，sobit_light，sobit_pro）は共通のlaunch層[sobits_sim_worlds.sim_launch](sobits_sim_worlds/sim_launch.py)を
+使うため，シミュレータの切り替えは引数1つで済み，ワールド・スポーン姿勢・センサフラグの名前は変わらない：
+
+```bash
+ros2 launch sobit_light_bringup sim_minimal.launch.py simulator:=gz     world_model:=rcw2026_arena   # isaac，mujocoも可
+```
+
+どのシミュレータのツールも同じ方法でモデルを探す（`sobits_sim_worlds/sdf_models.py`：`model://`とGazebo FuelのURL）．
+`models/`と`export/`はgitに含めず，[team-sobits/sobits_sim_assets](https://huggingface.co/datasets/team-sobits/sobits_sim_assets)に置く
+（`scripts/download_models.py`，`scripts/download_sim_assets.py`）．各モデルの出所とライセンスは`config/model_assets.yaml`に記載．
+
+> [!IMPORTANT]
+> ROSパッケージ名とリポジトリ名を`sobits_gazebo_worlds`から`sobits_sim_worlds`に変更した（USD・MJCFへのエクスポートも行うため．旧GitHub URLはリダイレクトされる）．
+> 既存のワークスペースでは再ビルド前に`build/sobits_gazebo_worlds`と`install/sobits_gazebo_worlds`を削除すること（残すと古いパッケージが
+> 見つかり続ける）．`source install/setup.bash`で`models/`が`GZ_SIM_RESOURCE_PATH`に追加されるようになった（環境フック）ため，
+> 古い`install.sh`が`~/.bashrc`に追加した`GZ_SIM_RESOURCE_PATH`の行は削除すること．
 
 現在は以下の機能に対応している．
 
+- Gazebo（SDF）・Isaac Sim（USD）・MuJoCo（MJCF）で共通のワールドと，3つ全てに使えるロボットごとの`sim_minimal`
+- ワールドごとのxacro引数（`world_args`．例：rcw2026_hriの各席に座る人）
 - 固定の家具レイアウトを持つWorldの起動
 - YCB物体のランダム配置
 - YAMLによる配置面設定
@@ -94,7 +123,7 @@ ignition Gazeboのファイルを複数含んだリポジトリ．
 | ------------- | ------------- |
 | Ubuntu | 24.04 (Noble Numbat) |
 | ROS | Jazzy |
-| Gazebo | ignition |
+| Gazebo | Harmonic |
 
 > [!NOTE]
 > `Ubuntu`や`ROS`のインストール方法に関しては，[SOBIT Manual](https://github.com/TeamSOBITS/sobits_manual#%E9%96%8B%E7%99%BA%E7%92%B0%E5%A2%83%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6)に参照してください．
@@ -107,11 +136,11 @@ ignition Gazeboのファイルを複数含んだリポジトリ．
    ```
 2. 本レポジトリをcloneします．
    ```sh
-   $ git clone -b humble-devel https://github.com/TeamSOBITS/sobits_gazebo_worlds.git
+   $ git clone -b jazzy-devel https://github.com/TeamSOBITS/sobits_sim_worlds.git
    ```
 3. レポジトリの中へ移動します．
    ```sh
-   $ cd sobits_gazebo_worlds/
+   $ cd sobits_sim_worlds/
    ```
 4. 依存パッケージをインストールします．
    ```sh
@@ -132,26 +161,45 @@ ignition Gazeboのファイルを複数含んだリポジトリ．
 
 ### 固定Worldを起動
 
-1. worldファイルを指定\
-   [world.launch.py](launch/world.launch.py)の`world_file_path`を指定する．\
-   worldファイルは[このフォルダ](worlds/)に存在する．
+[world.launch.py](launch/world.launch.py)を`world`引数付きで起動する：[このフォルダ](worlds/)のワールド名（例：`rcw2026_arena`），`wrs`，`small_house`，または絶対パス．xacroの展開，`GZ_SIM_RESOURCE_PATH`の設定（`~/.bashrc`の行は不要），`/world/<name>/{control,create,remove,set_pose}`サービスのbridgeを行う．
 
-2. [world.launch.py](launch/world.launch.py)というlaunchファイルを起動
-   ```sh
-   $ ros2 launch sobits_gazebo_worlds world.launch.py
-   ```
-   これによってGazeboを起動することができます．
+```sh
+$ ros2 launch sobits_sim_worlds world.launch.py world:=rcw2026_arena closed:=true
+```
 
-3. [任意] ロボットをGazebo環境内で動かしてみよう\
-   Gazebo対応しているロボットのリポジトリから，Gazeboのworldファイルを指定．\
-   また，ロボットの初期位置も設定することもできるので注意．
+`world_args`でWorldに追加のxacro引数を渡せる（空白区切りの`name:=value`）．rcw2026_hriは席ごとに引数を持つ
+（`person_sofa`・`person_chair_left`・`person_chair_right`・`person_sofa_leather_left`・`person_sofa_leather_right`）．
+値は座る人のモデル名，空席は`none`．使えるモデルはWorldファイルに記載．
+
+```sh
+$ ros2 launch sobits_sim_worlds world.launch.py world:=rcw2026_hri world_args:="person_sofa:=owada_sitting person_chair_right:=none"
+```
+
+### ロボットのbringupから使う
+
+SOBITSのロボット（sobit_home，sobit_light，sobit_pro）の`sim_minimal`，`include/<sim>_minimal`，`real_minimal`は[sobits_sim_worlds.sim_launch](sobits_sim_worlds/sim_launch.py)で構成されており，共通の引数はどのロボットでも同じ名前・デフォルトである．
+
+| 引数 | デフォルト | 説明 |
+| --- | --- | --- |
+| `simulator` | `gz` | `sim_minimal`のみ：`gz`，`isaac`，`mujoco` |
+| `robot_name`，`robot_id` | ロボット名，`0` | モデルと名前空間（idが0以外なら`<robot_name>_<robot_id>`） |
+| `world_model` | `rcjo2026_arena` | ワールド名または絶対パス．存在しない名前はエラー |
+| `world_closed` | `false` | 閉じたアリーナ |
+| `world_args` | （空） | Gazeboのみ：Worldへの追加xacro引数（`name:=value ...`） |
+| `robot_coords_x/y/z/Y` | `-6.0` / `1.5` / ロボット毎 / `0.0` | 出現位置 |
+| `headless` | `false` | Gazebo / MuJoCoをGUIなしで起動 |
+| `asset_root`，`robot_usd`，`spawn_only`，`wait_timeout` | | Isaac / MuJoCoのアセットとランナー |
+| `enable_viz` | （空） | `rerun`，`rviz`，`foxglove` |
+| `enable_tf_prefix` | ロボット毎 | TFフレームに`<robot_name>/`を付ける |
+
+モジュール・センサの引数も全ロボットで同じ命名である：`enable_mobile_base`，`enable_head`，`enable_<部位>_cam_<color|depth>`，`enable_lidar`，`enable_imu`，`head_cam_type`，`enable_teleop`，`enable_moveit`．各ロボット固有の引数は`<robot>_bringup/launch/include/robot_arguments.py`で宣言する．
 
 ### ランダムWorldを起動
 
 [random_world.launch.py](launch/random_world.launch.py)を用いることで，固定家具をベースにYCB物体と人をランダム配置したWorldを生成して起動できる．
 
 ```sh
-$ ros2 launch sobits_gazebo_worlds random_world.launch.py
+$ ros2 launch sobits_sim_worlds random_world.launch.py
 ```
 
 主な引数は以下の通り．
@@ -173,7 +221,7 @@ $ ros2 launch sobits_gazebo_worlds random_world.launch.py
 例:
 
 ```sh
-$ ros2 launch sobits_gazebo_worlds random_world.launch.py \
+$ ros2 launch sobits_sim_worlds random_world.launch.py \
     object_count:=15 \
     human_count:=3 \
     seed:=42
@@ -182,7 +230,7 @@ $ ros2 launch sobits_gazebo_worlds random_world.launch.py \
 生成worldを保存する例:
 
 ```sh
-$ ros2 launch sobits_gazebo_worlds random_world.launch.py \
+$ ros2 launch sobits_sim_worlds random_world.launch.py \
     save_world:=true \
     output_world_name:=rcjo2025_version_1
 ```
@@ -192,7 +240,7 @@ $ ros2 launch sobits_gazebo_worlds random_world.launch.py \
 GPSRコマンドに基づいて追加スポーンする例:
 
 ```sh
-$ ros2 launch sobits_gazebo_worlds random_world.launch.py \
+$ ros2 launch sobits_sim_worlds random_world.launch.py \
     task_command:="Grasp an apple on the tall table in the living room and place it on the shelf in study_room." \
     object_count:=15 \
     human_count:=2
@@ -204,7 +252,7 @@ $ ros2 launch sobits_gazebo_worlds random_world.launch.py \
 follow系タスクの例:
 
 ```sh
-$ ros2 launch sobits_gazebo_worlds random_world.launch.py \
+$ ros2 launch sobits_sim_worlds random_world.launch.py \
     task_command:="Follow Alex in the bedroom." \
     object_count:=15
 ```
@@ -221,7 +269,7 @@ Gazeboやロボットを再起動せずに，ランダムレイアウトを更�
 | Service | Type | Description |
 | --- | --- | --- |
 | `/random_world/regenerate` | `std_srvs/srv/Trigger` | 現在のランダム物体を削除して再生成する |
-| `/sobits_gazebo_worlds/change_world` | `std_srvs/srv/Trigger` | `/random_world/regenerate`と同じ動作 |
+| `/sobits_sim_worlds/change_world` | `std_srvs/srv/Trigger` | `/random_world/regenerate`と同じ動作 |
 | `/random_world/clear` | `std_srvs/srv/Trigger` | 現在のランダム物体だけを削除する |
 
 基本的な使い方:
@@ -229,7 +277,7 @@ Gazeboやロボットを再起動せずに，ランダムレイアウトを更�
 1. まずランダムWorldを起動する．
 
    ```sh
-   $ ros2 launch sobits_gazebo_worlds random_world.launch.py
+   $ ros2 launch sobits_sim_worlds random_world.launch.py
    ```
 
 2. ランダム物体をすべて削除する．
@@ -271,10 +319,10 @@ $ ros2 param set /random_world_manager seed ""
 
 > [!IMPORTANT]
 > このランタイム再生成機能は`random_world.launch.py`の起動を前提としている．
-> `ros2 launch sobit_home_bringup gz_minimal.launch.py`と`ros2 launch sobits_gazebo_worlds random_world.launch.py`は，どちらもGazeboを起動するため，同じシミュレーションに対して同時に使わないこと．
+> `ros2 launch sobit_home_bringup gz_minimal.launch.py`と`ros2 launch sobits_sim_worlds random_world.launch.py`は，どちらもGazeboを起動するため，同じシミュレーションに対して同時に使わないこと．
 
 > [!NOTE]
-> `gz_minimal.launch.py`側で同じ機能を使いたい場合は，既存のGazeboに対して`/world/<world_name>/create`，`/remove`，`/control`のbridgeと`random_world_manager.py`を追加する構成にする必要がある．
+> ロボットのbringupは`world.launch.py`経由でワールドを読み込み，`/world/<world_name>/create`，`/remove`，`/control`のbridgeは既に含まれている．同じ機能を使うには，起動中のGazeboに対して`random_world_manager.py`を追加するだけでよい．
 
 <p align="right">(<a href="#readme-top">上に戻る</a>)</p>
 
@@ -326,9 +374,9 @@ placement_areas:
 作成したYAMLを指定して起動する．
 
 ```sh
-$ ros2 launch sobits_gazebo_worlds random_world.launch.py \
-    base_world:=/home/rg-station-03/colcon_ws/src/sobits_gazebo_worlds/worlds/rcjo2025_arena.world.xacro \
-    placement_config:=/home/rg-station-03/colcon_ws/src/sobits_gazebo_worlds/config/placement/rcjo2025_arena.yaml \
+$ ros2 launch sobits_sim_worlds random_world.launch.py \
+    base_world:=/home/rg-station-03/colcon_ws/src/sobits_sim_worlds/worlds/rcjo2025_arena.world.xacro \
+    placement_config:=/home/rg-station-03/colcon_ws/src/sobits_sim_worlds/config/placement/rcjo2025_arena.yaml \
     object_count:=20 \
     human_count:=2
 ```
@@ -344,8 +392,8 @@ WorldファイルはXacro（`.world.xacro`）として[worlds/](worlds/)に，�
 [models/](models/)に格納されている．Worldは直接（固定レイアウト）起動することも，
 ランダム配置launchのベースWorldとして渡すこともできる．モデルは2系統に分かれる．
 
-- **レガシー/共有モデル**（接頭辞なし）：`long_table`・`tall_table`・`dining_table`・
-  `shelf`・`sofa`・`bed`・`kachaka_shelf`など．従来のアリーナやランダム配置システムで使用．
+- **レガシー/共有モデル**（接頭辞なし）：`dining_table`・`shelf`・`kachaka_shelf`など，
+  および`tmc_wrs_gz_worlds`の`wrc_long_table`・`wrc_tall_table`．従来のアリーナやランダム配置システムで使用．
 - **実物家具GLBモデル**（`rcw26_*`）：実寸にスケールした埋め込みテクスチャのGLBメッシュ．
   下記参照．
 
@@ -366,7 +414,7 @@ WorldファイルはXacro（`.world.xacro`）として[worlds/](worlds/)に，�
 補足:
 
 - 家具面が`box`形状として定義されている場合は，自動でサイズ推定される
-- `sofa` / `bed` / `kachaka_shelf`のような一部mesh家具は，人スポーン用に保守的なfootprintを内部で使用している
+- `aws_small_house_world`のソファ・ベッド（`aws_robomaker_residential_SofaB_01`，`aws_robomaker_residential_Bed_01`）や`kachaka_shelf`のような一部mesh家具は，人スポーン用に保守的なfootprintを内部で使用している
 
 ### 新しいGLB家具モデルの追加
 
@@ -396,6 +444,163 @@ WorldファイルはXacro（`.world.xacro`）として[worlds/](worlds/)に，�
 
 
 <!-- マイルストーン -->
+## USD（Isaac Sim）・MJCF（MuJoCo）へのエクスポート
+
+[scripts/export_sim_formats.py](scripts/export_sim_formats.py)は各`.world.xacro`
+（`closed:=false|true`）をSDFに展開し，本パッケージの`models/`，`tmc_wrs_gz_worlds/models`，
+`gz_human_sim/models`をリソースパスとして`sdf2usd`（gz-usd）と`sdf2mjcf`（gz-mujoco）を
+実行する．失敗しても処理は継続し，最後にサマリ表を表示する．失敗があれば終了コードは非ゼロ．
+
+```bash
+USD_PATH=/opt/openusd-24.08 SDF2USD_BIN=<path>/gz-usd/build/bin/sdf2usd \
+SDF2MJCF_BIN=~/venvs/sdf2mjcf/bin/sdf2mjcf \
+python3 scripts/export_sim_formats.py --closed both --models --out export
+```
+
+`--dry-run`ではxacro展開と変換コマンドの表示のみ行う（詳細は`--help`）．対象は次で絞れる．
+
+```bash
+... export_sim_formats.py --formats usd                   # USDのみ（--formats mjcfも可）
+... export_sim_formats.py --worlds rcw2026_arena          # 1つのWorldのみ
+... export_sim_formats.py --no-worlds --models rcw26_shelf rcw26_door   # 2モデルのみ
+```
+
+`--models`のみ指定で全モデル．存在しない名前はエラー．
+変換は並列実行（`--jobs N`，既定は最大4）．ただしワールドのUSDは全て共有の`usd/materials/`に書き込むため，1つずつ実行する．
+
+```
+export/sdf/<world>[_closed].sdf            展開済みSDF
+export/usd/<world>[_closed].usda           （+ materials/ テクスチャ）
+export/mjcf/<world>[_closed]/<world>.xml   （+ assets/）
+export/usd/models/<m>/<m>.usda, export/mjcf/models/<m>/<m>.xml   （--models指定時）
+```
+
+このレイアウト（とデータセットID）は`sobits_sim_worlds/sim_assets.py`（標準ライブラリのみ）に一元化されており，export・import・
+publish・downloadの各スクリプトが共有する．
+
+変換後，`pxr`が使える環境では`scripts/postprocess_usd.py`が今回書き出したUSDに自動適用される（`import_robot_assets.py`も
+取り込んだロボットに適用する．使えない場合はIsaacLab venvで手動実行）．全articulation root（ドア）に`physxArticulation:sleepThreshold = 0`を書き込む．PhysX 110.3／Isaac Sim 6.1は
+tensor APIのview（ros2_control，IMU，Isaac Lab）がある状態でarticulationがスリープするとGPUソルバが停止する
+（`urdf2usd_ros/docs/isaac_gpu_articulation_sleep_stall.md`）．未設定のrootは`validate_usd.py`が失敗にする．
+
+検証は`scripts/validate_usd.py export/usd`（IsaacLab venv．pxr，任意でNewton読込）と
+`scripts/validate_mjcf.py export/mjcf`（MuJoCo読込・ステップ実行・レンダリング）で行う．
+
+**アセットの共有** `export/`はgit管理外（`.gitignore`）．再生成せず公開済みアセットをダウンロードして使い，
+再生成後は再度公開する．
+
+```bash
+python3 scripts/download_sim_assets.py --formats usd --worlds rcw2026_arena --models rcw26_shelf
+python3 scripts/publish_sim_assets.py --tag v1      # HF_TOKENまたは`hf auth login`が必要．--dry-runで一覧のみ
+```
+
+どちらも既定のデータセットは`team-sobits/sobits_sim_assets`（`--repo-id`）．公開時はデータセットカード[docs/hf_dataset_card.md](docs/hf_dataset_card.md)を
+`export/README.md`にコピーし，
+`export/MANIFEST.json`（日付・gitのSHA・実行コマンド・個数・サイズ）を書き出し，`_renders/`とログは除外する．
+ダウンロードは`--formats usd,mjcf,sdf`，`--worlds`，`--models`で絞り込め，`--revision`（ブランチ/タグ）と
+`--force`も指定できる．公開リポジトリならトークン不要．
+
+**モデル**　モデルフォルダ（`models/<model>/`：SDF・config・メッシュ・テクスチャ）はgitに置かず
+Hugging Faceに置く．`config/model_assets.yaml`に従い，公開モデルは`team-sobits/sobits_sim_assets`，
+非公開モデル（人物スキャン，ライセンス不明のもの）は`team-sobits/sobits_sim_assets_private`に入る．
+Worldとそのxacroマクロ（`worlds/include/`）はgitに残す．clone後，`colcon build`の前に実行する．
+
+```bash
+python3 scripts/download_models.py          # 非公開モデルはteam-sobitsへのアクセスが必要（hf auth login）
+```
+
+モデルを追加・変更したら`config/model_assets.yaml`の項目（source・author・license・第三者モデルは
+url/title・visibility）を追加・更新し，`python3 scripts/check_model_assets.py --publishable`で確認してから
+`python3 scripts/publish_models.py`を実行する（先に`--dry-run`）．各リポジトリには
+マニフェストから生成した`models_attribution.md`が置かれる．
+
+**ロボットアセット** データセットにはロボットごとのアセットも含まれる．ロボット記述リポジトリから
+[urdf2usd_ros](https://github.com/TeamSOBITS/urdf2usd_ros)（USD）と`scripts/usd2mjcf.py`（MJCF）で生成したものを，
+`import_robot_assets.py`が`export/usd/robots/<robot>/`（USDの`ROS2_Control`グラフが読む`<robot>_ros2_control.yaml`を含む）・`export/mjcf/robots/<robot>/`にコピーし，
+`export/robots/<robot>.json`（記述リポジトリのcommit，descriptorのsha256，urdf2usd_rosのcommit，Isaac Simバージョン，日付）を書き出す．
+公開時は`MANIFEST.json`の`robots`に追加され，`--robots`で公開・ダウンロードを絞り込める．
+
+```bash
+python3 scripts/import_robot_assets.py --robot sobit_home     # urdf2usd_ros/output -> export/ + robots/<robot>.json
+python3 scripts/publish_sim_assets.py --dry-run --robots sobit_home --formats usd,mjcf
+python3 scripts/download_sim_assets.py --formats usd,mjcf --robots sobit_home
+```
+
+**既知の制限**
+- MuJoCo：衝突メッシュはCoACDで凸分解される（既定．`--no-convex-decomposition`で単一凸包，`--coacd-threshold F`で調整）．プラグインは
+  破棄されるためドア（`JointPositionController`）は駆動されない．テクスチャは拡散色のみ．
+- Isaac Sim：Gazebo相当の明るさにするためライトを×1000／×30000にスケールする．
+  metalness 0.5は未設定として扱う．
+
+**慣性の警告** 変換前に，`<mass>`があるのに`<inertia>`がない非静的リンクごとに
+`WARNING: <model> link <link>: mass without <inertia>; identity tensor assumed`を表示する
+（sdformatは各軸1 kg m^2の単位テンソルを使うため，Gazebo・Isaac・MuJoCoいずれでも非現実的な
+挙動になる）．`<inertial>`自体がないリンクにも同様に警告する．現在の該当モデルは
+`book_shelf`，`chair`，`wrc_long_table`，`wrc_tall_table`（慣性なし），
+`rcw26_door`（`door_link`．`hinge_link`は`<inertial>`なし），`floor_plane`．対処は
+各モデルの`model.sdf`に`<inertia>`を記述すること．
+
+### ツールの実行環境
+
+エクスポート用ツールはワールドの実行には不要で，3つのPython環境を使い分ける．pipパッケージは
+[requirements-tools.txt](requirements-tools.txt)にまとめてある．
+
+| 環境 | スクリプト | 必要なもの |
+| ------------- | ------------- | ------------- |
+| ROSのpython | `export_sim_formats.py`，`mujoco_scene.py`，`download_sim_assets.py`，`publish_sim_assets.py` | ROS Jazzy + `xacro`．download/publishには`huggingface_hub` |
+| IsaacLab venv | `postprocess_usd.py`，`validate_usd.py`，`import_robot_assets.py`（およびurdf2usd_rosのIsaacランナー） | `pxr`（Isaac Sim 6.1）．任意で`newton`，`warp-lang` |
+| MuJoCoを入れた任意のvenv | `validate_mjcf.py` | `mujoco`，`numpy`，`imageio` |
+| 変換器 | `export_sim_formats.py` | `sdf2usd`（gz-usd，`SDF2USD_BIN`），`sdf2mjcf`（CoACD付きgz-mujoco，`SDF2MJCF_BIN`） |
+
+## Isaac Sim
+
+Isaac Sim 6.1はROSコンテナ内ではなくホスト上で動作する．コンテナは`isaacsim.ros2.sim_control`拡張が提供する
+`simulation_interfaces`のサービス経由で操作する．コンテナにIsaac関連のものはインストールしない．
+
+### ホストの前提条件
+
+- IsaacLabのuv venv `~/Documents/IsaacLab/.venv`にpipでIsaac Sim 6.1をインストールし，`uv`に`PATH`を通す．
+- 初回のみ，Isaacが同梱しないJazzy用の位置/速度コントローラプラグインを`~/.cache/urdf2usd_ros/ros2_jazzy_extra`に入れる
+  （`<src>`はワークスペースの`src`ディレクトリ）．
+  ```sh
+  $ cd ~/Documents/IsaacLab && uv run --no-sync python <src>/urdf2usd_ros/scripts/fetch_ros2_controllers.py
+  ```
+- コンテナが送るアセットパス（`~/colcon_ws/src/sobits_sim_worlds/export/...`）をホストでも解決できるようにリンクを張る．
+  ```sh
+  $ ln -s ~/docker_containers/jazzy_sobit_home_2_moveit_ws ~/colcon_ws
+  ```
+  代わりに，launchへ`asset_root:=<ホスト上のexportのパス>`を渡してもよい．
+- アセットは`scripts/download_sim_assets.py`（Isaac向けにはv0.4.0以降）またはローカルの`export`を使う．
+
+### ランナーの起動
+
+ランナーは[urdf2usd_ros](https://github.com/TeamSOBITS/urdf2usd_ros)にある（`scripts/isaac_sim.sh`，READMEの「Isaac Simランナー」の節を参照）．ホストで起動し，そのまま起動したままにする．
+
+```sh
+$ <src>/urdf2usd_ros/scripts/isaac_sim.sh --headless
+```
+
+### サービス一覧
+
+コンテナ内で`ros2 run sobits_sim_worlds isaac_sim_control.py <コマンド>`として実行する．
+終了コードは0が成功，1がサービスエラー，2がサービス利用不可．すべてのコマンドが`--timeout S`を受け付ける．
+
+| コマンド | 説明 |
+| --- | --- |
+| `wait` | シミュレータが応答するまで待つ． |
+| `state {play,pause,stop}` | シミュレーションの状態を設定する． |
+| `load-world URI [--if-different]` | USD worldを読み込む（先にシミュレーションを停止する）．`--if-different`は同じworldが既に読み込まれていればスキップする． |
+| `spawn NAME URI [--pose X Y Z YAW] [--namespace NS] [--allow-renaming] [--replace]` | USDエンティティを`/NAME`のprimとして生成する．`--replace`は既存の`NAME`を先に削除する． |
+| `delete NAME [--ignore-missing]` | `/NAME`のエンティティを削除する． |
+| `graphs-off [PATTERN ...]` | 以後生成するロボットで無効化するセンサグラフ（`ROS2_Lidar_lidar_back`）またはヘルパノード（`ROS2_Camera_head_camera/HelperDepth`）．引数なしで全て有効に戻す．`isaac_minimal.launch.py`は`enable_*`から決める． |
+| `bringup NAME URI [--pose X Y Z YAW] [--world URI] [--graphs-off PATTERN ...] [--wait-timeout S]` | ロボットの起動を1プロセスで行う：`wait`，`load-world`（`--world`なしは`state stop`），`graphs-off`，`spawn`，`state play`．エラー時は失敗した手順を示す．`isaac_minimal.launch.py`はこれを実行し，手順ごとに1回呼ぶ場合よりプロセスとDDSの起動時間を約4秒節約する． |
+| `reset` | サービスで生成したエンティティのみ削除する． |
+| `entities [--filter REGEX]` | エンティティのprimパスを一覧表示する．`--filter`はprimパスに対する正規表現． |
+
+`delete`と`reset`ではロボットを完全には片付けられない．センサのwriterとプロセス内のcontroller_managerがprimより長生きしてprimを書き戻すため，同名での再生成は失敗する．代わりにワールドを読み直す（`isaac_minimal.launch.py`はそうしている）．
+
+ロボットの起動コマンドは，sobit_homeのREADMEの[Run on Isaac Sim](../sobit_home/README.md#run-on-isaac-sim)を参照すること．
+
 ## マイルストーン
 
 - [x] 固定家具をベースにしたランダムYCB配置
@@ -416,13 +621,13 @@ WorldファイルはXacro（`.world.xacro`）として[worlds/](worlds/)に，�
 * [AWS Gazebo](---)
 
 
-[contributors-shield]: https://img.shields.io/github/contributors/TeamSOBITS/sobits_gazebo_worlds.svg?style=for-the-badge
-[contributors-url]: https://github.com/TeamSOBITS/sobits_gazebo_worlds/graphs/contributors
-[forks-shield]: https://img.shields.io/github/forks/TeamSOBITS/sobits_gazebo_worlds.svg?style=for-the-badge
-[forks-url]: https://github.com/TeamSOBITS/sobits_gazebo_worlds/network/members
-[stars-shield]: https://img.shields.io/github/stars/TeamSOBITS/sobits_gazebo_worlds.svg?style=for-the-badge
-[stars-url]: https://github.com/TeamSOBITS/sobits_gazebo_worlds/stargazers
-[issues-shield]: https://img.shields.io/github/issues/TeamSOBITS/sobits_gazebo_worlds.svg?style=for-the-badge
-[issues-url]: https://github.com/TeamSOBITS/sobits_gazebo_worlds/issues
-[license-shield]: https://img.shields.io/github/license/TeamSOBITS/sobits_gazebo_worlds.svg?style=for-the-badge
+[contributors-shield]: https://img.shields.io/github/contributors/TeamSOBITS/sobits_sim_worlds.svg?style=for-the-badge
+[contributors-url]: https://github.com/TeamSOBITS/sobits_sim_worlds/graphs/contributors
+[forks-shield]: https://img.shields.io/github/forks/TeamSOBITS/sobits_sim_worlds.svg?style=for-the-badge
+[forks-url]: https://github.com/TeamSOBITS/sobits_sim_worlds/network/members
+[stars-shield]: https://img.shields.io/github/stars/TeamSOBITS/sobits_sim_worlds.svg?style=for-the-badge
+[stars-url]: https://github.com/TeamSOBITS/sobits_sim_worlds/stargazers
+[issues-shield]: https://img.shields.io/github/issues/TeamSOBITS/sobits_sim_worlds.svg?style=for-the-badge
+[issues-url]: https://github.com/TeamSOBITS/sobits_sim_worlds/issues
+[license-shield]: https://img.shields.io/github/license/TeamSOBITS/sobits_sim_worlds.svg?style=for-the-badge
 [license-url]: LICENSE

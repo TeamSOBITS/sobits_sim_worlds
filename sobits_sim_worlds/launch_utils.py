@@ -1,0 +1,145 @@
+import os
+import re
+import shlex
+import subprocess
+import tempfile
+
+from ament_index_python.packages import get_package_share_directory
+
+from sobits_sim_worlds.sdf_models import model_roots
+
+
+# Short aliases for worlds that do NOT live in sobits_sim_worlds/worlds.
+# Each maps to (package_name, relative_path_under_share).
+EXTERNAL_WORLDS = {
+    'wrs':         ('tmc_wrs_gz_worlds',      'worlds/wrs2020.world.xacro'),
+    'small_house': ('aws_small_house_world',  'worlds/small_house.world'),
+}
+
+
+WORLD_EXTS = ('.world.xacro', '.world', '.sdf')
+
+
+def is_true(value):
+    """A launch argument as a bool: true, 1, yes (any case) are true."""
+    return str(value).strip().lower() in ('true', '1', 'yes')
+
+
+def parse_xacro_args(text):
+    """{name: value} of space-separated name:=value items (the world_args launch argument)."""
+    out = {}
+    for item in shlex.split(text or ''):
+        name, sep, value = item.partition(':=')
+        if not sep or not name:
+            raise RuntimeError(f"world_args: expected name:=value, got '{item}'")
+        out[name] = value
+    return out
+
+
+def _worlds_dir():
+    return os.path.join(get_package_share_directory('sobits_sim_worlds'), 'worlds')
+
+
+def world_stem(path):
+    """Name of a world file without directory and world extension."""
+    base = os.path.basename(path)
+    for ext in WORLD_EXTS:
+        if base.endswith(ext):
+            return base[:-len(ext)]
+    return base
+
+
+def resolve_world_path(world, worlds_dir=None):
+    """Turn a `world` argument into an absolute world-file path.
+
+    Accepts an absolute path, an EXTERNAL_WORLDS alias, or a bare name /
+    filename under worlds_dir (default: the installed sobits_sim_worlds/worlds;
+    bare names try '.world.xacro', then '.world', then '.sdf'). An unknown name
+    is an error (a typo must not silently load the empty world).
+    """
+    if os.path.isabs(world):
+        return world
+
+    if world in EXTERNAL_WORLDS:
+        package, relative = EXTERNAL_WORLDS[world]
+        return os.path.join(get_package_share_directory(package), relative)
+
+    worlds_dir = str(worlds_dir or _worlds_dir())
+    filenames = [world] if world.endswith(WORLD_EXTS) else [world + ext for ext in WORLD_EXTS]
+    for filename in filenames:
+        candidate = os.path.join(worlds_dir, filename)
+        if os.path.exists(candidate):
+            return candidate
+
+    raise FileNotFoundError(
+        f"world '{world}' is neither a world of sobits_sim_worlds "
+        f"({', '.join(known_worlds(worlds_dir))}) nor {', '.join(sorted(EXTERNAL_WORLDS))}")
+
+
+def known_worlds(worlds_dir=None):
+    """Bare names of the worlds under worlds_dir (default: the installed sobits_sim_worlds/worlds)."""
+    worlds_dir = str(worlds_dir or _worlds_dir())
+    return sorted({world_stem(f) for f in os.listdir(worlds_dir) if f.endswith(WORLD_EXTS)})
+
+
+def gz_world_name(path):
+    """Read the <world name='...'> attribute from an SDF/xacro world file.
+
+    Regex rather than an XML parse: every shipped world declares the name as a
+    literal, so this works on unexpanded xacro too. Falls back to 'default',
+    which is what Gazebo itself uses.
+    """
+    try:
+        with open(path) as f:
+            m = re.search(r"<world\s+name=['\"]([^'\"]+)['\"]", f.read())
+    except OSError:
+        return 'default'
+    return m.group(1) if m else 'default'
+
+
+def expand_world(path, xacro_args=None):
+    """Run xacro on a world file and return the path to the expanded SDF.
+
+    gz sim parses its world file as raw SDF and never runs xacro, so
+    unexpanded <xacro:*> elements are skipped with only a warning and any
+    macro-generated <model> silently never spawns. xacro_args is forwarded as
+    name:=value; xacro ignores args a world does not declare. Non-xacro files
+    pass through, and any failure falls back to the original path. The temp
+    file is kept (delete=False) because the gz server and GUI open it
+    independently, the GUI possibly after this returns.
+    """
+    try:
+        with open(path) as f:
+            if 'xacro' not in f.read():
+                return path
+    except OSError:
+        return path
+
+    cmd = ['xacro', path]
+    for name, value in (xacro_args or {}).items():
+        cmd.append(f'{name}:={value}')
+
+    try:
+        expanded = subprocess.run(
+            cmd, capture_output=True, text=True, check=True, timeout=120).stdout
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired,
+            FileNotFoundError, OSError):
+        return path
+
+    if not expanded.strip():
+        return path
+
+    try:
+        tmp = tempfile.NamedTemporaryFile(
+            mode='w', suffix='.sdf',
+            prefix=os.path.basename(path).split('.')[0] + '_', delete=False)
+        with tmp:
+            tmp.write(expanded)
+    except OSError:
+        return path
+    return tmp.name
+
+
+def build_gz_resource_path(package_share):
+    """GZ_SIM_RESOURCE_PATH for a world of this package: sdf_models.model_roots() of the installed share."""
+    return os.pathsep.join(str(p) for p in model_roots(package_share))

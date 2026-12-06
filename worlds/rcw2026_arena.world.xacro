@@ -5,7 +5,7 @@
   ════════════════════════════════════════════════════════════════════════════
   Self-contained world: walls are built INLINE here (no rcjo2025_frame mesh).
   Furniture uses the workspace's LOCAL model:// directories (resolved via
-  GZ_SIM_RESOURCE_PATH -> sobits_gazebo_worlds/models + tmc_wrs_gz_worlds/models).
+  GZ_SIM_RESOURCE_PATH -> sobits_sim_worlds/models + tmc_wrs_gz_worlds/models).
 
   GEOMETRY
     - Outer footprint: 9.0 x 9.0 m. Walls 0.15 thick => centre-lines at +/-4.425
@@ -328,7 +328,7 @@
          that origin, so dragging the model moves the whole casing together. -->
 
     <!-- REQUIRES XACRO EXPANSION: gz sim skips <xacro:*> silently, so these
-         macros spawn nothing. Load via sobits_gazebo_worlds/world.launch.py. -->
+         macros spawn nothing. Load via sobits_sim_worlds/world.launch.py. -->
 
     <!-- Frame whose opening runs along Y (jambs offset in Y; frame faces +/-X). -->
     <xacro:macro name="frame_y" params="name cx cy">

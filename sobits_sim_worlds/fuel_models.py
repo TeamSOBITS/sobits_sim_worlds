@@ -1,0 +1,104 @@
+"""Gazebo Fuel models included by URL (https://fuel.gazebosim.org/1.0/<owner>/models/<name>[/<version>]).
+
+Gazebo downloads and caches such includes itself; the tools here (converters, world generation, human
+spawning) only understand model://, so they go through this module: local_dir() returns the model's
+folder in the Fuel cache (downloading it with `gz fuel download` when missing), and localize() points
+the Fuel includes of an SDF to local copies for sdf2usd / sdf2mjcf.
+
+Cache: $GZ_FUEL_CACHE_PATH, else ~/.gz/fuel (<cache>/<host>/<owner>/models/<name>/<version>/,
+owner and name lower-case, as gz-fuel-tools stores them).
+"""
+import os
+import re
+import subprocess
+from pathlib import Path
+from urllib.parse import unquote
+
+FUEL_URL = re.compile(r'^https?://(?P<host>[^/]+)/(?P<api>[^/]+)/(?P<owner>[^/]+)/models/'
+                      r'(?P<name>[^/]+)(?:/(?P<version>\d+|tip))?/?$')
+
+
+def is_fuel(uri):
+    return bool(FUEL_URL.match((uri or '').strip()))
+
+
+def cache_root():
+    return Path(os.environ.get('GZ_FUEL_CACHE_PATH') or Path.home() / '.gz' / 'fuel')
+
+
+def _cached(m):
+    base = cache_root() / m['host'] / m['owner'].lower() / 'models' / unquote(m['name']).lower()
+    versions = sorted((p for p in base.glob('*') if p.is_dir() and p.name.isdigit()), key=lambda p: int(p.name))
+    if m['version'] and m['version'] != 'tip':
+        want = base / m['version']
+        return want if want.is_dir() else None
+    return versions[-1] if versions else None
+
+
+def local_dir(uri, download=True):
+    """Folder of a Fuel model in the local cache; downloads it first if missing (and download)."""
+    m = FUEL_URL.match(uri.strip())
+    if m is None:
+        raise ValueError(f'not a Fuel model URL: {uri}')
+    path = _cached(m)
+    if path is None and download:
+        subprocess.run(['gz', 'fuel', 'download', '-u', uri.strip()], check=True,
+                       stdout=subprocess.DEVNULL, timeout=600)
+        path = _cached(m)
+    if path is None:
+        raise RuntimeError(f'Fuel model not in the cache {cache_root()}: {uri}')
+    return path
+
+
+FUEL_FILE = re.compile(r'^https?://(?P<host>[^/]+)/[^/]+/(?P<owner>[^/]+)/models/(?P<name>[^/]+)/'
+                       r'(?P<version>\d+)/files/(?P<rel>.+)$')
+URI = re.compile(r'(<uri>\s*)([^<]*?)(\s*</uri>)')
+FILE_REF = re.compile(r'(<(uri|filename|\w+_map)>\s*)([^<]*?)(\s*</\2>)')  # meshes, textures, PBR maps
+
+
+def _file_path(uri, model_dir):
+    """Local path for a file URI inside a cached Fuel model, None to keep the URI as it is.
+
+    gz fuel download rewrites the model's own model://<name>/... URIs to Fuel file URLs; older models
+    keep model://<name>/... or a path relative to the model folder.
+    """
+    m = FUEL_FILE.match(uri)
+    if m:
+        return (cache_root() / m['host'] / unquote(m['owner']).lower() / 'models' / unquote(m['name']).lower()
+                / m['version'] / unquote(m['rel']))
+    if uri.startswith('model://'):
+        name, _, rel = uri[len('model://'):].partition('/')
+        return model_dir / rel if name.lower() == model_dir.parent.name else None
+    if uri and '://' not in uri and not uri.startswith('/'):
+        return model_dir / uri
+    return None
+
+
+def _localized_copy(model_dir, staging):
+    """Copy of a cached Fuel model's SDF files under staging, every file URI made an absolute path."""
+    dst = Path(staging) / f'{model_dir.parent.name}-{model_dir.name}'.replace(' ', '_')
+    dst.mkdir(parents=True, exist_ok=True)
+    for src in model_dir.iterdir():
+        if src.suffix == '.sdf' or src.name == 'model.config':
+            text = src.read_text(errors='replace')
+            if src.suffix == '.sdf':
+                text = FILE_REF.sub(lambda m: m[1] + str(_file_path(m[3], model_dir) or m[3]) + m[4], text)
+            (dst / src.name).write_text(text)
+    return dst
+
+
+def localize(sdf_text, staging_dir, download=True):
+    """SDF text with each Fuel <include><uri> replaced by a local copy of the model, for tools without
+    Fuel support (sdf2usd, sdf2mjcf): the copies go to staging_dir, with their mesh and texture URIs
+    pointing into the Fuel cache. Returns (text, [Fuel URLs localized]).
+    """
+    done = []
+
+    def repl(m):
+        if not is_fuel(m[2]):
+            return m[0]
+        done.append(m[2].strip())
+        return m[1] + str(_localized_copy(local_dir(m[2], download), staging_dir)) + m[3]
+
+    text = URI.sub(repl, sdf_text)
+    return text, done

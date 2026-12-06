@@ -8,9 +8,9 @@
 [![Issues][issues-shield]][issues-url]
 [![License][license-shield]][license-url]
 
-![](img/RCJO2025_OPL.png)
+![sobits_sim_worlds: the same world in Gazebo, Isaac Sim and MuJoCo](img/sim_worlds_overview.jpg)
 
-# SOBITS Gazebo Worlds
+# SOBITS Sim Worlds
 
 <!-- Table of contents -->
 <details>
@@ -48,6 +48,8 @@
         <li><a href="#adding-a-new-glb-furniture-model">Adding a New GLB Furniture Model</a></li>
       </ul>
     </li>
+    <li><a href="#exporting-to-usd-isaac-sim-and-mjcf-mujoco">Exporting to USD (Isaac Sim) and MJCF (MuJoCo)</a></li>
+    <li><a href="#isaac-sim">Isaac Sim</a></li>
     <li><a href="#milestones">Milestones</a></li>
     <li><a href="#references">References</a></li>
    </ol>
@@ -57,11 +59,39 @@
 <!-- Repository overview -->
 ## Overview
 
-A repository bundling multiple Gazebo (ignition) world files.
-It is structured so that furniture can be freely customized.
+Simulation worlds and furniture models for the SOBITS robots, written once and used in three simulators.
+The worlds are xacro files (`worlds/*.world.xacro`) built from Gazebo models (`models/`). Gazebo Harmonic runs them directly;
+`scripts/export_sim_formats.py` converts the same worlds and models to USD for Isaac Sim and MJCF for MuJoCo. The picture above
+is one arena rendered by all three from the same camera pose.
+
+| Simulator | Format | Where it comes from |
+| --- | --- | --- |
+| Gazebo Harmonic | SDF | `worlds/*.world.xacro`, expanded at launch (`world.launch.py`) |
+| Isaac Sim 6.1 | USD | `export/usd/` (`export_sim_formats.py` + `postprocess_usd.py`) |
+| MuJoCo 3.8 | MJCF | `export/mjcf/` (`export_sim_formats.py`), merged with the robot at launch (`mujoco_scene.py`) |
+
+The robot bringups (sobit_home, sobit_light, sobit_pro) share one launch layer, [sobits_sim_worlds.sim_launch](sobits_sim_worlds/sim_launch.py),
+so switching simulators is one argument; world, spawn pose and sensor flags keep their names:
+
+```bash
+ros2 launch sobit_light_bringup sim_minimal.launch.py simulator:=gz     world_model:=rcw2026_arena   # or isaac, mujoco
+```
+
+The tools of every simulator find models the same way (`sobits_sim_worlds/sdf_models.py`: `model://` and Gazebo Fuel URLs).
+`models/` and `export/` are not in git: [team-sobits/sobits_sim_assets](https://huggingface.co/datasets/team-sobits/sobits_sim_assets)
+holds them (`scripts/download_models.py`, `scripts/download_sim_assets.py`), with each model's origin and licence in
+`config/model_assets.yaml`.
+
+> [!IMPORTANT]
+> The ROS package and the repository were renamed from `sobits_gazebo_worlds` to `sobits_sim_worlds` (it also exports USD and MJCF now; the old GitHub URL redirects).
+> In an existing workspace, delete `build/sobits_gazebo_worlds` and `install/sobits_gazebo_worlds` before rebuilding, or ROS keeps
+> finding the old package. `source install/setup.bash` now puts `models/` on `GZ_SIM_RESOURCE_PATH` (environment hook), so delete the
+> `GZ_SIM_RESOURCE_PATH` lines that older `install.sh` versions added to `~/.bashrc`.
 
 The following features are currently supported:
 
+- One world source for Gazebo (SDF), Isaac Sim (USD) and MuJoCo (MJCF), and one `sim_minimal` launch per robot for all three
+- Xacro arguments per world (`world_args`, e.g. who sits on each seat of rcw2026_hri)
 - Launching worlds with fixed furniture layouts
 - Random placement of YCB objects
 - Placement-surface configuration via YAML
@@ -94,7 +124,7 @@ First prepare the following environment, then proceed to the installation step.
 | ------------- | ------------- |
 | Ubuntu | 24.04 (Noble Numbat) |
 | ROS | Jazzy |
-| Gazebo | ignition |
+| Gazebo | Harmonic |
 
 > [!NOTE]
 > For how to install `Ubuntu` and `ROS`, refer to the [SOBIT Manual](https://github.com/TeamSOBITS/sobits_manual#%E9%96%8B%E7%99%BA%E7%92%B0%E5%A2%83%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6).
@@ -107,11 +137,11 @@ First prepare the following environment, then proceed to the installation step.
    ```
 2. Clone this repository.
    ```sh
-   $ git clone -b jazzy-devel https://github.com/TeamSOBITS/sobits_gazebo_worlds.git
+   $ git clone -b jazzy-devel https://github.com/TeamSOBITS/sobits_sim_worlds.git
    ```
 3. Move into the repository.
    ```sh
-   $ cd sobits_gazebo_worlds/
+   $ cd sobits_sim_worlds/
    ```
 4. Install the dependencies.
    ```sh
@@ -132,26 +162,45 @@ First prepare the following environment, then proceed to the installation step.
 
 ### Launch a Fixed World
 
-1. Specify the world file\
-   Set `world_file_path` in [world.launch.py](launch/world.launch.py).\
-   World files live in [this folder](worlds/).
+Launch [world.launch.py](launch/world.launch.py) with the `world` argument: a world name from [this folder](worlds/) (e.g. `rcw2026_arena`), `wrs`, `small_house`, or an absolute path. It expands xacro, sets `GZ_SIM_RESOURCE_PATH` (no `~/.bashrc` line needed) and bridges the `/world/<name>/{control,create,remove,set_pose}` services.
 
-2. Launch the [world.launch.py](launch/world.launch.py) launch file.
-   ```sh
-   $ ros2 launch sobits_gazebo_worlds world.launch.py
-   ```
-   This starts Gazebo.
+```sh
+$ ros2 launch sobits_sim_worlds world.launch.py world:=rcw2026_arena closed:=true
+```
 
-3. [Optional] Try driving a robot inside the Gazebo environment\
-   From a Gazebo-compatible robot repository, point it to the Gazebo world file.\
-   Note that you can also set the robot's initial pose.
+`world_args` passes more xacro args to the world, space separated `name:=value`. rcw2026_hri takes one per seat
+(`person_sofa`, `person_chair_left`, `person_chair_right`, `person_sofa_leather_left`, `person_sofa_leather_right`):
+a seated person model, or `none` for a free seat; the world file lists the person models.
+
+```sh
+$ ros2 launch sobits_sim_worlds world.launch.py world:=rcw2026_hri world_args:="person_sofa:=owada_sitting person_chair_right:=none"
+```
+
+### Use from a Robot Bringup
+
+The SOBITS robots (sobit_home, sobit_light, sobit_pro) build their `sim_minimal`, `include/<sim>_minimal` and `real_minimal` launchers from [sobits_sim_worlds.sim_launch](sobits_sim_worlds/sim_launch.py), so the arguments they share have one name and one default on every robot:
+
+| Argument | Default | Description |
+| --- | --- | --- |
+| `simulator` | `gz` | `sim_minimal` only: `gz`, `isaac` or `mujoco` |
+| `robot_name`, `robot_id` | robot, `0` | Model and namespace (`<robot_name>_<robot_id>` for a non-zero id) |
+| `world_model` | `rcjo2026_arena` | World name or absolute path; an unknown name is an error |
+| `world_closed` | `false` | Closed arena variant |
+| `world_args` | (empty) | Gazebo only: more xacro args for the world (`name:=value ...`) |
+| `robot_coords_x/y/z/Y` | `-6.0` / `1.5` / robot / `0.0` | Spawn pose |
+| `headless` | `false` | Gazebo / MuJoCo without GUI |
+| `asset_root`, `robot_usd`, `spawn_only`, `wait_timeout` | | Isaac / MuJoCo assets and runner |
+| `enable_viz` | (empty) | `rerun`, `rviz` or `foxglove` |
+| `enable_tf_prefix` | robot | Prefix TF frames with `<robot_name>/` |
+
+Module and sensor flags follow the same naming on every robot: `enable_mobile_base`, `enable_head`, `enable_<part>_cam_<color|depth>`, `enable_lidar`, `enable_imu`, `head_cam_type`, `enable_teleop`, `enable_moveit`. A robot declares its own in `<robot>_bringup/launch/include/robot_arguments.py`.
 
 ### Launch a Random World
 
 Using [random_world.launch.py](launch/random_world.launch.py), you can generate and launch a world that randomly places YCB objects and people on top of the fixed furniture base.
 
 ```sh
-$ ros2 launch sobits_gazebo_worlds random_world.launch.py
+$ ros2 launch sobits_sim_worlds random_world.launch.py
 ```
 
 The main arguments are as follows.
@@ -173,7 +222,7 @@ The main arguments are as follows.
 Example:
 
 ```sh
-$ ros2 launch sobits_gazebo_worlds random_world.launch.py \
+$ ros2 launch sobits_sim_worlds random_world.launch.py \
     object_count:=15 \
     human_count:=3 \
     seed:=42
@@ -182,7 +231,7 @@ $ ros2 launch sobits_gazebo_worlds random_world.launch.py \
 Example that saves the generated world:
 
 ```sh
-$ ros2 launch sobits_gazebo_worlds random_world.launch.py \
+$ ros2 launch sobits_sim_worlds random_world.launch.py \
     save_world:=true \
     output_world_name:=rcjo2025_version_1
 ```
@@ -192,7 +241,7 @@ In this case it is saved to `worlds/rcjo2025_version_1.world.xacro`.
 Example that spawns extra items from a GPSR command:
 
 ```sh
-$ ros2 launch sobits_gazebo_worlds random_world.launch.py \
+$ ros2 launch sobits_sim_worlds random_world.launch.py \
     task_command:="Grasp an apple on the tall table in the living room and place it on the shelf in study_room." \
     object_count:=15 \
     human_count:=2
@@ -204,7 +253,7 @@ Objects are added according to the `room_name#furniture_name` defined in the pla
 Example of a follow-type task:
 
 ```sh
-$ ros2 launch sobits_gazebo_worlds random_world.launch.py \
+$ ros2 launch sobits_sim_worlds random_world.launch.py \
     task_command:="Follow Alex in the bedroom." \
     object_count:=15
 ```
@@ -221,7 +270,7 @@ Available services:
 | Service | Type | Description |
 | --- | --- | --- |
 | `/random_world/regenerate` | `std_srvs/srv/Trigger` | Delete the current random objects and regenerate them |
-| `/sobits_gazebo_worlds/change_world` | `std_srvs/srv/Trigger` | Same behavior as `/random_world/regenerate` |
+| `/sobits_sim_worlds/change_world` | `std_srvs/srv/Trigger` | Same behavior as `/random_world/regenerate` |
 | `/random_world/clear` | `std_srvs/srv/Trigger` | Delete only the current random objects |
 
 Basic usage:
@@ -229,7 +278,7 @@ Basic usage:
 1. First launch a random world.
 
    ```sh
-   $ ros2 launch sobits_gazebo_worlds random_world.launch.py
+   $ ros2 launch sobits_sim_worlds random_world.launch.py
    ```
 
 2. Delete all random objects.
@@ -271,10 +320,10 @@ Main runtime parameters:
 
 > [!IMPORTANT]
 > This runtime-regeneration feature assumes that `random_world.launch.py` is running.
-> `ros2 launch sobit_home_bringup gz_minimal.launch.py` and `ros2 launch sobits_gazebo_worlds random_world.launch.py` both start Gazebo, so do not use them on the same simulation at the same time.
+> `ros2 launch sobit_home_bringup gz_minimal.launch.py` and `ros2 launch sobits_sim_worlds random_world.launch.py` both start Gazebo, so do not use them on the same simulation at the same time.
 
 > [!NOTE]
-> To use the same feature on the `gz_minimal.launch.py` side, you need to add bridges for `/world/<world_name>/create`, `/remove`, and `/control`, plus `random_world_manager.py`, against the existing Gazebo instance.
+> The robot bringups load their world through `world.launch.py`, which already bridges `/world/<world_name>/create`, `/remove` and `/control`; to use the same feature there, only `random_world_manager.py` needs to be added against the running Gazebo.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -326,9 +375,9 @@ They are estimated automatically from the furniture's `model.sdf` and its pose i
 Launch with the YAML you created.
 
 ```sh
-$ ros2 launch sobits_gazebo_worlds random_world.launch.py \
-    base_world:=/home/rg-station-03/colcon_ws/src/sobits_gazebo_worlds/worlds/rcjo2025_arena.world.xacro \
-    placement_config:=/home/rg-station-03/colcon_ws/src/sobits_gazebo_worlds/config/placement/rcjo2025_arena.yaml \
+$ ros2 launch sobits_sim_worlds random_world.launch.py \
+    base_world:=/home/rg-station-03/colcon_ws/src/sobits_sim_worlds/worlds/rcjo2025_arena.world.xacro \
+    placement_config:=/home/rg-station-03/colcon_ws/src/sobits_sim_worlds/config/placement/rcjo2025_arena.yaml \
     object_count:=20 \
     human_count:=2
 ```
@@ -344,8 +393,8 @@ World files live in [worlds/](worlds/) and furniture models in [models/](models/
 Worlds are written as `.world.xacro` and can be launched directly (fixed layout) or fed to
 the random-placement launch as a base world. The models fall into two families:
 
-- **Legacy / shared models** (unprefixed) such as `long_table`, `tall_table`,
-  `dining_table`, `shelf`, `sofa`, `bed`, `kachaka_shelf` — used by the older arenas and by
+- **Legacy / shared models** (unprefixed) such as `dining_table`, `shelf`, `kachaka_shelf`,
+  plus `wrc_long_table`, `wrc_tall_table` from `tmc_wrs_gz_worlds` — used by the older arenas and by
   the random-placement system.
 - **Real-furniture GLB models** (`rcw26_*`) — embedded-texture GLB meshes scaled to
   real-world dimensions, described below.
@@ -367,7 +416,7 @@ Furniture with defined placement surfaces (used by the random-placement system):
 Notes:
 
 - When a furniture surface is defined as a `box` shape, its size is estimated automatically.
-- Some mesh furniture such as `sofa` / `bed` / `kachaka_shelf` uses a conservative internal footprint for human spawning.
+- Some mesh furniture such as the sofa and bed of `aws_small_house_world` (`aws_robomaker_residential_SofaB_01`, `aws_robomaker_residential_Bed_01`) and `kachaka_shelf` use a conservative internal footprint for human spawning.
 
 
 ### Adding a New GLB Furniture Model
@@ -400,6 +449,171 @@ The source GLBs live in `real_furniture/` (untracked). To add one:
 
 
 <!-- Milestones -->
+## Exporting to USD (Isaac Sim) and MJCF (MuJoCo)
+
+[scripts/export_sim_formats.py](scripts/export_sim_formats.py) expands each `.world.xacro`
+(`closed:=false|true`) to SDF, then runs `sdf2usd` (gz-usd) and `sdf2mjcf` (gz-mujoco) with
+this package's `models/`, `tmc_wrs_gz_worlds/models` and `gz_human_sim/models` as resource
+paths. Failures do not stop the run; a summary table is printed and the exit code is non-zero
+if any target failed.
+
+```bash
+USD_PATH=/opt/openusd-24.08 SDF2USD_BIN=<path>/gz-usd/build/bin/sdf2usd \
+SDF2MJCF_BIN=~/venvs/sdf2mjcf/bin/sdf2mjcf \
+python3 scripts/export_sim_formats.py --closed both --models --out export
+```
+
+Use `--dry-run` to only expand the xacro and print the converter commands (`--help` lists
+everything). Narrow the export with:
+
+```bash
+... export_sim_formats.py --formats usd                   # USD only (or --formats mjcf)
+... export_sim_formats.py --worlds rcw2026_arena          # one world
+... export_sim_formats.py --no-worlds --models rcw26_shelf rcw26_door   # two models only
+```
+
+`--models` without names exports every model; unknown names are an error.
+Conversions run in parallel (`--jobs N`, default up to 4), except the world USDs, which run one at a time because they
+all write the shared `usd/materials/`.
+
+```
+export/sdf/<world>[_closed].sdf            expanded SDF
+export/usd/<world>[_closed].usda           (+ materials/ textures)
+export/mjcf/<world>[_closed]/<world>.xml   (+ assets/)
+export/usd/models/<m>/<m>.usda, export/mjcf/models/<m>/<m>.xml   (with --models)
+```
+
+The layout (and the dataset id) is defined once in `sobits_sim_worlds/sim_assets.py` (standard library only), which the export,
+import, publish and download scripts share.
+
+After conversion the driver applies `scripts/postprocess_usd.py` to the USDs it wrote when `pxr` is importable
+(`import_robot_assets.py` does the same for a robot it imports); otherwise run it yourself with the IsaacLab venv. It authors `physxArticulation:sleepThreshold = 0` on every
+articulation root (doors): PhysX 110.3 / Isaac Sim 6.1 freezes the GPU articulation solver when an
+articulation falls asleep while a tensor-API view (ros2_control, IMU, Isaac Lab) exists, see
+`urdf2usd_ros/docs/isaac_gpu_articulation_sleep_stall.md`. `validate_usd.py` fails on roots without it.
+
+Validate with `scripts/validate_usd.py export/usd` (IsaacLab venv: pxr, optional Newton
+load) and `scripts/validate_mjcf.py export/mjcf` (MuJoCo load, stepping, renders).
+
+**Sharing the assets.** `export/` is not tracked in git (`.gitignore`). Download the
+published assets instead of regenerating them, and publish again after regenerating:
+
+```bash
+python3 scripts/download_sim_assets.py --formats usd --worlds rcw2026_arena --models rcw26_shelf
+python3 scripts/publish_sim_assets.py --tag v1      # needs HF_TOKEN or `hf auth login`; --dry-run lists files
+```
+
+Both default to the dataset `team-sobits/sobits_sim_assets` (`--repo-id`).
+
+**Models.** The model folders (`models/<model>/`: SDF, config, meshes, textures) are not in git; they are
+on Hugging Face, public models in `team-sobits/sobits_sim_assets`, private ones (scans of people, models
+of unclear licence) in `team-sobits/sobits_sim_assets_private`, as `config/model_assets.yaml` says. The
+worlds and their xacro macros (`worlds/include/`) stay in git. After cloning, before `colcon build`:
+
+```bash
+python3 scripts/download_models.py          # private models need team-sobits access (hf auth login)
+```
+
+A new or changed model: add or update its entry in `config/model_assets.yaml` (source, author, licence,
+url/title for third-party models, visibility), check with `python3 scripts/check_model_assets.py
+--publishable`, then `python3 scripts/publish_models.py` (`--dry-run` first). Each repo gets a
+`models_attribution.md` generated from the manifest. Publishing copies the dataset card [docs/hf_dataset_card.md](docs/hf_dataset_card.md) to
+`export/README.md` and writes
+`export/MANIFEST.json` (date, git SHAs, driver command, counts, size) and skips `_renders/` and logs.
+Download narrows by `--formats usd,mjcf,sdf`, `--worlds`, `--models`, takes `--revision`
+(branch or tag) and `--force`, and needs no token for public repos.
+
+**Robot assets.** The dataset also hosts per-robot assets generated by
+[urdf2usd_ros](https://github.com/TeamSOBITS/urdf2usd_ros) (USD) and `scripts/usd2mjcf.py` (MJCF) from the robot
+description repos. `import_robot_assets.py` copies them to `export/usd/robots/<robot>/` (with `<robot>_ros2_control.yaml`, the
+controller_manager config of the USD's `ROS2_Control` graph) and
+`export/mjcf/robots/<robot>/` and writes `export/robots/<robot>.json` (description commit, descriptor sha256,
+urdf2usd_ros commit, Isaac Sim version, date). Publishing adds them to `MANIFEST.json` (`robots`); `--robots`
+narrows both publish and download.
+
+```bash
+python3 scripts/import_robot_assets.py --robot sobit_home     # urdf2usd_ros/output -> export/ + robots/<robot>.json
+python3 scripts/publish_sim_assets.py --dry-run --robots sobit_home --formats usd,mjcf
+python3 scripts/download_sim_assets.py --formats usd,mjcf --robots sobit_home
+```
+
+**Known limitations**
+- MuJoCo: collision meshes are split into convex parts with CoACD (default; `--no-convex-decomposition` gives single hulls, `--coacd-threshold F` tunes it); plugins
+  are dropped, so doors (`JointPositionController`) are not driven; only diffuse textures
+  are exported.
+- Isaac Sim: lights are scaled x1000 / x30000 to match Gazebo brightness; metalness 0.5
+  is treated as unset.
+
+**Inertia warning.** Before converting, the driver prints
+`WARNING: <model> link <link>: mass without <inertia>; identity tensor assumed` for every
+non-static link that has a `<mass>` but no `<inertia>` (sdformat then uses 1 kg m^2 per
+axis, which is unrealistic in Gazebo, Isaac and MuJoCo alike), and a similar warning for
+links without any `<inertial>`. Currently affected: `book_shelf`, `chair`,
+`wrc_long_table`, `wrc_tall_table` (mass without inertia), `rcw26_door` (`door_link`;
+`hinge_link` has no inertial) and `floor_plane`. Fix by authoring an `<inertia>` block in the
+model's `model.sdf`.
+
+### Tool environments
+
+The export tools are not needed to run the worlds and use three Python environments; the pip packages are listed in
+[requirements-tools.txt](requirements-tools.txt).
+
+| Environment | Scripts | Needs |
+| ------------- | ------------- | ------------- |
+| ROS python | `export_sim_formats.py`, `mujoco_scene.py`, `download_sim_assets.py`, `publish_sim_assets.py` | ROS Jazzy + `xacro`; `huggingface_hub` for download/publish |
+| IsaacLab venv | `postprocess_usd.py`, `validate_usd.py`, `import_robot_assets.py` (and the urdf2usd_ros Isaac runner) | `pxr` (Isaac Sim 6.1); optional `newton`, `warp-lang` |
+| any venv with MuJoCo | `validate_mjcf.py` | `mujoco`, `numpy`, `imageio` |
+| converters | `export_sim_formats.py` | `sdf2usd` (gz-usd, `SDF2USD_BIN`), `sdf2mjcf` (gz-mujoco with CoACD, `SDF2MJCF_BIN`) |
+
+## Isaac Sim
+
+Isaac Sim 6.1 runs on the host, not in the ROS container. The container drives it through the
+`simulation_interfaces` services of the `isaacsim.ros2.sim_control` extension. Nothing from Isaac is installed in the container.
+
+### Host Prerequisites
+
+- Isaac Sim 6.1 (pip) in the IsaacLab uv venv `~/Documents/IsaacLab/.venv`, and `uv` on `PATH`.
+- Once, install the Jazzy position/velocity controller plugins that Isaac does not bundle into `~/.cache/urdf2usd_ros/ros2_jazzy_extra`
+  (`<src>` is the workspace `src` directory):
+  ```sh
+  $ cd ~/Documents/IsaacLab && uv run --no-sync python <src>/urdf2usd_ros/scripts/fetch_ros2_controllers.py
+  ```
+- Link the workspace so the asset paths sent by the container (`~/colcon_ws/src/sobits_sim_worlds/export/...`) also resolve on the host:
+  ```sh
+  $ ln -s ~/docker_containers/jazzy_sobit_home_2_moveit_ws ~/colcon_ws
+  ```
+  Alternatively, pass `asset_root:=<host path to export>` to the launch file.
+- Assets from `scripts/download_sim_assets.py` (v0.4.0 or later for Isaac) or a local export.
+
+### Start the Runner
+
+The runner lives in [urdf2usd_ros](https://github.com/TeamSOBITS/urdf2usd_ros) (`scripts/isaac_sim.sh`, see its README section *Isaac Sim runner*). Start it on the host and leave it running:
+
+```sh
+$ <src>/urdf2usd_ros/scripts/isaac_sim.sh --headless
+```
+
+### Service Cheat-Sheet
+
+Run in the container as `ros2 run sobits_sim_worlds isaac_sim_control.py <command>`.
+Exit codes: 0 ok, 1 service error, 2 service unavailable. Every command accepts `--timeout S`.
+
+| Command | Description |
+| --- | --- |
+| `wait` | Wait until the simulator answers. |
+| `state {play,pause,stop}` | Set the simulation state. |
+| `load-world URI [--if-different]` | Load a USD world (stops the sim first). `--if-different` skips it when the same world is already loaded. |
+| `spawn NAME URI [--pose X Y Z YAW] [--namespace NS] [--allow-renaming] [--replace]` | Spawn a USD entity at prim `/NAME`. `--replace` deletes an existing `NAME` first. |
+| `delete NAME [--ignore-missing]` | Delete the entity at `/NAME`. |
+| `graphs-off [PATTERN ...]` | Sensor graphs (`ROS2_Lidar_lidar_back`) or single helper nodes (`ROS2_Camera_head_camera/HelperDepth`) the runner deactivates on every robot spawned afterwards; no argument re-enables all. `isaac_minimal.launch.py` derives it from its `enable_*` flags. |
+| `bringup NAME URI [--pose X Y Z YAW] [--world URI] [--graphs-off PATTERN ...] [--wait-timeout S]` | The whole robot bringup in one process: `wait`, `load-world` (without `--world`: `state stop`), `graphs-off`, `spawn`, `state play`; an error names the failed step. `isaac_minimal.launch.py` runs this, which saves about 4 s of process and DDS start-up against one call per step. |
+| `reset` | Remove only service-spawned entities. |
+| `entities [--filter REGEX]` | List entity prim paths, filtered by a regex on the prim path. |
+
+`delete` and `reset` do not tear a robot down cleanly: its sensor writers and in-process controller_manager outlive the prim and keep re-authoring it, so a respawn under the same name fails. Reload the world instead (`isaac_minimal.launch.py` does).
+
+For the robot bringup command, see [Run on Isaac Sim](../sobit_home/README.md#run-on-isaac-sim) in the sobit_home README.
+
 ## Milestones
 
 - [x] Random YCB placement on top of fixed furniture
@@ -420,13 +634,13 @@ See the [Issues page][issues-url] to check current bugs and feature requests.
 * [AWS Gazebo](---)
 
 
-[contributors-shield]: https://img.shields.io/github/contributors/TeamSOBITS/sobits_gazebo_worlds.svg?style=for-the-badge
-[contributors-url]: https://github.com/TeamSOBITS/sobits_gazebo_worlds/graphs/contributors
-[forks-shield]: https://img.shields.io/github/forks/TeamSOBITS/sobits_gazebo_worlds.svg?style=for-the-badge
-[forks-url]: https://github.com/TeamSOBITS/sobits_gazebo_worlds/network/members
-[stars-shield]: https://img.shields.io/github/stars/TeamSOBITS/sobits_gazebo_worlds.svg?style=for-the-badge
-[stars-url]: https://github.com/TeamSOBITS/sobits_gazebo_worlds/stargazers
-[issues-shield]: https://img.shields.io/github/issues/TeamSOBITS/sobits_gazebo_worlds.svg?style=for-the-badge
-[issues-url]: https://github.com/TeamSOBITS/sobits_gazebo_worlds/issues
-[license-shield]: https://img.shields.io/github/license/TeamSOBITS/sobits_gazebo_worlds.svg?style=for-the-badge
+[contributors-shield]: https://img.shields.io/github/contributors/TeamSOBITS/sobits_sim_worlds.svg?style=for-the-badge
+[contributors-url]: https://github.com/TeamSOBITS/sobits_sim_worlds/graphs/contributors
+[forks-shield]: https://img.shields.io/github/forks/TeamSOBITS/sobits_sim_worlds.svg?style=for-the-badge
+[forks-url]: https://github.com/TeamSOBITS/sobits_sim_worlds/network/members
+[stars-shield]: https://img.shields.io/github/stars/TeamSOBITS/sobits_sim_worlds.svg?style=for-the-badge
+[stars-url]: https://github.com/TeamSOBITS/sobits_sim_worlds/stargazers
+[issues-shield]: https://img.shields.io/github/issues/TeamSOBITS/sobits_sim_worlds.svg?style=for-the-badge
+[issues-url]: https://github.com/TeamSOBITS/sobits_sim_worlds/issues
+[license-shield]: https://img.shields.io/github/license/TeamSOBITS/sobits_sim_worlds.svg?style=for-the-badge
 [license-url]: LICENSE

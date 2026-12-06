@@ -1,11 +1,12 @@
 """Load a Gazebo world: resolve the file, expand xacro, run gz sim.
 
 Other packages should include this rather than re-deriving world paths and gz
-arguments (see sobit_home_bringup/launch/gz_minimal.launch.py).
+arguments (see sobit_home_bringup/launch/include/gz_minimal.launch.py, the Gazebo backend of sim_minimal.launch.py).
 """
 
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
+from launch.actions import ExecuteProcess
 from launch.actions import IncludeLaunchDescription
 from launch.actions import OpaqueFunction
 from launch.actions import SetEnvironmentVariable
@@ -14,17 +15,15 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 from ament_index_python.packages import get_package_share_directory
 import os
-import sys
 
-SCRIPTS_DIR = os.path.join(os.path.dirname(__file__), '..', 'scripts')
-if SCRIPTS_DIR not in sys.path:
-    sys.path.insert(0, SCRIPTS_DIR)
-
-from launch_utils import (
+from sobits_sim_worlds.launch_utils import (
     EXTERNAL_WORLDS,
     build_gz_resource_path,
     expand_world,
     gz_world_name,
+    is_true,
+    known_worlds,
+    parse_xacro_args,
     resolve_world_path,
 )
 
@@ -36,9 +35,7 @@ def generate_launch_description():
             default_value='rcjo2025_arena.world.xacro',
             description=(
                 'World to load. A filename or bare name under '
-                'sobits_gazebo_worlds/worlds (empty, precomp2025_arena, '
-                'rcjo2025_arena, rcjo2026_arena, rcw2026_arena, '
-                'pnp_challenge), one of the '
+                f'sobits_sim_worlds/worlds ({", ".join(known_worlds())}), one of the '
                 'external aliases '
                 f'({", ".join(sorted(EXTERNAL_WORLDS))}), or an absolute path.'
             ),
@@ -48,8 +45,17 @@ def generate_launch_description():
             default_value='false',
             description=(
                 'Closed environment: 2.5 m walls + solid ceiling + per-room '
-                'lights. The sobits_gazebo_worlds arenas implement it; forwarded '
+                'lights. The sobits_sim_worlds arenas implement it; forwarded '
                 'to xacro and ignored by every other world.'
+            ),
+        ),
+        DeclareLaunchArgument(
+            'world_args',
+            default_value='',
+            description=(
+                'More xacro args for the world, space separated name:=value '
+                '(e.g. "person_sofa:=owada_sitting person_chair_right:=none" '
+                'for rcw2026_hri). Worlds ignore args they do not declare.'
             ),
         ),
         DeclareLaunchArgument(
@@ -70,6 +76,15 @@ def generate_launch_description():
             ),
         ),
         DeclareLaunchArgument(
+            'server_node',
+            default_value='false',
+            description=(
+                'Run the server as ros_gz_sim gzserver (gz_server.launch.py) instead of gz sim: '
+                'it also serves simulation_interfaces (get/set_entity_state, spawn_entity, ...). '
+                'gz_args_extra is not used; the GUI attaches with gz sim -g unless headless.'
+            ),
+        ),
+        DeclareLaunchArgument(
             'bridge_world_services',
             default_value='true',
             description=(
@@ -81,7 +96,7 @@ def generate_launch_description():
         SetEnvironmentVariable(
             name='GZ_SIM_RESOURCE_PATH',
             value=build_gz_resource_path(
-                get_package_share_directory('sobits_gazebo_worlds')),
+                get_package_share_directory('sobits_sim_worlds')),
         ),
         OpaqueFunction(function=_launch_setup),
     ])
@@ -95,7 +110,7 @@ def _launch_setup(context, *args, **kwargs):
     bridge_services = LaunchConfiguration(
         'bridge_world_services').perform(context)
 
-    closed = 'true' if closed.lower() in ('true', '1', 'yes') else 'false'
+    closed = 'true' if is_true(closed) else 'false'
 
     world_file = resolve_world_path(world)
     # Read the name from the original file: it is a literal, so expansion
@@ -104,26 +119,36 @@ def _launch_setup(context, *args, **kwargs):
 
     # Expand xacro so macro-generated models actually spawn. No-op for plain
     # .sdf/.world; falls back to world_file if xacro is unavailable.
-    world_file = expand_world(world_file, {'closed': closed})
+    xacro_args = {'closed': closed,
+                  **parse_xacro_args(LaunchConfiguration('world_args').perform(context))}
+    world_file = expand_world(world_file, xacro_args)
 
     # --headless-rendering needs -s (server only) alongside it, and both must
     # precede the world path.
-    headless_flags = ('--headless-rendering -s'
-                      if headless.lower() in ('true', '1', 'yes') else '')
+    headless_flags = '--headless-rendering -s' if is_true(headless) else ''
 
     gz_args = ' '.join(
         part for part in (headless_flags, gz_args_extra, world_file) if part)
 
-    actions = [
-        IncludeLaunchDescription(
+    if is_true(LaunchConfiguration('server_node').perform(context)):
+        actions = [IncludeLaunchDescription(
             PythonLaunchDescriptionSource([os.path.join(
-                get_package_share_directory('ros_gz_sim'),
-                'launch', 'gz_sim.launch.py')]),
-            launch_arguments=[('gz_args', gz_args)],
-        )
-    ]
+                get_package_share_directory('ros_gz_sim'), 'launch', 'gz_server.launch.py')]),
+            launch_arguments=[('world_sdf_file', world_file)],
+        )]
+        if not is_true(headless):
+            actions.append(ExecuteProcess(cmd=['gz', 'sim', '-g'], output='screen'))
+    else:
+        actions = [
+            IncludeLaunchDescription(
+                PythonLaunchDescriptionSource([os.path.join(
+                    get_package_share_directory('ros_gz_sim'),
+                    'launch', 'gz_sim.launch.py')]),
+                launch_arguments=[('gz_args', gz_args)],
+            )
+        ]
 
-    if bridge_services.lower() in ('true', '1', 'yes'):
+    if is_true(bridge_services):
         actions.append(Node(
             package='ros_gz_bridge',
             executable='parameter_bridge',

@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
 
-import os
-import sys
 import time
 import threading
 from copy import deepcopy
@@ -16,14 +14,8 @@ from ros_gz_interfaces.msg import Entity, WorldControl
 from ros_gz_interfaces.srv import ControlWorld, DeleteEntity, SpawnEntity
 from std_srvs.srv import Trigger
 
-from ament_index_python.packages import get_package_share_directory
-
-
-SCRIPTS_DIR = os.path.join(get_package_share_directory('sobits_gazebo_worlds'), 'scripts')
-if SCRIPTS_DIR not in sys.path:
-    sys.path.insert(0, SCRIPTS_DIR)
-
-from random_world_runtime_lib import build_pose, build_spawn_sdf, generate_layout_specs, load_initial_layout_specs
+from sobits_sim_worlds.generate_worlds import generate_random_object_specs
+from sobits_sim_worlds.random_world_runtime_lib import build_pose, build_spawn_sdf, load_initial_layout_specs
 
 
 class RandomWorldManager(Node):
@@ -85,7 +77,7 @@ class RandomWorldManager(Node):
         )
         self.create_service(
             Trigger,
-            '/sobits_gazebo_worlds/change_world',
+            '/sobits_sim_worlds/change_world',
             self._handle_regenerate_trigger,
             callback_group=self._service_callback_group,
         )
@@ -251,13 +243,13 @@ class RandomWorldManager(Node):
             spawned_new_layout = []
             try:
                 self._delete_layout(previous_layout, ignore_missing=True)
-                new_layout = generate_layout_specs(
+                new_layout = generate_random_object_specs(
                     self._base_world,
                     self._placement_config,
                     self._models_root,
                     object_count,
-                    self._object_prefix,
-                    seed,
+                    object_prefix=self._object_prefix,
+                    seed=seed,
                 )
                 spawned_new_layout = self._spawn_layout(new_layout)
                 self._current_layout = new_layout

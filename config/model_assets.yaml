@@ -1,0 +1,491 @@
+# Provenance, licence and Hugging Face visibility of every model in models/.
+# Single source of truth: scripts/check_model_assets.py fails on a model without an entry (or an entry
+# without a model), and the publisher sends visibility: public to team-sobits/sobits_sim_assets and
+# visibility: private to team-sobits/sobits_sim_assets_private. Entries with confirmed: false are not
+# published until someone confirms them.
+#
+# Fields: source (own | lab | fuel | sketchfab | web | unknown), author, license (SPDX id, or 'unknown'),
+#         url (original), title (original name), visibility (public | private), confirmed, changes, note
+
+arm_chair:
+  source: web
+  author: Polygonal Mind
+  title: Arm_Chair (avatar-show collection)
+  license: CC0-1.0
+  url: "https://github.com/ToxSam/cc0-models-Polygonal-Mind/blob/main/projects/avatar-show/Arm_Chair.glb"
+  visibility: public
+  confirmed: true
+  changes: none to the mesh (byte-identical glb); packaged as a Gazebo model by kowada
+  note: listed on https://www.opensource3dassets.com/ja/gallery?avatar=arm-chair
+
+bag_black:
+  source: sketchfab
+  author: dikijivan8
+  title: Plastic bag (rigged)
+  license: CC-BY-4.0
+  url: "https://sketchfab.com/3d-models/plastic-bag-rigged-cad111b343e24d1591c1e575c859e1b3"
+  visibility: public
+  confirmed: true
+  changes: packaged as a Gazebo model (model.sdf, collision)
+
+book_shelf:
+  source: lab
+  author: OnoFumiya
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: lab member; not a copy of tmc_wrs_gz / AWS models; licence = package licence
+
+chair:
+  source: lab
+  author: OnoFumiya
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: lab member; not a copy of tmc_wrs_gz / AWS models; licence = package licence
+
+chair_gray:
+  source: own
+  author: craftermame
+  license: unknown
+  visibility: private
+  confirmed: true
+  note: generated with Codex 3D; private until the generator's terms are checked
+
+dining_table:
+  source: lab
+  author: OnoFumiya
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: lab member; not a copy of tmc_wrs_gz / AWS models; licence = package licence
+
+dishwasher:
+  source: own
+  author: Team SOBITS
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: licence = package licence (BSD-3-Clause)
+
+folded_shirt_green:
+  source: own
+  author: Team SOBITS
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: licence = package licence (BSD-3-Clause)
+
+folded_shirt_white:
+  source: own
+  author: Team SOBITS
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: licence = package licence (BSD-3-Clause)
+
+kachaka_shelf:
+  source: lab
+  author: OnoFumiya
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: lab made; licence = package licence
+
+laundry_basket:
+  source: own
+  author: Team SOBITS
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: licence = package licence (BSD-3-Clause)
+
+owada_left_hand_raising:
+  source: own
+  author: Team SOBITS
+  license: unknown
+  visibility: private
+  confirmed: true
+  note: "3D scan of a real person (likeness): never public"
+
+owada_right_hand_raising:
+  source: own
+  author: Team SOBITS
+  license: unknown
+  visibility: private
+  confirmed: true
+  note: "3D scan of a real person (likeness): never public"
+
+owada_sitting:
+  source: own
+  author: Team SOBITS
+  license: unknown
+  visibility: private
+  confirmed: true
+  note: "3D scan of a real person (likeness): never public"
+
+owada_sitting_2:
+  source: own
+  author: Team SOBITS
+  license: unknown
+  visibility: private
+  confirmed: true
+  note: "3D scan of a real person (likeness): never public"
+
+owada_standing:
+  source: own
+  author: Team SOBITS
+  license: unknown
+  visibility: private
+  confirmed: true
+  note: "3D scan of a real person (likeness): never public"
+
+owada_standing_2:
+  source: own
+  author: Team SOBITS
+  license: unknown
+  visibility: private
+  confirmed: true
+  note: "3D scan of a real person (likeness): never public"
+
+person_sitting:
+  source: unknown
+  author: unknown
+  license: unknown
+  visibility: private
+  confirmed: true
+  note: possibly a scan of a real person, so private (team-sobits/sobits_sim_assets_private)
+
+pile_of_clothes:
+  source: own
+  author: Team SOBITS
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: licence = package licence (BSD-3-Clause)
+
+pnp_challenge_frame:
+  source: lab
+  author: DaiyoHamachi
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: lab made; licence = package licence
+
+rcjo2025_frame:
+  source: lab
+  author: OnoFumiya
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: lab made; licence = package licence
+
+rcw26_bed:
+  source: own
+  author: Team SOBITS
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: licence = package licence (BSD-3-Clause)
+
+rcw26_chair:
+  source: own
+  author: Team SOBITS
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: licence = package licence (BSD-3-Clause)
+
+rcw26_cushion:
+  source: own
+  author: Team SOBITS
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: licence = package licence (BSD-3-Clause)
+
+rcw26_dishwasher_close:
+  source: own
+  author: Team SOBITS
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: licence = package licence (BSD-3-Clause)
+
+rcw26_dishwasher_open:
+  source: own
+  author: Team SOBITS
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: licence = package licence (BSD-3-Clause)
+
+rcw26_door:
+  source: own
+  author: Team SOBITS
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: licence = package licence (BSD-3-Clause)
+
+rcw26_kitchen_table:
+  source: own
+  author: Team SOBITS
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: licence = package licence (BSD-3-Clause)
+
+rcw26_laundry_basket:
+  source: own
+  author: Team SOBITS
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: licence = package licence (BSD-3-Clause)
+
+rcw26_laundry_desk:
+  source: own
+  author: Team SOBITS
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: licence = package licence (BSD-3-Clause)
+
+rcw26_plant_mid:
+  source: own
+  author: Team SOBITS
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: licence = package licence (BSD-3-Clause)
+
+rcw26_plant_tall:
+  source: own
+  author: Team SOBITS
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: licence = package licence (BSD-3-Clause)
+
+rcw26_refrigerator:
+  source: own
+  author: Team SOBITS
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: licence = package licence (BSD-3-Clause)
+
+rcw26_shelf:
+  source: own
+  author: Team SOBITS
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: licence = package licence (BSD-3-Clause)
+
+rcw26_side_table:
+  source: own
+  author: Team SOBITS
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: licence = package licence (BSD-3-Clause)
+
+rcw26_sink:
+  source: own
+  author: Team SOBITS
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: licence = package licence (BSD-3-Clause)
+
+rcw26_sofa:
+  source: own
+  author: Team SOBITS
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: licence = package licence (BSD-3-Clause)
+
+rcw26_stand:
+  source: own
+  author: Team SOBITS
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: licence = package licence (BSD-3-Clause)
+
+rcw26_trashbin:
+  source: own
+  author: Team SOBITS
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: licence = package licence (BSD-3-Clause)
+
+rcw26_tv:
+  source: own
+  author: Team SOBITS
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: licence = package licence (BSD-3-Clause)
+
+rcw26_tv_stand:
+  source: own
+  author: Team SOBITS
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: licence = package licence (BSD-3-Clause)
+
+rcw26_washing_machine:
+  source: own
+  author: Team SOBITS
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: licence = package licence (BSD-3-Clause)
+
+rcw26_washing_machine_open:
+  source: own
+  author: Team SOBITS
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: licence = package licence (BSD-3-Clause)
+
+shelf:
+  source: lab
+  author: OnoFumiya
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: lab member; not a copy of tmc_wrs_gz / AWS models; licence = package licence
+
+sitting_arisumi:
+  source: own
+  author: Team SOBITS
+  license: unknown
+  visibility: private
+  confirmed: true
+  note: "3D scan of a real person (likeness): never public"
+
+sitting_man_young:
+  source: own
+  author: craftermame
+  license: unknown
+  visibility: private
+  confirmed: true
+  note: generated with Codex 3D; private until the generator's terms are checked
+
+sitting_woman:
+  source: own
+  author: craftermame
+  license: unknown
+  visibility: private
+  confirmed: true
+  note: generated with Codex 3D; private until the generator's terms are checked
+
+sofa_2_seats:
+  source: sketchfab
+  author: L_Krajewski
+  title: Elm low poly sofa
+  license: CC-BY-4.0
+  url: "https://sketchfab.com/3d-models/elm-low-poly-sofa-f36f413e0ab04b9aabee09eea288002d"
+  visibility: public
+  confirmed: true
+  changes: packaged as a Gazebo model (model.sdf, collision)
+
+sofa_corner:
+  source: sketchfab
+  author: janaroy21
+  title: Low-Poly 3D Model Corner Sofa
+  license: CC-BY-4.0
+  url: "https://sketchfab.com/3d-models/low-poly-3d-model-corner-sofa-001dba71396547cab0ef746adeca3721"
+  visibility: public
+  confirmed: true
+  changes: packaged as a Gazebo model (model.sdf, collision)
+
+sofa_leather:
+  source: sketchfab
+  author: Andante
+  title: Low Poly Old Sofa with Bake Normal
+  license: CC-BY-4.0
+  url: "https://sketchfab.com/3d-models/low-poly-old-sofa-with-bake-normal-0dbc5483a7884e17bfc086886c676006"
+  visibility: public
+  confirmed: true
+  changes: packaged as a Gazebo model (model.sdf, collision)
+
+standing_man_casual:
+  source: own
+  author: craftermame
+  license: unknown
+  visibility: private
+  confirmed: true
+  note: generated with Codex 3D; private until the generator's terms are checked
+
+t-shirt_black:
+  source: own
+  author: Team SOBITS
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: licence = package licence (BSD-3-Clause)
+
+t-shirt_on_hanger:
+  source: own
+  author: Team SOBITS
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: licence = package licence (BSD-3-Clause)
+
+t-shirt_red:
+  source: own
+  author: Team SOBITS
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: licence = package licence (BSD-3-Clause)
+
+t-shirt_wolf:
+  source: own
+  author: Team SOBITS
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: licence = package licence (BSD-3-Clause)
+
+trash_box:
+  source: lab
+  author: OnoFumiya
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: lab member; not a copy of tmc_wrs_gz / AWS models; licence = package licence
+
+uema_sitting:
+  source: own
+  author: Team SOBITS
+  license: unknown
+  visibility: private
+  confirmed: true
+  note: "3D scan of a real person (likeness): never public"
+
+uema_standing:
+  source: own
+  author: Team SOBITS
+  license: unknown
+  visibility: private
+  confirmed: true
+  note: "3D scan of a real person (likeness): never public"
+
+washing_machine:
+  source: own
+  author: Team SOBITS
+  license: BSD-3-Clause
+  visibility: public
+  confirmed: true
+  note: licence = package licence (BSD-3-Clause)

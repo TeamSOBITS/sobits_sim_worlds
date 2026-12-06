@@ -3,6 +3,12 @@
   <xacro:arg name="fast_physics" default="true" />
   <xacro:arg name="trofast_knob" default="true" />
   <xacro:arg name="highrtf" default="false" />
+  <!-- seated people, see the seats section below -->
+  <xacro:arg name="person_sofa" default="none" />
+  <xacro:arg name="person_chair_right" default="uema_sitting" />
+  <xacro:arg name="person_chair_left" default="none" />
+  <xacro:arg name="person_sofa_leather_left" default="none" />
+  <xacro:arg name="person_sofa_leather_right" default="owada_sitting" />
 
   <world name='rcw2026_arena'>
     <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics" />
@@ -176,26 +182,29 @@
 
 
     <!--vvv 椅子と座る人の設定 vvv-->
-    <!-- コメントアウトで設定 -->
+    <!-- Who sits on each seat: xacro args person_<seat>, none leaves the seat free, e.g.
+         world_args:="person_sofa:=owada_sitting person_chair_right:=none" (world.launch.py / sim_minimal).
+         Seated person models (private, team-sobits/sobits_sim_assets_private): owada_sitting, owada_sitting_2,
+         owada_left_hand_raising, owada_right_hand_raising, uema_sitting, sitting_arisumi, person_sitting,
+         sitting_woman, sitting_man_young. -->
+    <xacro:macro name="seated_person" params="seat model pose">
+      <xacro:if value="${model not in ('', 'none')}">
+        <include>
+          <name>person_sitting_on_${seat}</name>
+          <uri>model://${model}</uri>
+          <static>true</static>
+          <pose>${pose}</pose>
+        </include>
+      </xacro:if>
+    </xacro:macro>
 
     <include>
       <name>sofa</name>
-      <uri>model://sofa</uri>
+      <uri>model://aws_robomaker_residential_SofaB_01</uri>
       <static>1</static>
       <pose>-0.57557 0.5 0 0 0 1.54078</pose>
     </include>
-
-    <!-- <include> -->
-      <!-- <name>person_sitting_on_sofa</name> -->
-      <!-- <uri>model://owada_sitting</uri> -->
-      <!-- <uri>model://person_sitting</uri> -->
-      <!-- <uri>model://sitting_woman</uri> -->
-      <!-- <uri>model://sitting_man_young</uri> -->
-      <!-- <uri>model://owada_left_hand_raising</uri> -->
-      <!-- <uri>model://owada_left_hand_raising</uri> -->
-      <!-- <static>false</static> -->
-      <!-- <pose>-0.57557 0.75 0 0 0 1.57</pose> -->
-    <!-- </include> -->
+    <xacro:seated_person seat="sofa" model="$(arg person_sofa)" pose="-0.57557 0.75 0 0 0 1.57" />
 
     <include>
       <name>chair_right</name>
@@ -203,19 +212,7 @@
       <static>1</static>
       <pose>-0.60042 3.49813 0 0 0 -1.57</pose>
     </include>
-
-    <include>
-      <name>person_sitting_on_chair_right</name>
-      <uri>model://uema_sitting</uri>
-      <!-- <uri>model://person_sitting</uri> -->
-      <!-- <uri>model://sitting_woman</uri> -->
-      <!-- <uri>model://sitting_man_young</uri> -->
-      <!-- <uri>model://owada_right_hand_raising</uri> -->
-      <!-- <uri>model://owada_left_hand_raising</uri> -->
-      <!-- <uri>model://owada_sitting</uri> -->
-      <static>true</static>
-      <pose>-0.60042 3.25 0 0 0 -1.57</pose>
-    </include>
+    <xacro:seated_person seat="chair_right" model="$(arg person_chair_right)" pose="-0.60042 3.25 0 0 0 -1.57" />
 
     <include>
       <name>chair_left</name>
@@ -223,156 +220,7 @@
       <static>1</static>
       <pose>-1.5532 3.49817 0 0 0 -1.57</pose>
     </include>
-
-    <!-- <include> -->
-      <!-- <name>person_sitting_on_chair_left</name> -->
-      <!-- <uri>model://person_sitting</uri> -->
-      <!-- <uri>model://sitting_woman</uri> -->
-      <!-- <uri>model://sitting_man_young</uri> -->
-      <!-- <uri>model://owada_right_hand_raising</uri> -->
-      <!-- <uri>model://owada_left_hand_raising</uri> -->
-      <!-- <static>false</static> -->
-      <!-- <pose>-1.5532 3.25 0 0 0 -1.57</pose> -->
-    <!-- </include> -->
-
-    <!-- <include> -->
-      <!-- <name>sofa_corner</name> -->
-      <!-- <uri>model://sofa_corner</uri> -->
-      <!-- <static>true</static> -->
-      <!-- <pose>-1.16869 3.24935 0.0 0.0 0.0 -1.57</pose> -->
-    <!-- </include> -->
-
-    <!-- <include> -->
-      <!-- <name>person_sitting_on_sofa_corner_left</name> -->
-      <!-- <uri>model://owada_sitting</uri> -->
-      <!-- <uri>model://person_sitting</uri> -->
-      <!-- <uri>model://sitting_woman</uri> -->
-      <!-- <uri>model://sitting_man_young</uri> -->
-      <!-- <uri>model://owada_right_hand_raising</uri> -->
-      <!-- <uri>model://owada_left_hand_raising</uri> -->
-      <!-- <uri>model://owada_sitting</uri> -->
-      <!-- <static>true</static> -->
-      <!-- <pose>-1.74748 3.24889 -0.0 0.0 0.0 -1.57</pose> -->
-    <!-- </include> -->
-
-    <!-- <include> -->
-      <!-- <name>person_sitting_on_sofa_corner_center</name> -->
-      <!-- <uri>model://owada_sitting</uri> -->
-      <!-- <uri>model://person_sitting</uri> -->
-      <!-- <uri>model://sitting_woman</uri> -->
-      <!-- <uri>model://sitting_man_young</uri> -->
-      <!-- <uri>model://owada_right_hand_raising</uri> -->
-      <!-- <uri>model://owada_left_hand_raising</uri> -->
-      <!-- <uri>model://owada_sitting</uri> -->
-      <!-- <static>true</static> -->
-      <!-- <pose>-1.16869 3.24935 0.0 0.0 0.0 -1.57</pose> -->
-    <!-- </include> -->
-
-    <!-- <include> -->
-      <!-- <name>person_sitting_on_sofa_corner_right</name> -->
-      <!-- <uri>model://owada_sitting</uri> -->
-      <!-- <uri>model://person_sitting</uri> -->
-      <!-- <uri>model://sitting_woman</uri> -->
-      <!-- <uri>model://sitting_man_young</uri> -->
-      <!-- <uri>model://owada_right_hand_raising</uri> -->
-      <!-- <uri>model://owada_left_hand_raising</uri> -->
-      <!-- <uri>model://owada_sitting</uri> -->
-      <!-- <static>true</static> -->
-      <!-- <pose>-0.727792 2.83258 0.0 -0.0 0.0 -3.14</pose> -->
-    <!-- </include> -->
-
-    <!-- <include> -->
-      <!-- <name>person_sitting_on_sofa_corner_corner</name> -->
-      <!-- <uri>model://owada_sitting</uri> -->
-      <!-- <uri>model://person_sitting</uri> -->
-      <!-- <uri>model://sitting_woman</uri> -->
-      <!-- <uri>model://sitting_man_young</uri> -->
-      <!-- <uri>model://owada_right_hand_raising</uri> -->
-      <!-- <uri>model://owada_left_hand_raising</uri> -->
-      <!-- <uri>model://owada_sitting</uri> -->
-      <!-- <static>true</static> -->
-      <!-- <pose>-0.869205 3.16093 0.0 -0.0 1e-06 -2.4448</pose> -->
-    <!-- </include> -->
-
-    <!-- <include> -->
-      <!-- <name>bench_modern</name> -->
-      <!-- <uri>model://bench_modern</uri> -->
-      <!-- <static>true</static> -->
-      <!-- <pose>-0.708929 3.71263 0.0 0.0 -0.0 1.5894</pose> -->
-    <!-- </include> -->
-
-    <!-- <include> -->
-      <!-- <name>person_sitting_on_bench_modern_left</name> -->
-      <!-- <uri>model://owada_sitting</uri> -->
-      <!-- <uri>model://person_sitting</uri> -->
-      <!-- <uri>model://sitting_woman</uri> -->
-      <!-- <uri>model://sitting_man_young</uri> -->
-      <!-- <uri>model://owada_right_hand_raising</uri> -->
-      <!-- <uri>model://owada_left_hand_raising</uri> -->
-      <!-- <uri>model://owada_sitting</uri> -->
-      <!-- <static>true</static> -->
-      <!-- <pose>-1.0 3.56465 -0.0 0.0 0.0 -1.57</pose> -->
-    <!-- </include> -->
-
-    <!-- <include> -->
-      <!-- <name>person_sitting_on_bench_modern_right</name> -->
-      <!-- <uri>model://owada_sitting</uri> -->
-      <!-- <uri>model://person_sitting</uri> -->
-      <!-- <uri>model://sitting_woman</uri> -->
-      <!-- <uri>model://sitting_man_young</uri> -->
-      <!-- <uri>model://owada_right_hand_raising</uri> -->
-      <!-- <uri>model://owada_left_hand_raising</uri> -->
-      <!-- <uri>model://owada_sitting</uri> -->
-      <!-- <static>true</static> -->
-      <!-- <pose>-0.43 3.56505 0.0 0.0 -0.0 -1.57</pose> -->
-    <!-- </include> -->
-
-    <!-- <include> -->
-      <!-- <name>sofa_2_seats</name> -->
-      <!-- <uri>model://sofa_2_seats</uri> -->
-      <!-- <static>true</static> -->
-      <!-- <pose>-2.0458 3.52248 0.0 0.0 -0.0 0.0</pose> -->
-    <!-- </include> -->
-
-    <!-- <include> -->
-      <!-- <name>person_sitting_on_sofa_2_seats_right</name> -->
-      <!-- <uri>model://owada_sitting</uri> -->
-      <!-- <uri>model://person_sitting</uri> -->
-      <!-- <uri>model://sitting_woman</uri> -->
-      <!-- <uri>model://sitting_man_young</uri> -->
-      <!-- <uri>model://owada_right_hand_raising</uri> -->
-      <!-- <uri>model://owada_left_hand_raising</uri> -->
-      <!-- <uri>model://owada_sitting</uri> -->
-      <!-- <static>true</static> -->
-      <!-- <pose>-1.5232 3.25 0 0 0 -1.57</pose> -->
-    <!-- </include> -->
-
-    <!-- center に座る場合は１人がいいかもです -->
-    <!-- <include> -->
-      <!-- <name>person_sitting_on_sofa_2_seats_center</name> -->
-      <!-- <uri>model://owada_sitting</uri> -->
-      <!-- <uri>model://person_sitting</uri> -->
-      <!-- <uri>model://sitting_woman</uri> -->
-      <!-- <uri>model://sitting_man_young</uri> -->
-      <!-- <uri>model://owada_right_hand_raising</uri> -->
-      <!-- <uri>model://owada_left_hand_raising</uri> -->
-      <!-- <uri>model://owada_sitting</uri> -->
-      <!-- <static>true</static> -->
-      <!-- <pose>-2.0732 3.25 0 0 0 -1.57</pose> -->
-    <!-- </include> -->
-
-    <!-- <include> -->
-      <!-- <name>person_sitting_on_sofa_2_seats_left</name> -->
-      <!-- <uri>model://owada_sitting</uri> -->
-      <!-- <uri>model://person_sitting</uri> -->
-      <!-- <uri>model://sitting_woman</uri> -->
-      <!-- <uri>model://sitting_man_young</uri> -->
-      <!-- <uri>model://owada_right_hand_raising</uri> -->
-      <!-- <uri>model://owada_left_hand_raising</uri> -->
-      <!-- <uri>model://owada_sitting</uri> -->
-      <!-- <static>true</static> -->
-      <!-- <pose>-2.5332 3.25 0 0 0 -1.57</pose> -->
-    <!-- </include> -->
+    <xacro:seated_person seat="chair_left" model="$(arg person_chair_left)" pose="-1.5532 3.25 0 0 0 -1.57" />
 
     <include>
       <name>sofa_leather</name>
@@ -380,32 +228,10 @@
       <static>true</static>
       <pose>-3.86156 0.523637 0.0 0.0 -0.0 3.14</pose>
     </include>
-
-    <!-- <include> -->
-      <!-- <name>person_sitting_on_sofa_leather_left</name> -->
-      <!-- <uri>model://owada_sitting</uri> -->
-      <!-- <uri>model://person_sitting</uri> -->
-      <!-- <uri>model://sitting_woman</uri> -->
-      <!-- <uri>model://sitting_man_young</uri> -->
-      <!-- <uri>model://owada_right_hand_raising</uri> -->
-      <!-- <uri>model://owada_left_hand_raising</uri> -->
-      <!-- <uri>model://owada_sitting</uri> -->
-      <!-- <static>true</static> -->
-      <!-- <pose>-3.42188 0.793864 0.0 -0.0 0.0 1.57</pose> -->
-    <!-- </include> -->
-
-    <include>
-      <name>person_sitting_on_sofa_leather_right</name>
-      <!-- <uri>model://owada_sitting</uri> -->
-      <!-- <uri>model://person_sitting</uri> -->
-      <!-- <uri>model://sitting_woman</uri> -->
-      <!-- <uri>model://sitting_man_young</uri> -->
-      <!-- <uri>model://owada_right_hand_raising</uri> -->
-      <!-- <uri>model://owada_left_hand_raising</uri> -->
-      <uri>model://owada_sitting</uri>
-      <static>true</static>
-      <pose>-4.22188 0.793864 0.0 -0.0 0.0 1.57</pose>
-    </include>
+    <xacro:seated_person seat="sofa_leather_left" model="$(arg person_sofa_leather_left)"
+                         pose="-3.42188 0.793864 0 0 0 1.57" />
+    <xacro:seated_person seat="sofa_leather_right" model="$(arg person_sofa_leather_right)"
+                         pose="-4.22188 0.793864 0 0 0 1.57" />
 
     <!--^^^ 椅子と座る人の設定 ^^^-->
 
@@ -426,9 +252,9 @@
 
     <include>
       <name>bed</name>
-      <uri>model://bed</uri>
+      <uri>model://aws_robomaker_residential_Bed_01</uri>
       <static>1</static>
-      <pose>-3.90322 -0.79496 0 0 0 1.57</pose>
+      <pose>-3.91 -1.12 0 0 0 1.57</pose>
     </include>
 
     <include>
@@ -440,8 +266,7 @@
 
     <include>
       <name>bag</name>
-      <!-- <uri>model://bag_black</uri> -->
-      <uri>model://bag_blue</uri>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Small Dry Bag Handle</uri>
       <pose>-5.40941 2.5021 0.023547 0.0 0.0 -1.57</pose>
     </include>
 

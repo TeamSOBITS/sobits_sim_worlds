@@ -1,28 +1,12 @@
+#!/usr/bin/env python3
+"""Command line of sobits_sim_worlds.gz_models.remove_model."""
 import subprocess
+import sys
+from pathlib import Path
 
 
-def remove_model(target: str) -> None:
-    req_string = f'name: "{target}" ' f"type: MODEL"
-
-    command = [
-        "gz",
-        "service",
-        "-s",
-        "/world/rcw2026_arena/remove",
-        "--reqtype",
-        "gz.msgs.Entity",
-        "--reptype",
-        "gz.msgs.Boolean",
-        "--timeout",
-        "2000",
-        "--req",
-        req_string,
-    ]
-
-    result = subprocess.run(
-        command, capture_output=True, text=True, check=True
-    )
-    print(f"Successfully removed model: {target}")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the sobits_sim_worlds package of this source tree
+from sobits_sim_worlds.gz_models import remove_model  # noqa: E402
 
 
 if __name__ == "__main__":
@@ -40,9 +24,18 @@ if __name__ == "__main__":
         help="Name of the model to remove from the Gazebo simulation.",
     )
 
+    parser.add_argument(
+        "--world",
+        "-w",
+        default=None,
+        help="Gazebo world name (default: the running world)",
+    )
+
     args = parser.parse_args()
 
     try:
-        remove_model(target=args.model_name)
+        remove_model(target=args.model_name, world=args.world)
     except subprocess.CalledProcessError as e:
-        print(f"Error executing Gazebo service: {e.stderr}")
+        sys.exit(f"Error executing Gazebo service: {e.stderr}")
+    except RuntimeError as e:
+        sys.exit(f"Error: {e}")

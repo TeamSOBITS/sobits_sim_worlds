@@ -1,15 +1,16 @@
-cmake_minimum_required(VERSION 3.8)
-project(sobits_gazebo_worlds)
+cmake_minimum_required(VERSION 3.28)
+project(sobits_sim_worlds)
 
-if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-  add_compile_options(-Wall -Wextra -Wpedantic)
-endif()
-
-# find dependencies
 find_package(ament_cmake REQUIRED)
-# uncomment the following section in order to fill in
-# further dependencies manually.
-# find_package(<dependency> REQUIRED)
+find_package(ament_cmake_python REQUIRED)
+
+# sobits_sim_worlds.sim_launch: launch helpers the robot bringups share
+ament_python_install_package(${PROJECT_NAME})
+
+# source install/setup.bash puts models/ on GZ_SIM_RESOURCE_PATH, so plain `gz sim` finds them
+ament_environment_hooks(
+  "${CMAKE_CURRENT_SOURCE_DIR}/env-hooks/${PROJECT_NAME}.dsv.in"
+  "${CMAKE_CURRENT_SOURCE_DIR}/env-hooks/${PROJECT_NAME}.sh.in")
 
 install(DIRECTORY
   config
@@ -18,11 +19,14 @@ install(DIRECTORY
   scripts
   worlds
   DESTINATION share/${PROJECT_NAME}
+  PATTERN "__pycache__" EXCLUDE
 )
 
 install(PROGRAMS
   scripts/random_world_manager.py
   scripts/door_demo.py
+  scripts/isaac_sim_control.py
+  scripts/mujoco_scene.py
   DESTINATION lib/${PROJECT_NAME}
 )
 
@@ -31,10 +35,6 @@ if(BUILD_TESTING)
   # the following line skips the linter which checks for copyrights
   # comment the line when a copyright and license is added to all source files
   set(ament_cmake_copyright_FOUND TRUE)
-  # the following line skips cpplint (only works in a git repo)
-  # comment the line when this package is in a git repo and when
-  # a copyright and license is added to all source files
-  set(ament_cmake_cpplint_FOUND TRUE)
   ament_lint_auto_find_test_dependencies()
 endif()
 

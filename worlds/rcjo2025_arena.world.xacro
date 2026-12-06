@@ -8,7 +8,7 @@
        false keeps the original open 0.8 m frame. -->
   <xacro:arg name="closed" default="false" />
   <xacro:property name="closed" value="$(arg closed)" />
-  <xacro:include filename="$(find sobits_gazebo_worlds)/models/rcjo2025_frame/frame.xacro" />
+  <xacro:include filename="$(find sobits_sim_worlds)/worlds/include/rcjo2025_frame.xacro" />
 
   <world name='rcjo2025_arena'>
     <plugin
@@ -211,14 +211,14 @@
 
     <include>
       <name>dining_room#couch_left</name>
-      <uri>model://sofa</uri>
+      <uri>model://aws_robomaker_residential_SofaB_01</uri>
       <static>1</static>
       <pose relative_to=''>-3.35 -2.75 0.0 0.0 0.0 0.0</pose>
     </include>
 
     <include>
       <name>dining_room#couch_right</name>
-      <uri>model://sofa</uri>
+      <uri>model://aws_robomaker_residential_SofaB_01</uri>
       <static>1</static>
       <pose relative_to=''>-3.35 -1.75 0.0 0.0 0.0 0.0</pose>
     </include>
@@ -228,24 +228,17 @@
     <!-- Bedroom -->
     <!-- <include>
       <name>bedroom#sofa</name>
-      <uri>model://sofa</uri>
+      <uri>model://aws_robomaker_residential_SofaB_01</uri>
       <static>1</static>
       <pose relative_to=''>-2.0 3.25 0.0 0.0 0.0 1.57</pose>
     </include> -->
 
     <include>
       <name>bedroom#bed</name>
-      <uri>model://bed</uri>
+      <uri>model://aws_robomaker_residential_Bed_01</uri>
       <static>1</static>
-      <pose relative_to=''>-3.9 3.25 0.0 0.0 0.0 1.57</pose>
+      <pose relative_to=''>-3.91 2.94 0.0 0.0 0.0 1.57</pose>
     </include>
-
-    <!-- <include>
-      <name>human</name>
-      <uri>model://human</uri>
-      <static>1</static>
-      <pose relative_to=''>-3.9 3.25 0.0 0.0 0.0 1.57</pose>
-    </include> -->
 
     <include>
       <name>bedroom#arm_chair</name>
@@ -256,7 +249,7 @@
 
     <include>
       <name>bedroom#apple</name>
-      <uri>model://apple</uri>
+      <uri>model://ycb_013_apple</uri>
       <static>false</static>
       <pose relative_to='bedroom#arm_chair'>0 0 1.0 0 0 0</pose>
     </include>
