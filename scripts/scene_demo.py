@@ -4,7 +4,8 @@ print a PASS / FAIL table; exits non-zero on a failure.
 
   python3 scripts/scene_demo.py --sim gz --at -5 1.5        # Gazebo: world.launch.py server_node:=true
   python3 scripts/scene_demo.py --sim isaac --at -5 1.5     # Isaac Sim with simulation_interfaces (isaac_sim.sh)
-  python3 scripts/scene_demo.py --sim mujoco --at -5 1.5    # mujoco.sim_server with trash_box and bag_black pooled
+  python3 scripts/scene_demo.py --sim mujoco --at -5 1.5    # mujoco_minimal sim_server:=true with A and B pooled:
+      scene_objects:="demo_trash_box=trash_box demo_rcw26_cushion=rcw26_cushion" (entities are demo_<model>)
 
 Positions are compared in x / y only (objects settle under gravity); --tol in metres.
 """
@@ -45,7 +46,8 @@ def main(argv=None):
     ap.add_argument('--at', nargs=2, type=float, default=(0.0, 0.0), metavar=('X', 'Y'),
                     help='free floor spot; the demo uses it and 0.6 m beside it')
     ap.add_argument('--z', type=float, default=0.05)
-    ap.add_argument('--models', nargs=2, default=('trash_box', 'bag_black'), metavar=('A', 'B'))
+    ap.add_argument('--models', nargs=2, default=('trash_box', 'rcw26_cushion'), metavar=('A', 'B'),
+                    help='two models with one free rigid body each (bag_black tumbles in Isaac Sim)')
     ap.add_argument('--tol', type=float, default=0.1)
     ap.add_argument('--settle', type=float, default=1.0, help='seconds between a change and its check')
     args = ap.parse_args(argv)
@@ -87,7 +89,9 @@ def main(argv=None):
         check('replace: remove A', client.remove(a))
         check('replace: spawn B at A', client.spawn(b, uri_b, (x, y + 0.6, z)))
         settle()
-        check('B there, A gone', near(client.get_pose(b), x, y + 0.6, tol) and gone(client, a, tol))
+        pose_b, pose_a = client.get_pose(b), client.get_pose(a)
+        check('B there, A gone', near(pose_b, x, y + 0.6, tol) and gone(client, a, tol),
+              'B %s, A %s' % tuple(p and '(%.2f, %.2f, %.2f)' % p[:3] for p in (pose_b, pose_a)))
         check('remove B', client.remove(b))
         settle()
         check('B gone', gone(client, b, tol))
