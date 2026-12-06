@@ -240,13 +240,6 @@
       <pose relative_to=''>-3.91 2.94 0.0 0.0 0.0 1.57</pose>
     </include>
 
-    <!-- <include>
-      <name>human</name>
-      <uri>model://human</uri>
-      <static>1</static>
-      <pose relative_to=''>-3.9 3.25 0.0 0.0 0.0 1.57</pose>
-    </include> -->
-
     <include>
       <name>bedroom#arm_chair</name>
       <uri>model://arm_chair</uri>
@@ -256,7 +249,7 @@
 
     <include>
       <name>bedroom#apple</name>
-      <uri>model://apple</uri>
+      <uri>model://ycb_013_apple</uri>
       <static>false</static>
       <pose relative_to='bedroom#arm_chair'>0 0 1.0 0 0 0</pose>
     </include>

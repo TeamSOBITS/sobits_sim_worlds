@@ -7,14 +7,6 @@
 # Fields: source (own | lab | fuel | sketchfab | unknown), author, license (SPDX id, or 'unknown'),
 #         url (original), title (original name), visibility (public | private), confirmed, changes, note
 
-apple:
-  source: own
-  author: unknown
-  license: BSD-3-Clause
-  visibility: public
-  confirmed: false
-  note: no author in model.config; assumed ours
-
 arm_chair:
   source: lab
   author: kowada
@@ -104,14 +96,6 @@ folded_shirt_white:
   visibility: public
   confirmed: true
   note: licence = package licence (BSD-3-Clause)
-
-human:
-  source: lab
-  author: kowada
-  license: BSD-3-Clause
-  visibility: public
-  confirmed: false
-  note: lab member; confirm it may be public
 
 kachaka_shelf:
   source: lab
