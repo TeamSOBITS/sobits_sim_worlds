@@ -470,7 +470,21 @@ python3 scripts/download_sim_assets.py --formats usd --worlds rcw2026_arena --mo
 python3 scripts/publish_sim_assets.py --tag v1      # needs HF_TOKEN or `hf auth login`; --dry-run lists files
 ```
 
-Both default to the dataset `team-sobits/sobits_sim_assets` (`--repo-id`). Publishing copies the dataset card [docs/hf_dataset_card.md](docs/hf_dataset_card.md) to
+Both default to the dataset `team-sobits/sobits_sim_assets` (`--repo-id`).
+
+**Model meshes.** git holds the models' `model.sdf` / `model.config` only; their meshes and textures
+(glb, dae, obj, stl, png, ...) are on Hugging Face, public models in `team-sobits/sobits_sim_assets`,
+private ones (scans of people, models of unclear licence) in `team-sobits/sobits_sim_assets_private`,
+as `config/model_assets.yaml` says. After cloning, before `colcon build`:
+
+```bash
+python3 scripts/download_models.py          # private models need team-sobits access (hf auth login)
+```
+
+A new or changed model: add or update its entry in `config/model_assets.yaml` (source, author, licence,
+url/title for third-party models, visibility), check with `python3 scripts/check_model_assets.py
+--publishable`, then `python3 scripts/publish_models.py` (`--dry-run` first). Each repo gets a
+`models_attribution.md` generated from the manifest. Publishing copies the dataset card [docs/hf_dataset_card.md](docs/hf_dataset_card.md) to
 `export/README.md` and writes
 `export/MANIFEST.json` (date, git SHAs, driver command, counts, size) and skips `_renders/` and logs.
 Download narrows by `--formats usd,mjcf,sdf`, `--worlds`, `--models`, takes `--revision`

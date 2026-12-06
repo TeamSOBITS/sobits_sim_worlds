@@ -16,7 +16,8 @@ tags:
 RoboCup@Home arena worlds and furniture models from
 [sobits_sim_worlds](https://github.com/TeamSOBITS/sobits_gazebo_worlds), exported from SDF to
 **USD** (NVIDIA Isaac Sim 5.0–6.1) and **MJCF** (MuJoCo 3.x, lerobot/gym-hil range `<3.9`).
-Generated files only; the SDF sources live in the GitHub repository.
+Besides the generated files, `models/` holds the meshes and textures of the public Gazebo models (their
+SDF lives in the GitHub repository; `scripts/download_models.py` puts them back into a checkout).
 
 ## Layout
 
@@ -31,6 +32,8 @@ usd/robots/<robot>/<robot>.usd   robot wrapper stage (+ <robot>/ package dir: pa
 usd/robots/<robot>/<robot>_ros2_control.yaml   controller_manager config of the USD's ROS2_Control graph
 mjcf/robots/<robot>/<robot>.xml  robot MJCF
 robots/<robot>.json              robot provenance (see Robots)
+models/<model>/                  meshes / textures of the public Gazebo models (sources, not generated)
+models_attribution.md            origin, author and licence of each of those models
 MANIFEST.json                    date, source commits (sobits_sim_worlds, gz-usd, gz-mujoco), counts, robots
 ```
 
@@ -148,5 +151,5 @@ OpenUSD 24.08/25.05) and [gz-mujoco](https://github.com/MrKeith99/gz-mujoco/tree
 
 BSD-3-Clause, same as `sobits_sim_worlds`. YCB and `wrc_*` models originate from
 [tmc_wrs_gz](https://github.com/TeamSOBITS/tmc_wrs_gz) (Clear BSD, Toyota Motor Corporation).
-Furniture meshes (`rcw26_*`) were sourced for RoboCup@Home 2026; verify their original terms before
-redistributing publicly.
+Third-party furniture models keep their own licences (CC0 or CC-BY 4.0, credited with title, author,
+source and changes): see `models_attribution.md`.

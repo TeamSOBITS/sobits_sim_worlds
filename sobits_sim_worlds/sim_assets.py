@@ -12,6 +12,10 @@ python, the IsaacLab venv and the sdf2mjcf venv alike. All paths are relative to
   mjcf/robots/<robot>/<robot>.xml     robot MJCF
   robots/<robot>.json                 robot provenance
   MANIFEST.json, README.md            dataset manifest and card
+
+The Gazebo models' meshes and textures (MODEL_ASSET_SUFFIXES) are not in git either: they live under
+models/<model>/ of the same dataset (public models) or of PRIVATE_REPO_ID (private ones), as
+config/model_assets.yaml says, each repo with a models_attribution.md. Their SDF / config stay in git.
 """
 import subprocess
 from pathlib import Path
@@ -23,6 +27,13 @@ CONVERTED = ('usd', 'mjcf')
 FORMATS = CONVERTED + ('sdf',)
 MATERIALS = 'usd/materials'
 MANIFEST = 'MANIFEST.json'
+MODELS_DIR = PKG / 'models'
+PRIVATE_REPO_ID = 'team-sobits/sobits_sim_assets_private'
+MODEL_REPOS = {'public': REPO_ID, 'private': PRIVATE_REPO_ID}
+MODEL_ATTRIBUTION = 'models_attribution.md'
+# Model files kept on Hugging Face instead of git (keep .gitignore in step)
+MODEL_ASSET_SUFFIXES = ('.glb', '.gltf', '.bin', '.dae', '.obj', '.mtl', '.stl', '.fbx',
+                        '.png', '.jpg', '.jpeg', '.tga', '.bmp', '.tif', '.tiff', '.ktx', '.ktx2', '.hdr', '.exr')
 
 
 def world_dir(fmt, world):
@@ -78,3 +89,13 @@ def git(repo, *cmd):
             check=True).stdout.strip()
     except (subprocess.CalledProcessError, OSError):
         return None
+
+
+def model_asset_files(models_dir=MODELS_DIR):
+    """{model: [paths relative to models_dir]} of the files that live on Hugging Face."""
+    out = {}
+    for p in sorted(Path(models_dir).rglob('*')):
+        if p.is_file() and p.suffix.lower() in MODEL_ASSET_SUFFIXES:
+            rel = p.relative_to(models_dir)
+            out.setdefault(rel.parts[0], []).append(rel.as_posix())
+    return out

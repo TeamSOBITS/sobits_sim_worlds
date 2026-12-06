@@ -468,6 +468,20 @@ python3 scripts/publish_sim_assets.py --tag v1      # HF_TOKENまたは`hf auth 
 ダウンロードは`--formats usd,mjcf,sdf`，`--worlds`，`--models`で絞り込め，`--revision`（ブランチ/タグ）と
 `--force`も指定できる．公開リポジトリならトークン不要．
 
+**モデルのメッシュ**　gitにはモデルの`model.sdf`／`model.config`のみを置き，メッシュとテクスチャ
+（glb・dae・obj・stl・pngなど）はHugging Faceに置く．`config/model_assets.yaml`に従い，公開モデルは
+`team-sobits/sobits_sim_assets`，非公開モデル（人物スキャン，ライセンス不明のもの）は
+`team-sobits/sobits_sim_assets_private`に入る．clone後，`colcon build`の前に実行する．
+
+```bash
+python3 scripts/download_models.py          # 非公開モデルはteam-sobitsへのアクセスが必要（hf auth login）
+```
+
+モデルを追加・変更したら`config/model_assets.yaml`の項目（source・author・license・第三者モデルは
+url/title・visibility）を追加・更新し，`python3 scripts/check_model_assets.py --publishable`で確認してから
+`python3 scripts/publish_models.py`を実行する（先に`--dry-run`）．各リポジトリには
+マニフェストから生成した`models_attribution.md`が置かれる．
+
 **ロボットアセット** データセットにはロボットごとのアセットも含まれる．ロボット記述リポジトリから
 [urdf2usd_ros](https://github.com/TeamSOBITS/urdf2usd_ros)（USD）と`scripts/usd2mjcf.py`（MJCF）で生成したものを，
 `import_robot_assets.py`が`export/usd/robots/<robot>/`（USDの`ROS2_Control`グラフが読む`<robot>_ros2_control.yaml`を含む）・`export/mjcf/robots/<robot>/`にコピーし，
