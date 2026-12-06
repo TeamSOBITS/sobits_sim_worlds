@@ -65,14 +65,6 @@ dishwasher:
   confirmed: true
   note: licence = package licence (BSD-3-Clause)
 
-floor_plane:
-  source: lab
-  author: OnoFumiya
-  license: BSD-3-Clause
-  visibility: public
-  confirmed: false
-  note: lab member; confirm it may be public
-
 folded_shirt_green:
   source: own
   author: Team SOBITS
@@ -104,14 +96,6 @@ laundry_basket:
   visibility: public
   confirmed: true
   note: licence = package licence (BSD-3-Clause)
-
-long_table:
-  source: lab
-  author: OnoFumiya
-  license: BSD-3-Clause
-  visibility: public
-  confirmed: false
-  note: lab member; confirm it may be public
 
 owada_left_hand_raising:
   source: own
@@ -470,14 +454,6 @@ t-shirt_wolf:
   visibility: public
   confirmed: true
   note: licence = package licence (BSD-3-Clause)
-
-tall_table:
-  source: lab
-  author: Nobuyuki Matsuno
-  license: BSD-3-Clause
-  visibility: public
-  confirmed: false
-  note: lab member; confirm it may be public
 
 trash_box:
   source: lab

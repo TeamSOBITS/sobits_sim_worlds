@@ -14,7 +14,7 @@ HUMAN_HUMAN_CLEARANCE = 0.85
 FLOOR_OBJECT_Z_THRESHOLD = 0.05
 FLOOR_INCLUDE_NAMES = {'floor_plane', 'ground_plane'}
 FRAME_NAME_SUFFIX = '_frame'
-FLOOR_MODEL_URI = 'model://floor_plane'
+FLOOR_MODEL_URI = 'model://wrc_ground_plane'
 FRAME_MODEL_URIS = {'model://rcjo2025_frame'}
 
 MODEL_FOOTPRINT_OVERRIDES = {

@@ -360,8 +360,8 @@ WorldファイルはXacro（`.world.xacro`）として[worlds/](worlds/)に，�
 [models/](models/)に格納されている．Worldは直接（固定レイアウト）起動することも，
 ランダム配置launchのベースWorldとして渡すこともできる．モデルは2系統に分かれる．
 
-- **レガシー/共有モデル**（接頭辞なし）：`long_table`・`tall_table`・`dining_table`・
-  `shelf`・`kachaka_shelf`など．従来のアリーナやランダム配置システムで使用．
+- **レガシー/共有モデル**（接頭辞なし）：`dining_table`・`shelf`・`kachaka_shelf`など，
+  および`tmc_wrs_gz_worlds`の`wrc_long_table`・`wrc_tall_table`．従来のアリーナやランダム配置システムで使用．
 - **実物家具GLBモデル**（`rcw26_*`）：実寸にスケールした埋め込みテクスチャのGLBメッシュ．
   下記参照．
 

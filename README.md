@@ -360,8 +360,8 @@ World files live in [worlds/](worlds/) and furniture models in [models/](models/
 Worlds are written as `.world.xacro` and can be launched directly (fixed layout) or fed to
 the random-placement launch as a base world. The models fall into two families:
 
-- **Legacy / shared models** (unprefixed) such as `long_table`, `tall_table`,
-  `dining_table`, `shelf`, `kachaka_shelf` — used by the older arenas and by
+- **Legacy / shared models** (unprefixed) such as `dining_table`, `shelf`, `kachaka_shelf`,
+  plus `wrc_long_table`, `wrc_tall_table` from `tmc_wrs_gz_worlds` — used by the older arenas and by
   the random-placement system.
 - **Real-furniture GLB models** (`rcw26_*`) — embedded-texture GLB meshes scaled to
   real-world dimensions, described below.
