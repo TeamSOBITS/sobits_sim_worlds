@@ -4,16 +4,19 @@
 # visibility: private to team-sobits/sobits_sim_assets_private. Entries with confirmed: false are not
 # published until someone confirms them.
 #
-# Fields: source (own | lab | fuel | sketchfab | unknown), author, license (SPDX id, or 'unknown'),
+# Fields: source (own | lab | fuel | sketchfab | web | unknown), author, license (SPDX id, or 'unknown'),
 #         url (original), title (original name), visibility (public | private), confirmed, changes, note
 
 arm_chair:
-  source: lab
-  author: kowada
-  license: BSD-3-Clause
+  source: web
+  author: Polygonal Mind
+  title: Arm_Chair (avatar-show collection)
+  license: CC0-1.0
+  url: "https://github.com/ToxSam/cc0-models-Polygonal-Mind/blob/main/projects/avatar-show/Arm_Chair.glb"
   visibility: public
-  confirmed: false
-  note: lab member; confirm it may be public
+  confirmed: true
+  changes: none to the mesh (byte-identical glb); packaged as a Gazebo model by kowada
+  note: listed on https://www.opensource3dassets.com/ja/gallery?avatar=arm-chair
 
 bag_black:
   source: sketchfab
@@ -86,8 +89,8 @@ kachaka_shelf:
   author: OnoFumiya
   license: BSD-3-Clause
   visibility: public
-  confirmed: false
-  note: lab member; confirm it may be public
+  confirmed: true
+  note: lab made; licence = package licence
 
 laundry_basket:
   source: own
@@ -166,16 +169,16 @@ pnp_challenge_frame:
   author: DaiyoHamachi
   license: BSD-3-Clause
   visibility: public
-  confirmed: false
-  note: lab member; confirm it may be public
+  confirmed: true
+  note: lab made; licence = package licence
 
 rcjo2025_frame:
   source: lab
   author: OnoFumiya
   license: BSD-3-Clause
   visibility: public
-  confirmed: false
-  note: lab member; confirm it may be public
+  confirmed: true
+  note: lab made; licence = package licence
 
 rcw26_bed:
   source: own

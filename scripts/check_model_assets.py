@@ -17,8 +17,8 @@ PKG = Path(__file__).resolve().parents[1]
 MANIFEST = PKG / 'config' / 'model_assets.yaml'
 MODELS = PKG / 'models'
 REQUIRED = ('source', 'author', 'license', 'visibility', 'confirmed')
-SOURCES = {'own', 'lab', 'fuel', 'sketchfab', 'unknown'}
-EXTERNAL = {'fuel', 'sketchfab'}  # need url and title for the attribution
+SOURCES = {'own', 'lab', 'fuel', 'sketchfab', 'web', 'unknown'}
+EXTERNAL = {'fuel', 'sketchfab', 'web'}  # need url and title for the attribution
 
 
 def load(path=MANIFEST):
