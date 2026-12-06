@@ -12,8 +12,12 @@ import os
 import subprocess
 import sys
 import tempfile
-from sobits_sim_worlds.human_spawn_utils import generate_human_spawn_poses, get_world_name
-from sobits_sim_worlds.launch_utils import build_gz_resource_path
+from pathlib import Path
+
+from sobits_sim_worlds import sim_assets
+from sobits_sim_worlds.generate_worlds import MARKER, generate_random_object_specs, render_random_includes
+from sobits_sim_worlds.human_spawn_utils import generate_human_spawn_poses
+from sobits_sim_worlds.launch_utils import build_gz_resource_path, gz_world_name, is_true
 
 
 def generate_launch_description():
@@ -111,6 +115,8 @@ def generate_launch_description():
     return LaunchDescription(
         [
             launch_gazebo_arg,
+            DeclareLaunchArgument('headless', default_value='false',
+                                  description='Gazebo server only, no GUI (world.launch.py headless).'),
             base_world_arg,
             placement_config_arg,
             models_root_arg,
@@ -128,15 +134,27 @@ def generate_launch_description():
     )
 
 def _resolve_worlds_output_dir(package_share):
-    source_worlds_dir = os.path.join(
-        os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(package_share)))),
-        'src',
-        'sobits_sim_worlds',
-        'worlds',
+    """worlds/ of the source tree (sim_assets.PKG with a symlink install), else of the installed share."""
+    source_worlds_dir = sim_assets.PKG / 'worlds'
+    return str(source_worlds_dir) if source_worlds_dir.is_dir() else os.path.join(package_share, 'worlds')
+
+
+def _include(package, launch_file, arguments):
+    return IncludeLaunchDescription(
+        PythonLaunchDescriptionSource([os.path.join(get_package_share_directory(package), 'launch', launch_file)]),
+        launch_arguments=list(arguments.items()),
     )
-    if os.path.isdir(source_worlds_dir):
-        return source_worlds_dir
-    return os.path.join(package_share, 'worlds')
+
+
+def _spawn_human(namespace, model_name, world_name, human_model, x, y, z, yaw, teleop=False):
+    return _include('gz_human_sim', 'spawn_human.launch.py', {
+        'namespace': namespace,
+        'world_name': world_name,
+        'enable_teleop': 'true' if teleop else 'false',
+        'model_name': model_name,
+        'human_model': human_model,
+        'x': str(x), 'y': str(y), 'z': str(z), 'yaw': str(yaw),
+    })
 
 
 def _normalize_world_filename(output_world_name):
@@ -150,9 +168,8 @@ def _normalize_world_filename(output_world_name):
 def _launch_setup(context, *args, **kwargs):
     package_share = get_package_share_directory('sobits_sim_worlds')
     models_package_root = os.path.join(package_share, 'models')
-    generator = os.path.join(package_share, 'scripts', 'generate_worlds.py')
-    launch_gazebo = LaunchConfiguration('launch_gazebo').perform(context).lower() == 'true'
-    spawn_on_start = LaunchConfiguration('spawn_on_start').perform(context).lower() == 'true'
+    launch_gazebo = is_true(LaunchConfiguration('launch_gazebo').perform(context))
+    spawn_on_start = is_true(LaunchConfiguration('spawn_on_start').perform(context))
     base_world = LaunchConfiguration('base_world').perform(context)
     placement_config = LaunchConfiguration('placement_config').perform(context)
     models_root = LaunchConfiguration('models_root').perform(context)
@@ -172,7 +189,7 @@ def _launch_setup(context, *args, **kwargs):
         worlds_dir = _resolve_worlds_output_dir(package_share)
         normalized_output_world_name = _normalize_world_filename(output_world_name)
 
-        if save_world.lower() == 'true':
+        if is_true(save_world):
             if not output_world_name:
                 raise RuntimeError('save_world was enabled, but output_world_name was not provided.')
             generated_world = os.path.join(worlds_dir, normalized_output_world_name)
@@ -182,27 +199,15 @@ def _launch_setup(context, *args, **kwargs):
             os.close(fd)
             temp_world_path = generated_world
 
-        command = [
-            sys.executable,
-            generator,
-            '--base-world',
-            base_world,
-            '--placement-config',
-            placement_config,
-            '--models-root',
-            models_root,
-            '--output',
-            generated_world,
-            '--object-count',
-            object_count,
-        ]
-
-        if seed:
-            command.extend(['--seed', seed])
-
-        subprocess.check_call(command)
+        base_text = Path(base_world).read_text()
+        if MARKER not in base_text:
+            raise RuntimeError(f'Marker {MARKER!r} was not found in {base_world}')
+        specs = generate_random_object_specs(
+            base_world, placement_config, models_root, int(object_count), seed=int(seed) if seed else None)
+        Path(generated_world).parent.mkdir(parents=True, exist_ok=True)
+        Path(generated_world).write_text(base_text.replace(MARKER, render_random_includes(specs)))
     else:
-        if save_world.lower() == 'true':
+        if is_true(save_world):
             launch.logging.get_logger('launch').warning(
                 'save_world is ignored when launch_gazebo:=false.'
             )
@@ -243,7 +248,7 @@ def _launch_setup(context, *args, **kwargs):
             os.unlink(task_human_specs_path)
 
     world_reference_path = generated_world if launch_gazebo else base_world
-    world_name = get_world_name(world_reference_path)
+    world_name = gz_world_name(world_reference_path)
     reserved_human_poses = []
     for spec in task_human_spawn_specs:
         missing = [field for field in ('x', 'y', 'z', 'yaw') if field not in spec]
@@ -256,33 +261,28 @@ def _launch_setup(context, *args, **kwargs):
         world_reference_path, models_package_root, human_count, seed, reserved_human_poses
     )
 
-    actions = [
-        SetEnvironmentVariable(
-            name='GZ_SIM_RESOURCE_PATH',
-            value=build_gz_resource_path(package_share),
-        )
-    ]
     if launch_gazebo:
-        actions.append(
-            IncludeLaunchDescription(
-                PythonLaunchDescriptionSource(
-                    [os.path.join(get_package_share_directory('ros_gz_sim'), 'launch', 'gz_sim.launch.py')]
-                ),
-                launch_arguments=[('gz_args', generated_world)],
-            )
-        )
+        # world.launch.py expands the xacro of the generated world, sets GZ_SIM_RESOURCE_PATH and bridges
+        # /world/<name>/{control,create,remove,set_pose}. Empty gz_args_extra: the world starts paused, as before.
+        actions = [_include('sobits_sim_worlds', 'world.launch.py',
+                            {'world': os.path.abspath(generated_world), 'gz_args_extra': '',
+                             'headless': LaunchConfiguration('headless').perform(context)})]
+    else:
+        actions = [
+            SetEnvironmentVariable(name='GZ_SIM_RESOURCE_PATH', value=build_gz_resource_path(package_share)),
+            Node(
+                package='ros_gz_bridge',
+                executable='parameter_bridge',
+                output='screen',
+                arguments=[
+                    f'/world/{world_name}/create@ros_gz_interfaces/srv/SpawnEntity',
+                    f'/world/{world_name}/remove@ros_gz_interfaces/srv/DeleteEntity',
+                    f'/world/{world_name}/control@ros_gz_interfaces/srv/ControlWorld',
+                ],
+            ),
+        ]
 
     actions.extend([
-        Node(
-            package='ros_gz_bridge',
-            executable='parameter_bridge',
-            output='screen',
-            arguments=[
-                f'/world/{world_name}/create@ros_gz_interfaces/srv/SpawnEntity',
-                f'/world/{world_name}/remove@ros_gz_interfaces/srv/DeleteEntity',
-                f'/world/{world_name}/control@ros_gz_interfaces/srv/ControlWorld',
-            ],
-        ),
         Node(
             package='sobits_sim_worlds',
             executable='random_world_manager.py',
@@ -304,46 +304,14 @@ def _launch_setup(context, *args, **kwargs):
         ),
     ])
 
-    for index, (x, y, z, yaw) in enumerate(human_spawn_poses):
-        actions.append(
-            IncludeLaunchDescription(
-                PythonLaunchDescriptionSource(
-                    [os.path.join(get_package_share_directory('gz_human_sim'), 'launch', 'spawn_human.launch.py')]
-                ),
-                launch_arguments={
-                    'namespace': f'human_{index + 1}',
-                    'world_name': world_name,
-                    'enable_teleop': 'false',
-                    'model_name': f'gz_human_{index + 1}',
-                    'human_model': human_model,
-                    'x': str(x),
-                    'y': str(y),
-                    'z': str(z),
-                    'yaw': str(yaw),
-                }.items(),
-            )
-        )
+    for index, (x, y, z, yaw) in enumerate(human_spawn_poses, start=1):
+        actions.append(_spawn_human(f'human_{index}', f'gz_human_{index}', world_name, human_model, x, y, z, yaw))
 
     for index, spawn_spec in enumerate(task_human_spawn_specs, start=1):
-        actions.append(
-            IncludeLaunchDescription(
-                PythonLaunchDescriptionSource(
-                    [os.path.join(get_package_share_directory('gz_human_sim'), 'launch', 'spawn_human.launch.py')]
-                ),
-                launch_arguments={
-                    'namespace': f'gpsr_human_{index}',
-                    'world_name': world_name,
-                    'enable_teleop': 'true' if spawn_spec.get('enable_teleop', False) else 'false',
-                    'model_name': f'gpsr_human_{index}',
-                    'human_model': human_model,
-                    'x': str(spawn_spec['x']),
-                    'y': str(spawn_spec['y']),
-                    'z': str(spawn_spec['z']),
-                    'yaw': str(spawn_spec['yaw']),
-                }.items(),
-            )
-        )
-
+        actions.append(_spawn_human(
+            f'gpsr_human_{index}', f'gpsr_human_{index}', world_name, human_model,
+            spawn_spec['x'], spawn_spec['y'], spawn_spec['z'], spawn_spec['yaw'],
+            teleop=spawn_spec.get('enable_teleop', False)))
         launch.logging.get_logger('launch').info(
             f"Added GPSR task human spawn: {spawn_spec}"
         )
