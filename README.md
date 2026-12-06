@@ -361,7 +361,7 @@ Worlds are written as `.world.xacro` and can be launched directly (fixed layout)
 the random-placement launch as a base world. The models fall into two families:
 
 - **Legacy / shared models** (unprefixed) such as `long_table`, `tall_table`,
-  `dining_table`, `shelf`, `bed`, `kachaka_shelf` — used by the older arenas and by
+  `dining_table`, `shelf`, `kachaka_shelf` — used by the older arenas and by
   the random-placement system.
 - **Real-furniture GLB models** (`rcw26_*`) — embedded-texture GLB meshes scaled to
   real-world dimensions, described below.
@@ -383,7 +383,7 @@ Furniture with defined placement surfaces (used by the random-placement system):
 Notes:
 
 - When a furniture surface is defined as a `box` shape, its size is estimated automatically.
-- Some mesh furniture such as the sofa (`aws_robomaker_residential_SofaB_01`) / `bed` / `kachaka_shelf` uses a conservative internal footprint for human spawning.
+- Some mesh furniture such as the sofa and bed of `aws_small_house_world` (`aws_robomaker_residential_SofaB_01`, `aws_robomaker_residential_Bed_01`) and `kachaka_shelf` use a conservative internal footprint for human spawning.
 
 
 ### Adding a New GLB Furniture Model

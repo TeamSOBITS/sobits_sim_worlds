@@ -361,7 +361,7 @@ WorldファイルはXacro（`.world.xacro`）として[worlds/](worlds/)に，�
 ランダム配置launchのベースWorldとして渡すこともできる．モデルは2系統に分かれる．
 
 - **レガシー/共有モデル**（接頭辞なし）：`long_table`・`tall_table`・`dining_table`・
-  `shelf`・`bed`・`kachaka_shelf`など．従来のアリーナやランダム配置システムで使用．
+  `shelf`・`kachaka_shelf`など．従来のアリーナやランダム配置システムで使用．
 - **実物家具GLBモデル**（`rcw26_*`）：実寸にスケールした埋め込みテクスチャのGLBメッシュ．
   下記参照．
 
@@ -382,7 +382,7 @@ WorldファイルはXacro（`.world.xacro`）として[worlds/](worlds/)に，�
 補足:
 
 - 家具面が`box`形状として定義されている場合は，自動でサイズ推定される
-- ソファ（`aws_robomaker_residential_SofaB_01`）/ `bed` / `kachaka_shelf`のような一部mesh家具は，人スポーン用に保守的なfootprintを内部で使用している
+- `aws_small_house_world`のソファ・ベッド（`aws_robomaker_residential_SofaB_01`，`aws_robomaker_residential_Bed_01`）や`kachaka_shelf`のような一部mesh家具は，人スポーン用に保守的なfootprintを内部で使用している
 
 ### 新しいGLB家具モデルの追加
 

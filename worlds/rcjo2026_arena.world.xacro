@@ -279,9 +279,9 @@
     <!-- Bed Room -->
     <include>
       <name>bed</name>
-      <uri>model://bed</uri>
+      <uri>model://aws_robomaker_residential_Bed_01</uri>
       <static>1</static>
-      <pose relative_to=''>-3.9 3.25 0.0 0.0 0.0 1.57</pose>
+      <pose relative_to=''>-3.91 2.94 0.0 0.0 0.0 1.57</pose>
     </include>
     <!-- Bed Room -->
 
