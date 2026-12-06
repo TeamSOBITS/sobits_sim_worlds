@@ -31,7 +31,7 @@ from sobits_sim_worlds.assets.layout import git  # noqa: E402
 
 CARD = layout.PKG / 'docs' / 'hf_dataset_card.md'
 IGNORE = ['*_renders/*', '*.log', '*/__pycache__/*', '.cache/*']
-NEVER = ['*.bak*', '*/bak_*/*', 'mjcf/*/scene_*.xml']  # local backups, scenes with absolute paths
+NEVER = list(layout.BACKUPS) + ['mjcf/*/scene_*.xml']  # local backups, scenes with absolute paths
 
 
 def driver_command(export):

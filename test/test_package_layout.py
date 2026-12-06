@@ -122,3 +122,12 @@ def test_registry_flags_bad_entries():
     text = '\n'.join(errors)
     for expected in ('missing author', 'needs url and title', 'public with an unknown licence'):
         assert expected in text
+
+
+def test_model_files_skip_backups(tmp_path):
+    _model(tmp_path, 'cup')
+    (tmp_path / 'cup' / 'model.sdf.bak_old').write_text('x')
+    (tmp_path / 'cup' / 'bak_1').mkdir()
+    (tmp_path / 'cup' / 'bak_1' / 'model.sdf').write_text('x')
+    assert layout.model_files(tmp_path) == {'cup': ['cup/model.sdf']}
+    assert layout.is_backup('mjcf/robots/r/r.xml.bak_x') and not layout.is_backup('usd/robots/r/r.usd')

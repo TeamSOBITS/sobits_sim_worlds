@@ -17,6 +17,7 @@ The Gazebo models (models/<model>/: SDF, config, meshes, textures) are not in gi
 models/<model>/ of the same dataset (public models) or of PRIVATE_REPO_ID (private ones), as
 config/model_assets.yaml says, each repo with a models_attribution.md. git keeps models/README.md only.
 """
+import fnmatch
 import subprocess
 from pathlib import Path
 
@@ -33,6 +34,8 @@ MODEL_REPOS = {'public': REPO_ID, 'private': PRIVATE_REPO_ID}
 MODEL_ATTRIBUTION = 'models_attribution.md'
 # Worlds published only to the private dataset (closed variants included): publish_sim_assets.py --private-worlds.
 PRIVATE_WORLDS = ('rcjo2026_data_collection', 'rcw2026_data_collection')
+# Local backups: never uploaded to either dataset.
+BACKUPS = ('*.bak*', 'bak_*/*', '*/bak_*/*')
 
 
 def world_dir(fmt, world):
@@ -97,12 +100,18 @@ def git(repo, *cmd):
         return None
 
 
+def is_backup(path):
+    return any(fnmatch.fnmatch(path, pat) for pat in BACKUPS)
+
+
 def model_files(models_dir=MODELS_DIR):
-    """{model: [paths relative to models_dir]} of every file in the model folders (they live on Hugging Face)."""
+    """{model: [paths relative to models_dir]} of the files in the model folders (they live on Hugging Face), backups
+    excluded."""
     out = {}
     for d in sorted(p for p in Path(models_dir).iterdir() if p.is_dir()) if Path(models_dir).is_dir() else []:
-        files = sorted(p.relative_to(models_dir).as_posix() for p in d.rglob('*')
-                       if p.is_file() and '__pycache__' not in p.parts)
+        files = sorted(f for f in (p.relative_to(models_dir).as_posix() for p in d.rglob('*')
+                                   if p.is_file() and '__pycache__' not in p.parts)
+                       if not is_backup(f))
         if files:
             out[d.name] = files
     return out
