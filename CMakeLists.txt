@@ -27,6 +27,7 @@ install(PROGRAMS
   scripts/door_demo.py
   scripts/isaac_sim_control.py
   scripts/mujoco_scene.py
+  scripts/mujoco_sim_server.py
   scripts/scene_demo.py
   DESTINATION lib/${PROJECT_NAME}
 )

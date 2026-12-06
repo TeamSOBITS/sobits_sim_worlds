@@ -24,6 +24,8 @@ PURE_MODULES = [
     'worldgen.placement',
     'worldgen.humans',
     'mujoco.scene',
+    'mujoco.entities',
+    'mujoco.plugins',
     'sim_control.profiles',
 ]
 OLD_MODULES = ['sim_assets', 'model_assets', 'fuel_models', 'generate_worlds', 'human_spawn_utils',
@@ -39,6 +41,7 @@ def test_module_imports(name):
 @pytest.mark.parametrize('name, needs', [
     ('sim_control.gz_cli', 'geometry_msgs'),
     ('sim_control.scene_client', 'simulation_interfaces'),
+    ('mujoco.sim_server', 'mujoco_ros2_control_msgs'),
     ('worldgen.runtime', 'geometry_msgs'),
     ('export.usd_postprocess', 'pxr'),
 ])
