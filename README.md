@@ -503,7 +503,10 @@ python3 scripts/download_sim_assets.py --formats usd --worlds rcw2026_arena --mo
 python3 scripts/publish_sim_assets.py --tag v1      # needs HF_TOKEN or `hf auth login`; --dry-run lists files
 ```
 
-Both default to the dataset `team-sobits/sobits_sim_assets` (`--repo-id`).
+Both default to the dataset `team-sobits/sobits_sim_assets` (`--repo-id`). The publish uploads only the worlds with an
+`export/sdf/<world>.sdf`, the models `config/model_assets.yaml` marks public and the robots with an
+`export/robots/<robot>.json` (never backups or `scene_*.xml`); files the dataset does not have yet are marked NEW and
+need `--allow-new`.
 The data-collection worlds (`rcjo2026_data_collection`, `rcw2026_data_collection`, `PRIVATE_WORLDS` in
 `sobits_sim_worlds/assets/layout.py`) are only in the private dataset: `download_sim_assets.py --repo-id
 team-sobits/sobits_sim_assets_private --worlds <name>`, published with `publish_sim_assets.py --private-worlds`.

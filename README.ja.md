@@ -494,7 +494,10 @@ python3 scripts/download_sim_assets.py --formats usd --worlds rcw2026_arena --mo
 python3 scripts/publish_sim_assets.py --tag v1      # HF_TOKENまたは`hf auth login`が必要．--dry-runで一覧のみ
 ```
 
-どちらも既定のデータセットは`team-sobits/sobits_sim_assets`（`--repo-id`）．公開時はデータセットカード[docs/hf_dataset_card.md](docs/hf_dataset_card.md)を
+どちらも既定のデータセットは`team-sobits/sobits_sim_assets`（`--repo-id`）．公開されるのは`export/sdf/<world>.sdf`のある
+ワールド，`config/model_assets.yaml`でpublicのモデル，`export/robots/<robot>.json`のあるロボットのみ（バックアップや
+`scene_*.xml`は対象外）．データセットにまだ無いファイルはNEWと表示され，`--allow-new`が必要．
+公開時はデータセットカード[docs/hf_dataset_card.md](docs/hf_dataset_card.md)を
 `export/README.md`にコピーし，
 `export/MANIFEST.json`（日付・gitのSHA・実行コマンド・個数・サイズ）を書き出し，`_renders/`とログは除外する．
 ダウンロードは`--formats usd,mjcf,sdf`，`--worlds`，`--models`で絞り込め，`--revision`（ブランチ/タグ）と

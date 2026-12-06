@@ -76,6 +76,13 @@ def world_patterns(fmt, world):
             'sdf': ['sdf/%s*' % world]}[fmt]
 
 
+def world_own_patterns(fmt, world):
+    """Dataset patterns of exactly one world's files in fmt (no variants, no generated scene_*.xml)."""
+    return {'usd': [world_file('usd', world).as_posix()],
+            'mjcf': [world_file('mjcf', world).as_posix(), '%s/assets/*' % world_dir('mjcf', world).as_posix()],
+            'sdf': [world_file('sdf', world).as_posix()]}[fmt]
+
+
 def model_patterns(fmt, model):
     return ['%s/*' % model_file(fmt, model).parent.as_posix()] if fmt in CONVERTED else []
 
