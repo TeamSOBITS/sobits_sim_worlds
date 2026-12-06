@@ -15,6 +15,7 @@ from pxr import Gf, Usd, UsdGeom, UsdPhysics, UsdShade, UsdUtils
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the sobits_sim_worlds package of this source tree
 from sobits_sim_worlds.postprocess_usd import find_usd  # noqa: E402
+from sobits_sim_worlds.sdf_models import model_roots, resolve_uri  # noqa: E402
 
 TYPES = ('Xform', 'Mesh', 'Cube', 'Cylinder', 'Sphere', 'Material',
          'Shader', 'DistantLight', 'SphereLight', 'DiskLight',
@@ -34,13 +35,11 @@ def _is_static(elem):
 
 
 def included_model(uri, search_dirs):
-    """<model> element of a model:// uri's model.sdf, None if not found."""
-    name = uri.replace('model://', '').strip('/')
-    for d in search_dirs:
-        f = Path(d) / name / 'model.sdf'
-        if f.exists():
-            return ET.parse(f).getroot().find('model')
-    return None
+    """<model> element of an include uri's model SDF (model:// or a cached Fuel model), None if not found."""
+    try:
+        return ET.parse(resolve_uri(uri, search_dirs, download=False)).getroot().find('model')
+    except RuntimeError:
+        return None
 
 
 def sdf_stats(sdf, search_dirs):
@@ -192,9 +191,7 @@ def check_file(path, sdf_dir=None):
     # SDF comparison for worlds
     sdf = sdf_for(path, sdf_dir)
     if sdf:
-        pkg = Path(sdf_dir).resolve().parent.parent
-        dirs = [pkg / 'models'] + list(pkg.parent.glob('*/*/models'))
-        stat, hashed = sdf_stats(sdf, dirs)
+        stat, hashed = sdf_stats(sdf, model_roots())
         top = {}
         for c in (dp.GetChildren() if dp and dp.IsValid() else []):
             top[sdf_name(c) or c.GetName()] = c.GetName()

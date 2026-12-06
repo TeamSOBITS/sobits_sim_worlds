@@ -14,7 +14,8 @@ from sobits_interfaces.action import ChatLlmRecognition
 
 
 from sobits_sim_worlds.generate_worlds import discover_ycb_uris, load_placement_areas, sample_pose
-from sobits_sim_worlds.human_spawn_utils import generate_human_spawn_poses_near_room, load_world_includes
+from sobits_sim_worlds.human_spawn_utils import generate_human_spawn_poses_near_room
+from sobits_sim_worlds.sdf_models import world_includes
 
 
 PERSON_INTERACTION_KEYWORDS = (
@@ -75,7 +76,7 @@ def build_room_names(placement_areas, world_path=None):
                 room_names.append(room_name)
 
     if world_path:
-        for include in load_world_includes(world_path):
+        for include in world_includes(world_path):
             name = include.get('name') or ''
             if '#' not in name:
                 continue

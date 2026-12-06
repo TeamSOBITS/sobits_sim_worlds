@@ -1,15 +1,12 @@
 
 import argparse
 import math
-import os
 import random
 from pathlib import Path
 import xml.etree.ElementTree as ET
 import yaml
 
-from ament_index_python.packages import PackageNotFoundError, get_package_share_directory
-
-from sobits_sim_worlds import fuel_models
+from sobits_sim_worlds.sdf_models import model_roots, parse_pose, resolve_uri, world_includes
 
 
 MARKER = "<!-- RANDOM_YCB_OBJECTS -->"
@@ -83,7 +80,7 @@ def _root_has_ycb_models(root):
 def discover_ycb_uris(models_root):
     models_root = Path(models_root)
     candidate_roots = [models_root]
-    for root in model_search_roots(models_root):
+    for root in model_roots():
         if root not in candidate_roots and _root_has_ycb_models(root):
             candidate_roots.append(root)
 
@@ -121,96 +118,9 @@ def discover_ycb_uris(models_root):
 
 
 def parse_base_world(base_world_path):
-    root = ET.fromstring(Path(base_world_path).read_text())
-    world = root.find("world")
-    if world is None:
-        raise RuntimeError(f"World tag was not found in: {base_world_path}")
-
-    includes = {}
-    for include in world.findall("include"):
-        name = include.findtext("name")
-        uri = include.findtext("uri")
-        pose_text = include.findtext("pose", default="0 0 0 0 0 0")
-        if not name or not uri:
-            continue
-
-        pose = [float(value) for value in pose_text.split()]
-        while len(pose) < 6:
-            pose.append(0.0)
-
-        includes[name] = {
-            "uri": uri,
-            "pose": pose,
-        }
-
-    return includes
-
-
-def find_model_sdf(model_dir):
-    for candidate in ("model.sdf", "model-1_4.sdf"):
-        path = model_dir / candidate
-        if path.exists():
-            return path
-
-    matches = sorted(model_dir.glob("model*.sdf"))
-    if matches:
-        return matches[0]
-
-    raise RuntimeError(f"No model.sdf was found under: {model_dir}")
-
-
-def model_search_roots(base_world_path):
-    roots = [Path(base_world_path).resolve().parent.parent / "models"]
-    src_root = Path(__file__).resolve().parents[2]
-    roots.append(src_root / "tmc_wrs_gz" / "tmc_wrs_gz_worlds" / "models")
-
-    for value in (
-        os.environ.get("GZ_SIM_RESOURCE_PATH", ""),
-        os.environ.get("GAZEBO_MODEL_PATH", ""),
-    ):
-        for entry in value.split(os.pathsep):
-            if entry and "$" not in entry:
-                roots.append(Path(entry).expanduser())
-
-    for package_name in ("tmc_wrs_gz_worlds",):
-        try:
-            roots.append(Path(get_package_share_directory(package_name)) / "models")
-        except PackageNotFoundError:
-            pass
-
-    unique_roots = []
-    seen = set()
-    for root in roots:
-        resolved = root.resolve()
-        if resolved in seen:
-            continue
-        seen.add(resolved)
-        unique_roots.append(resolved)
-
-    return unique_roots
-
-
-def resolve_model_sdf(base_world_path, model_relative_path):
-    checked_dirs = []
-    for models_dir in model_search_roots(base_world_path):
-        model_dir = models_dir / model_relative_path
-        checked_dirs.append(model_dir)
-        try:
-            return find_model_sdf(model_dir)
-        except RuntimeError:
-            continue
-
-    checked = "\n  - ".join(str(path) for path in checked_dirs)
-    raise RuntimeError(f"No model.sdf was found for model://{model_relative_path}. Checked:\n  - {checked}")
-
-
-def resolve_uri_sdf(base_world_path, uri):
-    """Model SDF of an include <uri>: model://<path> from the model roots, a Fuel URL from the Fuel cache."""
-    if fuel_models.is_fuel(uri):
-        return find_model_sdf(fuel_models.local_dir(uri))
-    if not uri.startswith("model://"):
-        raise RuntimeError(f"Unsupported model URI: {uri}")
-    return resolve_model_sdf(base_world_path, uri.removeprefix("model://"))
+    """{include name: {uri, pose}} of a world file."""
+    return {inc["name"]: {"uri": inc["uri"], "pose": inc["pose"]}
+            for inc in world_includes(base_world_path) if inc["name"] and inc["uri"]}
 
 
 def find_surface_element(link, surface_name):
@@ -240,7 +150,7 @@ def load_surface_geometry(base_world_path, area_name, surface_name=None):
         raise RuntimeError(f"Placement area '{area_name}' was not found in base world {base_world_path}")
 
     try:
-        model_sdf_path = resolve_uri_sdf(base_world_path, include["uri"])
+        model_sdf_path = resolve_uri(include["uri"])
     except RuntimeError as exc:
         raise RuntimeError(f"Placement area '{area_name}': {exc}") from exc
 
@@ -254,10 +164,7 @@ def load_surface_geometry(base_world_path, area_name, surface_name=None):
     except RuntimeError as exc:
         raise RuntimeError(f"{exc} File: {model_sdf_path}") from exc
 
-    pose_text = surface.findtext("pose", default="0 0 0 0 0 0")
-    surface_pose = [float(value) for value in pose_text.split()]
-    while len(surface_pose) < 6:
-        surface_pose.append(0.0)
+    surface_pose = parse_pose(surface.findtext("pose"))
 
     size_text = surface.findtext("./geometry/box/size")
     if size_text is None:
@@ -323,6 +230,16 @@ def load_placement_areas(config_path, base_world_path):
     return normalized
 
 
+def rect_half_extents(size_x, size_y, yaw):
+    """Half sizes of the axis-aligned bounding box of a size_x x size_y rectangle turned by yaw."""
+    cos_yaw = abs(math.cos(yaw))
+    sin_yaw = abs(math.sin(yaw))
+    return (
+        0.5 * (size_x * cos_yaw + size_y * sin_yaw),
+        0.5 * (size_x * sin_yaw + size_y * cos_yaw),
+    )
+
+
 def compute_ranges_from_geometry(area):
     center_x, center_y = area["center"]
     size_x, size_y = area["size"]
@@ -336,11 +253,7 @@ def compute_ranges_from_geometry(area):
             f"Placement area '{area['name']}' has an invalid edge_margin {edge_margin} for size {area['size']}."
         )
 
-    cos_yaw = abs(math.cos(yaw))
-    sin_yaw = abs(math.sin(yaw))
-
-    half_extent_x = 0.5 * (usable_size_x * cos_yaw + usable_size_y * sin_yaw)
-    half_extent_y = 0.5 * (usable_size_x * sin_yaw + usable_size_y * cos_yaw)
+    half_extent_x, half_extent_y = rect_half_extents(usable_size_x, usable_size_y, yaw)
 
     x_range = (center_x - half_extent_x, center_x + half_extent_x)
     y_range = (center_y - half_extent_y, center_y + half_extent_y)
@@ -361,16 +274,6 @@ def sample_pose_with_rng(area, existing_poses, rng):
             return x, y, area["z"], yaw
 
     raise RuntimeError(f"Could not place another object on {area['name']}. Reduce --object-count.")
-
-
-def build_random_includes(object_count, placement_areas, ycb_uris, object_prefix):
-    specs = generate_random_object_specs_from_data(
-        object_count,
-        placement_areas,
-        ycb_uris,
-        object_prefix,
-    )
-    return render_random_includes(specs)
 
 
 def render_random_includes(object_specs):
@@ -480,33 +383,17 @@ def generate_random_object_specs(
 
 
 def extract_random_object_specs_from_world(world_path, object_prefix=DEFAULT_OBJECT_PREFIX):
-    root = ET.fromstring(Path(world_path).read_text(encoding="utf-8"))
-    world = root.find("world")
-    if world is None:
-        raise RuntimeError(f"World tag was not found in: {world_path}")
-
-    specs = []
     prefix = f"{object_prefix}_"
-    for include in world.findall("include"):
-        name = include.findtext("name")
-        if not name or not name.startswith(prefix):
-            continue
-
-        uri = include.findtext("uri")
-        pose_text = include.findtext("pose", default="0 0 0 0 0 0")
-        pose = [float(value) for value in pose_text.split()]
-        while len(pose) < 6:
-            pose.append(0.0)
-
-        specs.append(
-            {
-                "name": name,
-                "uri": uri,
-                "pose": (pose[0], pose[1], pose[2], pose[5]),
-                "static": include.findtext("static", default="1").strip() != "0",
-            }
-        )
-
+    specs = [
+        {
+            "name": inc["name"],
+            "uri": inc["uri"],
+            "pose": (inc["pose"][0], inc["pose"][1], inc["pose"][2], inc["pose"][5]),
+            "static": inc["static"] is not False,
+        }
+        for inc in world_includes(world_path)
+        if inc["name"] and inc["name"].startswith(prefix)
+    ]
     specs.sort(key=lambda spec: spec["name"])
     return specs
 

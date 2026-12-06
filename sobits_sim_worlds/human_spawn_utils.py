@@ -1,11 +1,10 @@
 import math
-import os
 import random
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from sobits_sim_worlds import fuel_models
-from sobits_sim_worlds.generate_worlds import resolve_model_sdf
+from sobits_sim_worlds.generate_worlds import rect_half_extents
+from sobits_sim_worlds.sdf_models import model_roots, parse_pose, resolve_uri, world_includes
 
 
 HUMAN_RADIUS = 0.35
@@ -22,39 +21,6 @@ MODEL_FOOTPRINT_OVERRIDES = {
     'aws_robomaker_residential_Bed_01': [(0.0, 0.0, 2.06, 2.02, 0.0)],
     'kachaka_shelf': [(0.0, 0.22, 0.46, 0.44, 0.0)],
 }
-
-
-def get_world_name(world_file_path):
-    root = ET.fromstring(Path(world_file_path).read_text(encoding='utf-8'))
-    world = root.find('world')
-    if world is None:
-        raise RuntimeError(f'World tag was not found in: {world_file_path}')
-    name = world.get('name')
-    if not name:
-        raise RuntimeError(f'World name attribute was not found in: {world_file_path}')
-    return name
-
-
-def parse_pose(pose_text):
-    pose = [float(value) for value in pose_text.split()]
-    while len(pose) < 6:
-        pose.append(0.0)
-    return pose
-
-
-def load_world_includes(world_file_path):
-    root = ET.fromstring(Path(world_file_path).read_text(encoding='utf-8'))
-    world = root.find('world')
-    if world is None:
-        raise RuntimeError(f'World tag was not found in: {world_file_path}')
-
-    includes = []
-    for include in world.findall('include'):
-        name = include.findtext('name')
-        uri = include.findtext('uri')
-        pose = parse_pose(include.findtext('pose', default='0 0 0 0 0 0'))
-        includes.append({'name': name, 'uri': uri, 'pose': pose})
-    return includes
 
 
 def find_floor_and_frame_includes(includes):
@@ -89,28 +55,6 @@ def find_floor_and_frame_includes(includes):
     return floor_include, frame_include
 
 
-def find_model_sdf(model_dir):
-    for candidate in ('model.sdf', 'model-1_4.sdf'):
-        path = os.path.join(model_dir, candidate)
-        if os.path.exists(path):
-            return path
-
-    for filename in sorted(os.listdir(model_dir)):
-        if filename.startswith('model') and filename.endswith('.sdf'):
-            return os.path.join(model_dir, filename)
-
-    raise RuntimeError(f'No model.sdf was found under: {model_dir}')
-
-
-def rect_half_extents(size_x, size_y, yaw):
-    cos_yaw = abs(math.cos(yaw))
-    sin_yaw = abs(math.sin(yaw))
-    return (
-        0.5 * (size_x * cos_yaw + size_y * sin_yaw),
-        0.5 * (size_x * sin_yaw + size_y * cos_yaw),
-    )
-
-
 def transform_rect(center_x, center_y, size_x, size_y, local_yaw, world_pose):
     world_x, world_y, _z, _roll, _pitch, world_yaw = world_pose
     cos_yaw = math.cos(world_yaw)
@@ -129,27 +73,13 @@ def transform_rect(center_x, center_y, size_x, size_y, local_yaw, world_pose):
 
 
 def model_collision_rects(models_root, model_uri):
-    if fuel_models.is_fuel(model_uri):
-        model_name = None
-        model_dir = str(fuel_models.local_dir(model_uri))
-    elif model_uri.startswith('model://'):
-        model_name = model_uri.removeprefix('model://')
-        override = MODEL_FOOTPRINT_OVERRIDES.get(model_name)
+    if model_uri.startswith('model://'):
+        override = MODEL_FOOTPRINT_OVERRIDES.get(model_uri.removeprefix('model://'))
         if override is not None:
             return override
-        model_dir = os.path.join(models_root, model_name)
-    else:
-        return []
-
-    if os.path.isdir(model_dir):
-        model_sdf_path = find_model_sdf(model_dir)
-    else:
-        try:
-            model_sdf_path = resolve_model_sdf(models_root, model_name)
-        except RuntimeError:
-            return []
-
-    if not os.path.exists(model_sdf_path):
+    try:
+        model_sdf_path = resolve_uri(model_uri, roots=[Path(models_root), *model_roots()])
+    except RuntimeError:
         return []
 
     model_root = ET.fromstring(Path(model_sdf_path).read_text(encoding='utf-8'))
@@ -175,7 +105,7 @@ def model_collision_rects(models_root, model_uri):
 
 
 def build_obstacles_and_bounds(world_file_path, models_root):
-    includes = load_world_includes(world_file_path)
+    includes = world_includes(world_file_path)
     floor_include, frame_include = find_floor_and_frame_includes(includes)
     obstacles = []
     floor_bounds = None
@@ -251,7 +181,7 @@ def generate_human_spawn_poses_near_room(world_file_path, models_root, room_name
     if human_count <= 0:
         return []
 
-    includes = load_world_includes(world_file_path)
+    includes = world_includes(world_file_path)
     room_centers = []
     for include in includes:
         name = include.get('name') or ''

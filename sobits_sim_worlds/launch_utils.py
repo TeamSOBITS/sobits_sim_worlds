@@ -3,7 +3,9 @@ import re
 import subprocess
 import tempfile
 
-from ament_index_python.packages import PackageNotFoundError, get_package_share_directory
+from ament_index_python.packages import get_package_share_directory
+
+from sobits_sim_worlds.sdf_models import model_roots
 
 
 # Short aliases for worlds that do NOT live in sobits_sim_worlds/worlds.
@@ -114,26 +116,5 @@ def expand_world(path, xacro_args=None):
 
 
 def build_gz_resource_path(package_share):
-    model_paths = [
-        os.path.join(package_share, 'models'),
-    ]
-
-    # Source-checkout fallback: find sibling tmc_wrs_gz source tree
-    src_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    tmc_source_models = os.path.join(src_root, 'tmc_wrs_gz', 'tmc_wrs_gz_worlds', 'models')
-    if os.path.isdir(tmc_source_models):
-        model_paths.append(tmc_source_models)
-
-    for package_name in ('tmc_wrs_gz_worlds',):
-        try:
-            pkg_models = os.path.join(get_package_share_directory(package_name), 'models')
-            if pkg_models not in model_paths:
-                model_paths.append(pkg_models)
-        except PackageNotFoundError:
-            pass
-
-    current_path = os.environ.get('GZ_SIM_RESOURCE_PATH', '')
-    if current_path:
-        model_paths.append(current_path)
-
-    return os.pathsep.join(model_paths)
+    """GZ_SIM_RESOURCE_PATH for a world of this package: sdf_models.model_roots() of the installed share."""
+    return os.pathsep.join(str(p) for p in model_roots(package_share))

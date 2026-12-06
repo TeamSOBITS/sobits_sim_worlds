@@ -14,7 +14,8 @@ from ros_gz_interfaces.msg import Entity, WorldControl
 from ros_gz_interfaces.srv import ControlWorld, DeleteEntity, SpawnEntity
 from std_srvs.srv import Trigger
 
-from sobits_sim_worlds.random_world_runtime_lib import build_pose, build_spawn_sdf, generate_layout_specs, load_initial_layout_specs
+from sobits_sim_worlds.generate_worlds import generate_random_object_specs
+from sobits_sim_worlds.random_world_runtime_lib import build_pose, build_spawn_sdf, load_initial_layout_specs
 
 
 class RandomWorldManager(Node):
@@ -242,13 +243,13 @@ class RandomWorldManager(Node):
             spawned_new_layout = []
             try:
                 self._delete_layout(previous_layout, ignore_missing=True)
-                new_layout = generate_layout_specs(
+                new_layout = generate_random_object_specs(
                     self._base_world,
                     self._placement_config,
                     self._models_root,
                     object_count,
-                    self._object_prefix,
-                    seed,
+                    object_prefix=self._object_prefix,
+                    seed=seed,
                 )
                 spawned_new_layout = self._spawn_layout(new_layout)
                 self._current_layout = new_layout

@@ -28,24 +28,13 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the sobits_sim_worlds package of this source tree
-from sobits_sim_worlds import fuel_models, sim_assets  # noqa: E402
-from sobits_sim_worlds.launch_utils import (  # noqa: E402
-    EXTERNAL_WORLDS, build_gz_resource_path, expand_world, resolve_world_path)
+from sobits_sim_worlds import fuel_models, sdf_models, sim_assets  # noqa: E402
+from sobits_sim_worlds.launch_utils import EXTERNAL_WORLDS, expand_world, resolve_world_path  # noqa: E402
+from sobits_sim_worlds.sdf_models import model_roots, resolve_uri  # noqa: E402
 
 PKG = sim_assets.PKG
 FORMATS = sim_assets.CONVERTED
 LINTED = set()  # (model, link) pairs already reported
-
-
-def resource_dirs():
-    """Model dirs: this package, tmc_wrs_gz_worlds, gz_human_sim."""
-    dirs = [Path(p) for p in build_gz_resource_path(str(PKG)).split(os.pathsep)
-            if p and Path(p).is_dir()]
-    human = PKG.parent / 'gz_human_sim' / 'models'
-    if human.is_dir():
-        dirs.append(human)
-    # Dedupe in order; GZ_SIM_RESOURCE_PATH entries are already included.
-    return list(dict.fromkeys(d.resolve() for d in dirs))
 
 
 def default_worlds():
@@ -71,18 +60,6 @@ def world_file(name):
         if cand.exists():
             return cand
     sys.exit('error: world not found: %s' % name)
-
-
-def model_sdf(model_dir):
-    """SDF file declared in model.config, else model.sdf."""
-    try:
-        for tag in ET.parse(model_dir / 'model.config').getroot().iter('sdf'):
-            if tag.text and (model_dir / tag.text.strip()).is_file():
-                return model_dir / tag.text.strip()
-    except (ET.ParseError, OSError):
-        pass
-    cand = model_dir / 'model.sdf'
-    return cand if cand.is_file() else None
 
 
 def is_static(model, inherited=False):
@@ -130,14 +107,10 @@ def lint_inertia(sdf, paths):
         uri = (inc.findtext('uri') or '').strip()
         if is_static(inc):
             continue
-        if fuel_models.is_fuel(uri):
-            inc_sdf = model_sdf(fuel_models.local_dir(uri))
-        elif uri.startswith('model://'):
-            inc_sdf = next(filter(None, (model_sdf(d / uri[len('model://'):]) for d in paths)), None)
-        else:
+        try:
+            lint_inertia(resolve_uri(uri, paths), paths)
+        except RuntimeError:
             continue
-        if inc_sdf is not None:
-            lint_inertia(inc_sdf, paths)
 
 
 def converter_cmd(fmt, paths, src, dst, args):
@@ -253,7 +226,7 @@ def export_world(name, closed, args, out, paths, env, results):
 def model_dirs(names=None):
     """This package's models; named models are also looked up in the other resource dirs."""
     found = {p.name: p for p in (PKG / 'models').iterdir() if p.is_dir()}
-    for d in resource_dirs():
+    for d in model_roots():
         for name in names or []:
             if name not in found and (d / name).is_dir():
                 found[name] = d / name
@@ -264,7 +237,7 @@ def export_models(args, out, paths, env, results):
     for mdir in model_dirs(args.models):
         if args.models and mdir.name not in args.models:
             continue
-        sdf = model_sdf(mdir)
+        sdf = sdf_models.model_sdf(mdir)
         if sdf is None:
             results.append({'name': mdir.name, 'fmt': 'sdf', 'ok': False, 'secs': 0.0})
             continue
@@ -335,7 +308,7 @@ def parse_args(argv):
 def main(argv=None):
     args = parse_args(argv)
     out = args.out.resolve()
-    paths = resource_dirs()
+    paths = model_roots()
     env = dict(os.environ)
     joined = os.pathsep.join(str(p) for p in paths)
     for var in ('SDF_PATH', 'GZ_SIM_RESOURCE_PATH'):
