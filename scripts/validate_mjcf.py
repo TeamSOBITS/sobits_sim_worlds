@@ -12,7 +12,7 @@ import mujoco
 
 
 def collect_xmls(paths):
-    """Expand dirs into xml files, skipping _renders and person_walking."""
+    """Expand dirs into xml files, skipping _renders."""
     out = []
     for p in map(Path, paths):
         if p.is_dir():
@@ -21,7 +21,7 @@ def collect_xmls(paths):
                           and x.stem == x.parent.name)
         else:
             out.append(p)
-    return [x for x in out if x.stem != 'person_walking']
+    return out
 
 
 def static_checks(path):

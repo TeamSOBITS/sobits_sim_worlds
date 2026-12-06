@@ -485,7 +485,6 @@ python3 scripts/download_sim_assets.py --formats usd,mjcf --robots sobit_home
   破棄されるためドア（`JointPositionController`）は駆動されない．テクスチャは拡散色のみ．
 - Isaac Sim：Gazebo相当の明るさにするためライトを×1000／×30000にスケールする．
   metalness 0.5は未設定として扱う．
-- `person_walking`（アクター）はエクスポート不可．
 
 **慣性の警告** 変換前に，`<mass>`があるのに`<inertia>`がない非静的リンクごとに
 `WARNING: <model> link <link>: mass without <inertia>; identity tensor assumed`を表示する

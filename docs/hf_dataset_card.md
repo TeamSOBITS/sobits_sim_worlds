@@ -142,7 +142,6 @@ OpenUSD 24.08/25.05) and [gz-mujoco](https://github.com/MrKeith99/gz-mujoco/tree
 ## Known limitations
 
 - Only diffuse (and normal, USD) textures are carried over; walls are untextured boxes by design.
-- `person_walking` (Gazebo actor) is not exported.
 - Legacy box models without `<inertia>` in their SDF inherit the identity tensor (see the repo README).
 
 ## License

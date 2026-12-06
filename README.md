@@ -496,7 +496,6 @@ python3 scripts/download_sim_assets.py --formats usd,mjcf --robots sobit_home
   are exported.
 - Isaac Sim: lights are scaled x1000 / x30000 to match Gazebo brightness; metalness 0.5
   is treated as unset.
-- `person_walking` (actor) is not exportable.
 
 **Inertia warning.** Before converting, the driver prints
 `WARNING: <model> link <link>: mass without <inertia>; identity tensor assumed` for every
