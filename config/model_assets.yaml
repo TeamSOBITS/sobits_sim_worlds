@@ -65,14 +65,6 @@ dishwasher:
   confirmed: true
   note: licence = package licence (BSD-3-Clause)
 
-door_open:
-  source: own
-  author: unknown
-  license: BSD-3-Clause
-  visibility: public
-  confirmed: false
-  note: no author in model.config; assumed ours
-
 floor_plane:
   source: lab
   author: OnoFumiya
@@ -446,14 +438,6 @@ sofa_leather:
   visibility: public
   confirmed: true
   changes: packaged as a Gazebo model (model.sdf, collision)
-
-spawn_point_marker:
-  source: own
-  author: unknown
-  license: BSD-3-Clause
-  visibility: public
-  confirmed: false
-  note: no author in model.config; assumed ours
 
 standing_man_casual:
   source: own
