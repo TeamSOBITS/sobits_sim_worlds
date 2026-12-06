@@ -5,8 +5,8 @@
   isaac   isaacsim.ros2.sim_control at the root; entities are prim paths "/<name>", moved through the model's rigid
           child prim; model://<m> becomes <asset_root>/usd/models/<m>/<m>.usda; remove parks (deleting a physics prim
           while playing breaks ros2_control and sensor views); robots move through /isaac_sim/set_robot_state.
-  mujoco  sobits_sim_worlds.mujoco.sim_server at the root; entities are body names; spawn and delete work only on
-          the scene's pool bodies (the server parks them).
+  mujoco  sobits_sim_worlds.mujoco.sim_server at the root; entities are free body names; spawn and delete work only
+          on the scene's pool bodies (mujoco.scene --object; the server parks them in the same slots).
 """
 import os
 import re
@@ -17,7 +17,7 @@ from typing import Optional
 from sobits_sim_worlds.assets import layout
 
 # Park slots: off the arena on the floor plane, one per entity.
-PARK_X, PARK_Y, PARK_Z, PARK_STEP = 20.0, 20.0, 0.05, 0.3
+PARK_X, PARK_Y, PARK_Z, PARK_STEP = 20.0, 20.0, 0.05, 1.0
 # gz-usd puts PhysicsRigidBodyAPI on the link prim, one level under the model.
 _RIGID_RE = re.compile(r'def Xform "([^"]+)"\s*\(\s*(?:prepend )?apiSchemas = \[[^\]]*"PhysicsRigidBodyAPI"')
 

@@ -1,11 +1,16 @@
 """Write a MuJoCo scene = exported world + exported robot at a pose, for mujoco_ros2_control (`mujoco_model`).
 
   python3 scripts/mujoco_scene.py --world export/mjcf/rcw2026_arena/rcw2026_arena.xml \\
-      --robot export/mjcf/robots/sobit_home/sobit_home.xml --pose -6 1.5 0 0 [--out PATH]
+      --robot export/mjcf/robots/sobit_home/sobit_home.xml --pose -6 1.5 0 0 [--out PATH] \\
+      [--object demo_trash_box=trash_box ...]
 
 The robot's sections come first (its joints lead qpos, so its `home` keyframe is kept with the root pose set to
 --pose and the world's joints appended at their defaults), the world's mesh paths stay relative to its own
 directory, and its degree-valued joint ranges are converted because the robot is authored in radians.
+--object ENTITY=MODEL adds a pool object (ADR 0002): the exported single-model MJCF <models dir>/MODEL/MODEL.xml as a
+free body named ENTITY (its joint ENTITY_joint, its other names prefixed "ENTITY/"), parked off the arena (park slot
+n, in the scene file and so in the keyframe), and listed in <custom><text name="sobits_pool"> with the model's
+link offset, so mujoco.sim_server can spawn (teleport in) and delete (park) it.
 Only the standard library is needed. Prints the scene path.
 """
 import argparse
@@ -14,8 +19,12 @@ import os
 import sys
 import xml.etree.ElementTree as ET
 
+from sobits_sim_worlds.sim_control.profiles import park_pose
+
 ROBOT_FIRST = ("option", "visual", "equality", "actuator")  # one source: the robot (keyframe: build())
 MERGED = ("extension", "asset", "contact", "sensor", "tendon", "custom")  # extension: mujoco.plugin.lidar instances
+# <custom><text name=POOL_TEXT data=...>: "entity model ox oy oz qw qx qy qz" per pool object, ";"-separated
+POOL_TEXT = "sobits_pool"
 
 
 def _parse(path):
@@ -73,7 +82,8 @@ def merge_defaults(robot, world):
 
 
 def absolutize_robot_files(robot, robot_path):
-    """Robot asset files relative to its own meshdir/texturedir; absolute paths ignore the scene's (world) dirs."""
+    """Asset files of a robot (or pool model) relative to its own meshdir/texturedir made absolute: absolute paths
+    ignore the scene's (world) dirs."""
     rdir = os.path.dirname(os.path.abspath(robot_path))
     comp = robot.find("compiler")
     get = (lambda k: comp.get(k)) if comp is not None else (lambda k: None)
@@ -86,7 +96,92 @@ def absolutize_robot_files(robot, robot_path):
             e.set("file", os.path.normpath(os.path.join(rdir, dirs.get(e.tag, ""), f)))
 
 
-def build(world_path, robot_path, pose, name, keyframe):
+def is_free(body):
+    return body.find("freejoint") is not None or any(j.get("type") == "free" for j in body.findall("joint"))
+
+
+def _prefix(e, attrs, prefix):
+    for a in attrs:
+        if e.get(a):
+            e.set(a, prefix + e.get(a))
+
+
+def pool_object(model_path, entity, slot):
+    """(body, assets, default classes, pool line) of one exported single-model MJCF: its free link renamed to
+    entity and parked in park slot `slot`; assets and classes it uses, names prefixed "entity/"."""
+    model = _parse(model_path)
+    absolutize_robot_files(model, model_path)
+    link = next((b for b in model.find("worldbody") if b.tag == "body" and is_free(b)), None)
+    if link is None:
+        raise SystemExit(f"error: {model_path} has no free body to pool")
+    used = {e.get(a) for e in link.iter() for a in ("material", "mesh") if e.get(a)}
+    masset = model.find("asset")
+    assets = [a for a in (masset if masset is not None else []) if a.tag != "texture" and a.get("name") in used]
+    textures = {a.get("texture") for a in assets}
+    assets = [a for a in (masset if masset is not None else []) if a.tag == "texture" and a.get("name") in textures] \
+        + assets
+    p = entity + "/"
+    for e in link.iter():
+        if e.tag == "freejoint" or (e.tag == "joint" and e.get("type") == "free"):
+            e.set("name", f"{entity}_joint")
+        elif e is not link:
+            _prefix(e, ("name",), p)
+        _prefix(e, ("material", "mesh", "class", "childclass", "hfield"), p)
+    for a in assets:
+        _prefix(a, ("name", "texture", "class"), p)
+    classes = []
+    mdef = model.find("default")
+    for cls in (mdef if mdef is not None else []):
+        if cls.tag == "default":
+            for d in cls.iter("default"):
+                _prefix(d, ("class",), p)
+            classes.append(cls)
+    offset = link.get("pos", "0 0 0").split() + link.get("quat", "1 0 0 0").split()
+    park = park_pose(slot)
+    link.set("name", entity)
+    link.set("pos", " ".join(f"{park[i] + float(offset[i]):.9g}" for i in range(3)))
+    link.set("quat", " ".join(offset[3:]))
+    model_name = os.path.splitext(os.path.basename(model_path))[0]
+    return link, assets, classes, " ".join([entity, model_name] + offset)
+
+
+def _section(scene, tag, before=("worldbody",)):
+    """The scene's <tag>, created in front of the first of `before` present when missing."""
+    dst = scene.find(tag)
+    if dst is None:
+        anchor = next(scene.find(t) for t in before if scene.find(t) is not None)
+        dst = ET.Element(tag)
+        scene.insert(list(scene).index(anchor), dst)
+    return dst
+
+
+def pool_models_dir(world_path):
+    """<asset root>/mjcf/models next to <asset root>/mjcf/<world>/<world>.xml."""
+    return os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(world_path))), "models")
+
+
+def add_pool(scene, objects, models_dir):
+    """Append the pool objects {entity: model} to the scene (bodies at the end of the worldbody, after the world's,
+    so their joints come last in qpos); returns the pool bodies."""
+    taken = {b.get("name") for b in scene.iter("body")}
+    bodies, lines = [], []
+    for slot, (entity, model) in enumerate(objects.items()):
+        if entity in taken:
+            raise SystemExit(f"error: pool entity {entity!r} is already a body of the scene")
+        body, assets, classes, line = pool_object(os.path.join(models_dir, model, model + ".xml"), entity, slot)
+        if classes:
+            _section(scene, "default", ("asset", "worldbody")).extend(classes)
+        if assets:
+            _section(scene, "asset").extend(assets)
+        bodies.append(body)
+        lines.append(line)
+    scene.find("worldbody").extend(bodies)
+    ET.SubElement(_section(scene, "custom"), "text", name=POOL_TEXT, data=";".join(lines))
+    return bodies
+
+
+def build(world_path, robot_path, pose, name, keyframe, objects=None, models_dir=None):
+    """The scene element; objects {entity: model} are pooled from models_dir (default: pool_models_dir)."""
     world, robot = _parse(world_path), _parse(robot_path)
     deg_ranges_to_rad(world)
     absolutize_robot_files(robot, robot_path)
@@ -134,12 +229,16 @@ def build(world_path, robot_path, pose, name, keyframe):
     root_body.set("quat", " ".join(root_pose[3:]))
     wb.extend(list(rwb))
     wb.extend(list(world.find("worldbody")))
+    pool = add_pool(scene, objects, models_dir or pool_models_dir(world_path)) if objects else []
     key = robot.find(f"keyframe/key[@name='{keyframe}']")
     if key is not None:
         qpos = key.get("qpos", "").split() or world_qpos0(rwb)  # ctrl-only key: the robot's default qpos
         if root_body.find("freejoint") is not None or any(j.get("type") == "free" for j in root_body.findall("joint")):
             qpos[:7] = root_pose
         qpos += world_qpos0(world.find("worldbody"))
+        pool_wb = ET.Element("worldbody")
+        pool_wb.extend(pool)
+        qpos += world_qpos0(pool_wb)
         kf = ET.SubElement(scene, "keyframe")
         k = ET.SubElement(kf, "key", name=keyframe, qpos=" ".join(qpos))
         if key.get("ctrl"):
@@ -155,16 +254,29 @@ def main():
     ap.add_argument("--name", help="robot entity name (default: robot file stem)")
     ap.add_argument("--keyframe", default="home", help="robot keyframe to carry over (default home)")
     ap.add_argument("--out", help="default: <world dir>/scene_<name>.xml")
+    ap.add_argument("--object", action="append", default=[], metavar="ENTITY=MODEL",
+                    help="pool object (repeatable); MODEL from --models-dir")
+    ap.add_argument("--models-dir", help="single-model MJCFs (default: <world dir>/../models)")
     a = ap.parse_args()
-    print(write(a.world, a.robot, a.pose, a.name, a.keyframe, a.out))
+    print(write(a.world, a.robot, a.pose, a.name, a.keyframe, a.out, parse_objects(a.object), a.models_dir))
     return 0
 
 
-def write(world_path, robot_path, pose, name=None, keyframe="home", out=None):
+def parse_objects(specs):
+    """["e=m", "e2=m2 e3=m3"] (space or comma separated too) -> {entity: model}; a bare "m" is entity m."""
+    out = {}
+    for spec in specs:
+        for item in spec.replace(",", " ").split():
+            entity, _, model = item.partition("=")
+            out[entity] = model or entity
+    return out
+
+
+def write(world_path, robot_path, pose, name=None, keyframe="home", out=None, objects=None, models_dir=None):
     """Build the scene and write it to out (default <world dir>/scene_<name>.xml); returns its path."""
     name = name or os.path.splitext(os.path.basename(robot_path))[0]
     out = out or os.path.join(os.path.dirname(os.path.abspath(world_path)), f"scene_{name}.xml")
-    scene = build(world_path, robot_path, [float(v) for v in pose], name, keyframe)
+    scene = build(world_path, robot_path, [float(v) for v in pose], name, keyframe, objects, models_dir)
     ET.indent(scene)
     ET.ElementTree(scene).write(out, xml_declaration=False, encoding="unicode")
     with open(out, "a") as f:
