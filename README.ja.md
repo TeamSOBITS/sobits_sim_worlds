@@ -136,7 +136,7 @@ ros2 launch sobit_light_bringup sim_minimal.launch.py simulator:=gz     world_mo
    ```
 2. 本レポジトリをcloneします．
    ```sh
-   $ git clone -b humble-devel https://github.com/TeamSOBITS/sobits_sim_worlds.git
+   $ git clone -b jazzy-devel https://github.com/TeamSOBITS/sobits_sim_worlds.git
    ```
 3. レポジトリの中へ移動します．
    ```sh
