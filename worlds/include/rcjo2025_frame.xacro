@@ -2,7 +2,7 @@
 <!--
   rcjo2025_frame as a xacro macro.
 
-  model.sdf next to this file is the same geometry frozen at the closed
+  models/rcjo2025_frame/model.sdf is the same geometry frozen at the closed
   settings, kept so anything loading model://rcjo2025_frame still works. This
   macro is the parameterized version: worlds that want an open/closed choice
   xacro:include it and call rcjo2025_frame instead of using <include><uri>.

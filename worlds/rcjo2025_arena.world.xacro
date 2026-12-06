@@ -8,7 +8,7 @@
        false keeps the original open 0.8 m frame. -->
   <xacro:arg name="closed" default="false" />
   <xacro:property name="closed" value="$(arg closed)" />
-  <xacro:include filename="$(find sobits_sim_worlds)/models/rcjo2025_frame/frame.xacro" />
+  <xacro:include filename="$(find sobits_sim_worlds)/worlds/include/rcjo2025_frame.xacro" />
 
   <world name='rcjo2025_arena'>
     <plugin
