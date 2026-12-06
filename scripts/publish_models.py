@@ -16,8 +16,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the sobits_sim_worlds package of this source tree
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_model_assets import load, problems  # noqa: E402
+from sobits_sim_worlds.model_assets import load, local_models, problems  # noqa: E402
 from sobits_sim_worlds import sim_assets  # noqa: E402
 from sobits_sim_worlds.sim_assets import git  # noqa: E402
 
@@ -66,7 +65,7 @@ def main(argv=None):
     pkg, models_dir = sim_assets.PKG, sim_assets.MODELS_DIR
 
     entries = load()
-    errors, _ = problems(entries, [p.name for p in models_dir.iterdir() if p.is_dir()], publishable=True)
+    errors, _ = problems(entries, local_models(models_dir), publishable=True)
     if errors:
         sys.exit('error: config/model_assets.yaml is not publishable:\n  ' + '\n  '.join(errors))
     todo = plan(entries, models_dir)

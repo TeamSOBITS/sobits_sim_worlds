@@ -13,8 +13,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the sobits_sim_worlds package of this source tree
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_model_assets import load  # noqa: E402
+from sobits_sim_worlds.model_assets import load  # noqa: E402
 from sobits_sim_worlds import sim_assets  # noqa: E402
 
 
