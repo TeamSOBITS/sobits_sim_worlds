@@ -43,6 +43,7 @@ if(BUILD_TESTING)
   ament_add_pytest_test(test_package_layout test/test_package_layout.py TIMEOUT 120)
   ament_add_pytest_test(test_publish_sim_assets test/test_publish_sim_assets.py TIMEOUT 120)
   ament_add_pytest_test(test_sim_control test/test_sim_control.py TIMEOUT 120)
+  ament_add_pytest_test(test_mujoco_pool test/test_mujoco_pool.py TIMEOUT 120)
 endif()
 
 ament_package()
