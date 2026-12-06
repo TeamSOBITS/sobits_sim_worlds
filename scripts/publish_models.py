@@ -5,6 +5,8 @@ config/model_assets.yaml decides the repo of each model: visibility public goes 
 team-sobits/sobits_sim_assets, private to team-sobits/sobits_sim_assets_private, both under
 models/<model>/ with a models_attribution.md generated from the manifest. The repo's models/ is made to
 match models/ here: files of models that were deleted or changed visibility are removed from it.
+The private repo also gets docs/hf_private_card.md as its README.md (the public repo's README is the
+export's card, uploaded by publish_sim_assets.py).
 Refuses to run while check_model_assets.py --publishable reports errors.
 
 git keeps only models/README.md; scripts/download_models.py brings the models back.
@@ -20,6 +22,7 @@ from sobits_sim_worlds.model_assets import load, local_models, problems  # noqa:
 from sobits_sim_worlds import sim_assets  # noqa: E402
 from sobits_sim_worlds.sim_assets import git  # noqa: E402
 
+CARDS = {'private': sim_assets.PKG / 'docs' / 'hf_private_card.md'}  # dataset card (README.md) by visibility
 LICENSE_URLS = {
     'CC0-1.0': 'https://creativecommons.org/publicdomain/zero/1.0/',
     'CC-BY-4.0': 'https://creativecommons.org/licenses/by/4.0/',
@@ -76,7 +79,7 @@ def main(argv=None):
         size = sum((pkg / f).stat().st_size for f in files)
         models = sorted({f.split('/')[1] for f in files})
         print(f'{repo} ({visibility}): {len(models)} models, {len(files)} files, {size / 1e6:.1f} MB '
-              f'+ {sim_assets.MODEL_ATTRIBUTION}')
+              f'+ {sim_assets.MODEL_ATTRIBUTION}' + (' + README.md' if visibility in CARDS else ''))
         for m in models:
             mf = [f for f in files if f.split('/')[1] == m]
             print('  %-32s %3d files %8.1f MB' % (m, len(mf), sum((pkg / f).stat().st_size for f in mf) / 1e6))
@@ -97,10 +100,11 @@ def main(argv=None):
         api.upload_folder(
             repo_id=repo, repo_type='dataset', folder_path=pkg, allow_patterns=todo[repo],
             delete_patterns=['models/*'], commit_message=f'models from sobits_sim_worlds {sha}')
-        api.create_commit(
-            repo_id=repo, repo_type='dataset', commit_message=f'{sim_assets.MODEL_ATTRIBUTION} ({sha})',
-            operations=[CommitOperationAdd(sim_assets.MODEL_ATTRIBUTION,
-                                           attribution(entries, visibility).encode())])
+        ops = [CommitOperationAdd(sim_assets.MODEL_ATTRIBUTION, attribution(entries, visibility).encode())]
+        if visibility in CARDS:
+            ops.append(CommitOperationAdd('README.md', CARDS[visibility].read_bytes()))
+        api.create_commit(repo_id=repo, repo_type='dataset', operations=ops,
+                          commit_message=f'{sim_assets.MODEL_ATTRIBUTION}' + (' and README.md' if visibility in CARDS else '') + f' ({sha})')
         print(f'uploaded: https://huggingface.co/datasets/{repo}')
     return 0
 
