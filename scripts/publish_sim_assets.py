@@ -7,8 +7,8 @@ anything else left in export/ stays local):
   models   config/model_assets.yaml entries with visibility public
   robots   those with export/robots/<robot>.json
   usd/materials/, MANIFEST.json, README.md
-Backups (*.bak*, bak_*/) and generated MuJoCo scenes (scene_*.xml) never are. Files the dataset does not have yet
-are listed and need --allow-new. The upload only adds and replaces files; --prune also deletes the dataset's world and
+Backups (*.bak*, bak_*/) and generated MuJoCo scenes (scene_*.xml, scene_*_plugins.yaml) never are. Files the
+dataset does not have yet are listed and need --allow-new. The upload only adds and replaces files; --prune also deletes the dataset's world and
 model files of the published formats that are not uploaded, never robots or the Gazebo models (models/,
 publish_models.py). --private-worlds uploads only layout.PRIVATE_WORLDS, to the private dataset
 (download_sim_assets.py --repo-id <private> --worlds ...).
@@ -31,7 +31,7 @@ from sobits_sim_worlds.assets.layout import git  # noqa: E402
 
 CARD = layout.PKG / 'docs' / 'hf_dataset_card.md'
 IGNORE = ['*_renders/*', '*.log', '*/__pycache__/*', '.cache/*']
-NEVER = list(layout.BACKUPS) + ['mjcf/*/scene_*.xml']  # local backups, scenes with absolute paths
+NEVER = list(layout.BACKUPS) + ['mjcf/*/scene_*']  # local backups, generated scenes (absolute paths) + plugins
 
 
 def driver_command(export):

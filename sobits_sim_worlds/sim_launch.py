@@ -15,6 +15,7 @@ and its launch files are one call each:
   include/gz_minimal.launch.py      gz_minimal(robot)         world.launch.py + robot.launch.py
   include/isaac_minimal.launch.py   isaac_minimal(robot, graphs_off[, robot_usd])
   include/mujoco_minimal.launch.py  mujoco_minimal(robot)     mujoco_scene.py + robot.launch.py
+                                                              [+ mujoco_sim_server.py]
   real_minimal.launch.py            real_minimal(robot)       robot.launch.py simulator:=none
 
 where robot = sibling(__file__, 'robot_arguments.py').
@@ -32,6 +33,8 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
+from sobits_sim_worlds.mujoco import entities as _mujoco_entities
+from sobits_sim_worlds.mujoco import plugins as _mujoco_plugins
 from sobits_sim_worlds.mujoco import scene as _mujoco_scene
 from sobits_sim_worlds.launch_utils import is_true  # noqa: F401  (bringups use sim_launch.is_true)
 from sobits_sim_worlds.assets import layout
@@ -141,6 +144,15 @@ def common_arguments(sim, robot):
             'asset_root', default_value='',
             description='Directory holding usd/ and mjcf/. Empty = $SOBITS_SIM_ASSET_ROOT, else the '
                         'sobits_sim_worlds source export/ directory'))
+    if sim == 'mujoco':
+        args += [
+            DeclareLaunchArgument('scene_objects', default_value='',
+                                  description='Pool objects compiled into the scene, "ENTITY=MODEL ..." (MODEL from '
+                                              '<asset_root>/mjcf/models): parked until spawned (ADR 0002)'),
+            DeclareLaunchArgument('sim_server', default_value='false',
+                                  description='Run mujoco_sim_server.py: simulation_interfaces (spawn / delete / '
+                                              'move / reset) for the scene\'s free bodies and pool objects'),
+        ]
     if sim == 'isaac':
         args += [
             DeclareLaunchArgument('robot_usd', default_value='',
@@ -519,19 +531,33 @@ def isaac_minimal(robot, graphs_off, robot_usd=None):
 # ---------------------------------------------------------------- MuJoCo
 
 def mujoco_minimal(robot):
-    """MuJoCo: the world_model MJCF and the robot MJCF merged at the spawn pose into scene_<namespace>.xml
-    next to the world, run by robot.launch.py's mujoco_ros2_control."""
+    """MuJoCo: the world_model MJCF and the robot MJCF (plus the scene_objects pool) merged at the spawn pose into
+    scene_<namespace>.xml next to the world, run by robot.launch.py's mujoco_ros2_control. With free bodies in the
+    scene or sim_server:=true, the robot's plugins YAML gets a free_joints publisher for them
+    (scene_<namespace>_plugins.yaml); sim_server:=true also runs mujoco_sim_server.py."""
     def setup(context):
         root = asset_root(context, 'mjcf')
         world_path, robot_xml = world_asset(context, root, 'mjcf'), robot_asset(context, root, 'mjcf')
         require_files(world_path, robot_xml, what='MuJoCo asset')
+        ns = namespace(context)
+        objects = _mujoco_scene.parse_objects([arg(context, 'scene_objects')])
         try:
-            scene = _mujoco_scene.write(world_path, robot_xml, pose(context), name=namespace(context))
-        except Exception as e:  # malformed MJCF: report which files, not a bare traceback
+            scene = _mujoco_scene.write(world_path, robot_xml, pose(context), name=ns, objects=objects,
+                                        models_dir=os.path.join(root, 'mjcf', 'models'))
+        except (Exception, SystemExit) as e:  # malformed MJCF: report which files, not a bare traceback
             raise RuntimeError(f'[mujoco_minimal] scene build failed for {world_path} + {robot_xml}: {e}')
-        return [robot_launch(context, robot, 'mujoco', extra={
-                    'mujoco_model': scene,
-                    'mujoco_headless': arg_bool(context, 'headless'),
-                }),
-                *viewer(context, robot, 'mujoco')]
+        extra = {'mujoco_model': scene, 'mujoco_headless': arg_bool(context, 'headless')}
+        server = is_true(arg(context, 'sim_server'))
+        bodies = list(_mujoco_entities.read(scene).entities)
+        if bodies or server:
+            base = (context.launch_configurations.get('mujoco_plugins_config')
+                    or os.path.join(get_package_share_directory(_package(robot)), 'config', 'mujoco_plugins.yaml'))
+            extra['mujoco_plugins_config'] = _mujoco_plugins.write(
+                base, bodies, os.path.splitext(scene)[0] + '_plugins.yaml')
+        actions = [robot_launch(context, robot, 'mujoco', extra=extra), *viewer(context, robot, 'mujoco')]
+        if server:
+            script = os.path.join(get_package_prefix('sobits_sim_worlds'), 'lib', 'sobits_sim_worlds',
+                                  'mujoco_sim_server.py')
+            actions.append(ExecuteProcess(cmd=[script, '--scene', scene, '--ns', ns], output='screen'))
+        return actions
     return _launch('mujoco', robot, setup)
