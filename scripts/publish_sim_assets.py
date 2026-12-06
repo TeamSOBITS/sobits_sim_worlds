@@ -4,6 +4,7 @@
 Writes export/MANIFEST.json first. Token: env HF_TOKEN or the hf cache. The upload only adds and
 replaces files; --prune also deletes the dataset's files of the published formats that the export no
 longer has (worlds or models removed), never robots or the Gazebo models (models/, publish_models.py).
+Worlds in layout.UNPUBLISHED_WORLDS are never uploaded; --prune deletes copies of them already in the dataset.
 Example:
   python3 scripts/publish_sim_assets.py --tag v1 --prune --dry-run
 """
@@ -44,6 +45,8 @@ def upload_patterns(export, formats, robots=None):
     allow = (['%s/*' % f for f in formats]
              + ['sdf/*', 'robots/*.json', layout.MANIFEST, 'README.md'])
     ignore = list(IGNORE)
+    for w in layout.UNPUBLISHED_WORLDS:
+        ignore += [pat for f in formats + ['sdf'] for pat in layout.world_patterns(f, w)]
     for r in robot_names(export):
         if robots is not None and r not in robots:
             ignore += layout.robot_patterns(r)
@@ -61,8 +64,13 @@ def select_files(export, allow, ignore):
 def stale_files(remote, files, allow, ignore):
     """Dataset files within the upload patterns that the export no longer has; robots are never stale."""
     keep = set(files) | {layout.MANIFEST, 'README.md'}  # both written just before the upload
+    ignore = [i for i in ignore if i not in unpublished_patterns()]  # unpublished worlds already uploaded are stale
     return sorted(f for f in filter_repo_objects(remote, allow_patterns=allow, ignore_patterns=ignore)
                   if f not in keep and not f.startswith('robots/') and '/robots/' not in f)
+
+
+def unpublished_patterns():
+    return {pat for w in layout.UNPUBLISHED_WORLDS for f in layout.FORMATS for pat in layout.world_patterns(f, w)}
 
 
 def build_manifest(export, files):
