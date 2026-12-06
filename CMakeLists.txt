@@ -25,7 +25,6 @@ install(DIRECTORY
 install(PROGRAMS
   scripts/random_world_manager.py
   scripts/door_demo.py
-  scripts/camera_info_from_file.py
   scripts/isaac_sim_control.py
   scripts/mujoco_scene.py
   DESTINATION lib/${PROJECT_NAME}
