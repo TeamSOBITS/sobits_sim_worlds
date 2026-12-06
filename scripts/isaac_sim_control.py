@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Thin CLI client for the simulation_interfaces services of Isaac Sim.
 
-Launch sequence (exit codes: 0 ok, 1 service error, 2 service unavailable):
-  wait -> load-world <asset_root>/usd/rcw2026_arena.usda --if-different
-  -> spawn sobit_home <asset_root>/usd/robots/sobit_home/sobit_home.usd
-     --pose -6 1.5 0 0 --replace -> state play
+Exit codes: 0 ok, 1 service error, 2 service unavailable. The robot bringup (sim_launch.isaac_minimal) is
+one call, so the steps share one node and its service clients instead of a process each:
+  bringup sobit_home <asset_root>/usd/robots/sobit_home/sobit_home.usd --pose -6 1.5 0 0
+          --world <asset_root>/usd/rcw2026_arena.usda --graphs-off ROS2_Lidar_lidar_back
+  = wait -> load-world (or state stop without --world) -> graphs-off -> spawn -> state play
 """
 import argparse
 import math
@@ -197,6 +198,26 @@ def cmd_entities(a):
     print('\n'.join(resp.entities))
 
 
+def cmd_bringup(a):
+    """wait -> load-world / stop -> graphs-off -> spawn -> play; an error names the step that failed."""
+    t = a.timeout
+    steps = [('wait', lambda: cmd_wait(argparse.Namespace(timeout=a.wait_timeout))),
+             ('load-world', lambda: cmd_load_world(argparse.Namespace(timeout=t, uri=a.world, if_different=False)))
+             if a.world else ('state stop', lambda: set_state('stop', t)),
+             ('graphs-off', lambda: cmd_graphs_off(argparse.Namespace(timeout=t, patterns=a.graphs_off))),
+             ('spawn', lambda: cmd_spawn(argparse.Namespace(
+                 timeout=t, name=a.name, uri=a.uri, pose=a.pose, namespace=a.namespace,
+                 allow_renaming=a.allow_renaming, replace=False, stop=False))),
+             ('state play', lambda: set_state('play', t))]
+    for step, run in steps:
+        start = time.monotonic()
+        try:
+            run()
+        except (Unavailable, Failed) as e:
+            raise type(e)(f'{step}: {e}') from e
+        print(f'{step}: ok ({time.monotonic() - start:.1f} s)', flush=True)
+
+
 def build_parser():
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     sub = p.add_subparsers(dest='cmd', required=True)
@@ -235,6 +256,19 @@ def build_parser():
             'sensor graphs (ROS2_Lidar_lidar_back) or graph/node (ROS2_Camera_head_camera/HelperDepth) the runner '
             'deactivates on every robot spawned from now on; no argument re-enables all')
     s.add_argument('patterns', nargs='*')
+    s = add('bringup', cmd_bringup,
+            'wait, load the world (else stop), set graphs-off, spawn NAME, play: the whole robot bringup')
+    s.add_argument('name')
+    s.add_argument('uri')
+    s.add_argument('--pose', nargs=4, type=float, default=[0.0] * 4,
+                   metavar=('X', 'Y', 'Z', 'YAW'), help='world pose, yaw in radians')
+    s.add_argument('--namespace', default='')
+    s.add_argument('--allow-renaming', action='store_true')
+    s.add_argument('--world', help='USD world to load first (omit to keep the current stage, e.g. spawn_only)')
+    s.add_argument('--graphs-off', nargs='*', default=[], metavar='PATTERN',
+                   help='as the graphs-off command; none re-enables all')
+    s.add_argument('--wait-timeout', type=float, default=120.0,
+                   help='seconds to wait for the simulator to answer (default %(default)s)')
     add('reset', cmd_reset, 'reset the simulation')
     s = add('entities', cmd_entities, 'list entity prim paths')
     s.add_argument('--filter', default='', help='regex on the prim path')

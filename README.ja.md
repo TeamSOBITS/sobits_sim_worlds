@@ -570,6 +570,7 @@ $ <src>/urdf2usd_ros/scripts/isaac_sim.sh --headless
 | `spawn NAME URI [--pose X Y Z YAW] [--namespace NS] [--allow-renaming] [--replace]` | USDエンティティを`/NAME`のprimとして生成する．`--replace`は既存の`NAME`を先に削除する． |
 | `delete NAME [--ignore-missing]` | `/NAME`のエンティティを削除する． |
 | `graphs-off [PATTERN ...]` | 以後生成するロボットで無効化するセンサグラフ（`ROS2_Lidar_lidar_back`）またはヘルパノード（`ROS2_Camera_head_camera/HelperDepth`）．引数なしで全て有効に戻す．`isaac_minimal.launch.py`は`enable_*`から決める． |
+| `bringup NAME URI [--pose X Y Z YAW] [--world URI] [--graphs-off PATTERN ...] [--wait-timeout S]` | ロボットの起動を1プロセスで行う：`wait`，`load-world`（`--world`なしは`state stop`），`graphs-off`，`spawn`，`state play`．エラー時は失敗した手順を示す．`isaac_minimal.launch.py`はこれを実行し，手順ごとに1回呼ぶ場合よりプロセスとDDSの起動時間を約4秒節約する． |
 | `reset` | サービスで生成したエンティティのみ削除する． |
 | `entities [--filter REGEX]` | エンティティのprimパスを一覧表示する．`--filter`はprimパスに対する正規表現． |
 

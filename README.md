@@ -582,6 +582,7 @@ Exit codes: 0 ok, 1 service error, 2 service unavailable. Every command accepts 
 | `spawn NAME URI [--pose X Y Z YAW] [--namespace NS] [--allow-renaming] [--replace]` | Spawn a USD entity at prim `/NAME`. `--replace` deletes an existing `NAME` first. |
 | `delete NAME [--ignore-missing]` | Delete the entity at `/NAME`. |
 | `graphs-off [PATTERN ...]` | Sensor graphs (`ROS2_Lidar_lidar_back`) or single helper nodes (`ROS2_Camera_head_camera/HelperDepth`) the runner deactivates on every robot spawned afterwards; no argument re-enables all. `isaac_minimal.launch.py` derives it from its `enable_*` flags. |
+| `bringup NAME URI [--pose X Y Z YAW] [--world URI] [--graphs-off PATTERN ...] [--wait-timeout S]` | The whole robot bringup in one process: `wait`, `load-world` (without `--world`: `state stop`), `graphs-off`, `spawn`, `state play`; an error names the failed step. `isaac_minimal.launch.py` runs this, which saves about 4 s of process and DDS start-up against one call per step. |
 | `reset` | Remove only service-spawned entities. |
 | `entities [--filter REGEX]` | List entity prim paths, filtered by a regex on the prim path. |
 

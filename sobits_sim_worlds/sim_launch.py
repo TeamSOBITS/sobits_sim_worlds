@@ -22,7 +22,7 @@ where robot = sibling(__file__, 'robot_arguments.py').
 import importlib.util
 import os
 
-from ament_index_python.packages import PackageNotFoundError, get_package_share_directory
+from ament_index_python.packages import PackageNotFoundError, get_package_prefix, get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (DeclareLaunchArgument, EmitEvent, ExecuteProcess, IncludeLaunchDescription,
                             LogInfo, OpaqueFunction, RegisterEventHandler)
@@ -459,8 +459,9 @@ def require_files(*paths, what='asset'):
 # ---------------------------------------------------------------- Isaac
 
 def isaac_sim_control(*args):
-    return ExecuteProcess(cmd=['ros2', 'run', 'sobits_sim_worlds', 'isaac_sim_control.py', *args],
-                          output='screen')
+    """scripts/isaac_sim_control.py run directly (not through `ros2 run`, which costs a second of start-up)."""
+    script = os.path.join(get_package_prefix('sobits_sim_worlds'), 'lib', 'sobits_sim_worlds', 'isaac_sim_control.py')
+    return ExecuteProcess(cmd=[script, *args], output='screen')
 
 
 def _then(target, next_actions, step):
@@ -490,8 +491,8 @@ def camera_graphs(context, camera, color_arg, depth_arg):
 
 
 def isaac_minimal(robot, graphs_off, robot_usd=None):
-    """Isaac Sim (running on the host with simulation_interfaces): wait -> load-world -> stop -> graphs-off
-    -> spawn -> play -> robot.launch.py, each step only on a clean exit of the previous.
+    """Isaac Sim (running on the host with simulation_interfaces): isaac_sim_control.py bringup (wait ->
+    load-world -> graphs-off -> spawn -> play, in one process), then robot.launch.py on its clean exit.
 
     The world is always reloaded: a deleted robot leaves its sensor writers and controller_manager behind in
     Isaac, so a fresh stage is the only clean way to respawn (spawn_only skips it). graphs_off(context): the
@@ -506,23 +507,12 @@ def isaac_minimal(robot, graphs_off, robot_usd=None):
         spawn_only = is_true(arg(context, 'spawn_only'))
         require_files(*([] if spawn_only else [world_path]), usd, what='Isaac asset')
 
-        wait = isaac_sim_control('wait', '--timeout', arg(context, 'wait_timeout'))
-        load_world = isaac_sim_control('load-world', world_path)
-        stop = isaac_sim_control('state', 'stop')
-        graphs = isaac_sim_control('graphs-off', *graphs_off(context))
-        spawn = isaac_sim_control('spawn', namespace(context), usd, '--pose', *pose(context), '--allow-renaming')
-        play = isaac_sim_control('state', 'play')
+        bringup = isaac_sim_control(
+            'bringup', namespace(context), usd, '--pose', *pose(context), '--allow-renaming',
+            '--wait-timeout', arg(context, 'wait_timeout'),
+            *([] if spawn_only else ['--world', world_path]), '--graphs-off', *graphs_off(context))
         ros_side = [robot_launch(context, robot, 'isaac'), *viewer(context, robot, 'isaac')]
-
-        actions = [wait]
-        if spawn_only:
-            actions.append(_then(wait, [stop], 'wait'))
-        else:
-            actions += [_then(wait, [load_world], 'wait'), _then(load_world, [stop], 'load-world')]
-        return actions + [_then(stop, [graphs], 'state stop'),
-                          _then(graphs, [spawn], 'graphs-off'),
-                          _then(spawn, [play], 'spawn'),
-                          _then(play, ros_side, 'state play')]
+        return [bringup, _then(bringup, ros_side, 'bringup')]
     return _launch('isaac', robot, setup)
 
 
