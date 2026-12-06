@@ -18,10 +18,10 @@ from huggingface_hub import CommitOperationDelete, HfApi, get_token
 from huggingface_hub.utils import filter_repo_objects
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the sobits_sim_worlds package of this source tree
-from sobits_sim_worlds import sim_assets  # noqa: E402
-from sobits_sim_worlds.sim_assets import git  # noqa: E402
+from sobits_sim_worlds.assets import layout  # noqa: E402
+from sobits_sim_worlds.assets.layout import git  # noqa: E402
 
-CARD = sim_assets.PKG / 'docs' / 'hf_dataset_card.md'
+CARD = layout.PKG / 'docs' / 'hf_dataset_card.md'
 IGNORE = ['*_renders/*', '*.log', '*/__pycache__/*', '.cache/*']
 
 
@@ -42,11 +42,11 @@ def robot_names(export):
 def upload_patterns(export, formats, robots=None):
     """(allow, ignore) patterns of the upload; robots=None keeps all robots, else only those."""
     allow = (['%s/*' % f for f in formats]
-             + ['sdf/*', 'robots/*.json', sim_assets.MANIFEST, 'README.md'])
+             + ['sdf/*', 'robots/*.json', layout.MANIFEST, 'README.md'])
     ignore = list(IGNORE)
     for r in robot_names(export):
         if robots is not None and r not in robots:
-            ignore += sim_assets.robot_patterns(r)
+            ignore += layout.robot_patterns(r)
     return allow, ignore
 
 
@@ -60,7 +60,7 @@ def select_files(export, allow, ignore):
 
 def stale_files(remote, files, allow, ignore):
     """Dataset files within the upload patterns that the export no longer has; robots are never stale."""
-    keep = set(files) | {sim_assets.MANIFEST, 'README.md'}  # both written just before the upload
+    keep = set(files) | {layout.MANIFEST, 'README.md'}  # both written just before the upload
     return sorted(f for f in filter_repo_objects(remote, allow_patterns=allow, ignore_patterns=ignore)
                   if f not in keep and not f.startswith('robots/') and '/robots/' not in f)
 
@@ -78,10 +78,10 @@ def build_manifest(export, files):
         'date': datetime.datetime.now().astimezone().isoformat(
             timespec='seconds'),
         'sobits_sim_worlds': {
-            'describe': git(sim_assets.PKG, 'describe', '--always', '--dirty'),
-            'sha': git(sim_assets.PKG, 'rev-parse', 'HEAD')},
-        'gz-usd': git(sim_assets.PKG.parent / 'gz-usd', 'rev-parse', 'HEAD'),
-        'gz-mujoco': git(sim_assets.PKG.parent / 'gz-mujoco', 'rev-parse', 'HEAD'),
+            'describe': git(layout.PKG, 'describe', '--always', '--dirty'),
+            'sha': git(layout.PKG, 'rev-parse', 'HEAD')},
+        'gz-usd': git(layout.PKG.parent / 'gz-usd', 'rev-parse', 'HEAD'),
+        'gz-mujoco': git(layout.PKG.parent / 'gz-mujoco', 'rev-parse', 'HEAD'),
         'command': driver_command(export),
         'worlds': len([f for f in files if f.startswith('sdf/')]),
         'models': len(models),
@@ -98,8 +98,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--repo-id', default=sim_assets.REPO_ID)
-    ap.add_argument('--export-dir', type=Path, default=sim_assets.EXPORT_DIR)
+    ap.add_argument('--repo-id', default=layout.REPO_ID)
+    ap.add_argument('--export-dir', type=Path, default=layout.EXPORT_DIR)
     ap.add_argument('--tag', '--revision', dest='tag',
                     help='create this tag after the upload')
     ap.add_argument('--private', action='store_true')
@@ -151,7 +151,7 @@ def main(argv=None):
     if not token:
         sys.exit('error: no Hugging Face token; set HF_TOKEN or run '
                  '`hf auth login`')
-    (export / sim_assets.MANIFEST).write_text(json.dumps(manifest, indent=2))
+    (export / layout.MANIFEST).write_text(json.dumps(manifest, indent=2))
     api = HfApi(token=token)
     api.create_repo(args.repo_id, repo_type='dataset', exist_ok=True,
                     private=args.private)

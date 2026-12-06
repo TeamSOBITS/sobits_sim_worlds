@@ -4,9 +4,9 @@ check_model_assets.py checks it, publish_models.py and download_models.py follow
 """
 import yaml
 
-from sobits_sim_worlds import sim_assets
+from sobits_sim_worlds.assets import layout
 
-MANIFEST = sim_assets.PKG / 'config' / 'model_assets.yaml'
+MANIFEST = layout.PKG / 'config' / 'model_assets.yaml'
 REQUIRED = ('source', 'author', 'license', 'visibility', 'confirmed')
 SOURCES = {'own', 'lab', 'fuel', 'sketchfab', 'web', 'unknown'}
 EXTERNAL = {'fuel', 'sketchfab', 'web'}  # need url and title for the attribution
@@ -39,6 +39,6 @@ def problems(entries, models, publishable=False):
     return errors, pending
 
 
-def local_models(models_dir=sim_assets.MODELS_DIR):
+def local_models(models_dir=layout.MODELS_DIR):
     """Names of the model folders under models/."""
     return [p.name for p in models_dir.iterdir() if p.is_dir()] if models_dir.is_dir() else []

@@ -34,7 +34,7 @@ from launch_ros.actions import Node
 
 from sobits_sim_worlds import mujoco_scene as _mujoco_scene
 from sobits_sim_worlds.launch_utils import is_true  # noqa: F401  (bringups use sim_launch.is_true)
-from sobits_sim_worlds import sim_assets
+from sobits_sim_worlds.assets import layout
 
 SIMULATORS = ('gz', 'isaac', 'mujoco')
 VIEWERS = ('rerun', 'rviz', 'foxglove')
@@ -428,7 +428,7 @@ def gz_minimal(robot):
 
 def asset_root(context, fmt):
     """Directory holding <fmt>/ (usd or mjcf): asset_root, else $SOBITS_SIM_ASSET_ROOT, else export/."""
-    root = arg(context, 'asset_root') or os.environ.get('SOBITS_SIM_ASSET_ROOT', '') or str(sim_assets.EXPORT_DIR)
+    root = arg(context, 'asset_root') or os.environ.get('SOBITS_SIM_ASSET_ROOT', '') or str(layout.EXPORT_DIR)
     root = os.path.abspath(os.path.expanduser(root))
     if not os.path.isdir(os.path.join(root, fmt)):
         raise RuntimeError(f"No {fmt}/ directory under '{root}'. Pass asset_root:=<dir containing {fmt}/> "
@@ -442,12 +442,12 @@ def world_asset(context, root, fmt):
     if os.path.isabs(world):
         return world
     name = world + ('_closed' if is_true(arg(context, 'world_closed')) else '')
-    return os.path.join(root, sim_assets.world_file(fmt, name))
+    return os.path.join(root, layout.world_file(fmt, name))
 
 
 def robot_asset(context, root, fmt):
     """Path of the robot_name's exported file in root."""
-    return os.path.join(root, sim_assets.robot_file(fmt, arg(context, 'robot_name')))
+    return os.path.join(root, layout.robot_file(fmt, arg(context, 'robot_name')))
 
 
 def require_files(*paths, what='asset'):

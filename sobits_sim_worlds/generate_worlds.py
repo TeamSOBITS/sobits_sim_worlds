@@ -6,7 +6,7 @@ from pathlib import Path
 import xml.etree.ElementTree as ET
 import yaml
 
-from sobits_sim_worlds.sdf_models import model_roots, parse_pose, resolve_uri, world_includes
+from sobits_sim_worlds.assets.sdf_models import model_roots, parse_pose, resolve_uri, world_includes
 
 
 MARKER = "<!-- RANDOM_YCB_OBJECTS -->"

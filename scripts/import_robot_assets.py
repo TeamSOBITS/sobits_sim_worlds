@@ -21,10 +21,10 @@ except ImportError:
     import xml.etree.ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the sobits_sim_worlds package of this source tree
-from sobits_sim_worlds import sim_assets  # noqa: E402
-from sobits_sim_worlds.sim_assets import git  # noqa: E402
+from sobits_sim_worlds.assets import layout  # noqa: E402
+from sobits_sim_worlds.assets.layout import git  # noqa: E402
 
-SRC = sim_assets.PKG.parent
+SRC = layout.PKG.parent
 
 
 def find_descriptor(robot, description_dir):
@@ -142,7 +142,7 @@ def main(argv=None):
                     default=SRC / 'urdf2usd_ros' / 'output')
     ap.add_argument('--description-dir', type=Path,
                     help='robot description package (default: descriptor)')
-    ap.add_argument('--export-dir', type=Path, default=sim_assets.EXPORT_DIR)
+    ap.add_argument('--export-dir', type=Path, default=layout.EXPORT_DIR)
     args = ap.parse_args(argv)
     robot, export = args.robot, args.export_dir.resolve()
     usd = (args.usd or args.source_dir / ('%s.usd' % robot)).resolve()
@@ -152,7 +152,7 @@ def main(argv=None):
 
     prov = {'robot_id': robot}
     if usd.is_file():
-        rdir = sim_assets.robot_dir('usd', robot)
+        rdir = layout.robot_dir('usd', robot)
         copy_usd(usd, usd.parent / usd.stem, export / rdir, robot)
         postprocess(export / rdir)
         prov['usd'] = (rdir / usd.name).as_posix()
@@ -167,7 +167,7 @@ def main(argv=None):
     else:
         print('warning: %s missing, USD skipped' % usd)
     if mjcf.is_file():
-        rdir = sim_assets.robot_dir('mjcf', robot)
+        rdir = layout.robot_dir('mjcf', robot)
         copy_mjcf_with_refs(mjcf, export / rdir, robot)
         prov['mjcf'] = (rdir / ('%s.xml' % robot)).as_posix()
         print('mjcf: %s' % prov['mjcf'])
@@ -194,7 +194,7 @@ def main(argv=None):
                                             '--dirty')}
     prov['date'] = datetime.datetime.now().astimezone().isoformat(
         timespec='seconds')
-    out = export / sim_assets.robot_json(robot)
+    out = export / layout.robot_json(robot)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(prov, indent=2) + '\n')
     print('provenance: %s' % out)

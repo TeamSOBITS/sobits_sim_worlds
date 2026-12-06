@@ -13,8 +13,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the sobits_sim_worlds package of this source tree
-from sobits_sim_worlds import sim_assets  # noqa: E402
-from sobits_sim_worlds.model_assets import load, local_models, problems  # noqa: E402
+from sobits_sim_worlds.assets import layout  # noqa: E402
+from sobits_sim_worlds.assets.registry import load, local_models, problems  # noqa: E402
 
 
 def main(argv=None):
@@ -23,7 +23,7 @@ def main(argv=None):
                     help='unconfirmed entries and models missing from models/ are errors')
     args = ap.parse_args(argv)
     entries = load()
-    models = local_models() if sim_assets.MODELS_DIR.is_dir() else list(entries)
+    models = local_models() if layout.MODELS_DIR.is_dir() else list(entries)
     errors, pending = problems(entries, models, args.publishable)
     for p in pending:
         print('pending:', p)

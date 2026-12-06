@@ -6,7 +6,7 @@ import tempfile
 
 from ament_index_python.packages import get_package_share_directory
 
-from sobits_sim_worlds.sdf_models import model_roots
+from sobits_sim_worlds.assets.sdf_models import model_roots
 
 
 # Short aliases for worlds that do NOT live in sobits_sim_worlds/worlds.

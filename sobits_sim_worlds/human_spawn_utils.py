@@ -4,7 +4,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from sobits_sim_worlds.generate_worlds import rect_half_extents
-from sobits_sim_worlds.sdf_models import model_roots, parse_pose, resolve_uri, world_includes
+from sobits_sim_worlds.assets.sdf_models import model_roots, parse_pose, resolve_uri, world_includes
 
 
 HUMAN_RADIUS = 0.35

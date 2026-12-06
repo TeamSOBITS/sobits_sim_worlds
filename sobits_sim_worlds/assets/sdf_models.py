@@ -10,7 +10,7 @@ import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from sobits_sim_worlds import fuel_models, sim_assets
+from sobits_sim_worlds.assets import fuel, layout
 
 # Packages whose models/ the worlds include, after this package's own.
 OTHER_MODEL_PACKAGES = {
@@ -29,7 +29,7 @@ def _package_models(package, source_dir):
             pass
     except ImportError:
         pass
-    return sim_assets.PKG.parent / source_dir / 'models'
+    return layout.PKG.parent / source_dir / 'models'
 
 
 def model_roots(own_share=None):
@@ -38,7 +38,7 @@ def model_roots(own_share=None):
     This package's models/ (of own_share if given, else of this source tree), then tmc_wrs_gz_worlds
     and gz_human_sim, then the entries of GZ_SIM_RESOURCE_PATH.
     """
-    roots = [Path(own_share) / 'models' if own_share else sim_assets.MODELS_DIR]
+    roots = [Path(own_share) / 'models' if own_share else layout.MODELS_DIR]
     roots += [_package_models(p, d) for p, d in OTHER_MODEL_PACKAGES.items()]
     roots += [Path(e).expanduser() for e in os.environ.get('GZ_SIM_RESOURCE_PATH', '').split(os.pathsep)
               if e and '$' not in e]
@@ -67,11 +67,11 @@ def resolve_uri(uri, roots=None, download=True):
     """SDF file of an include <uri>: model://<path> from the model roots, a Fuel URL from the Fuel cache
     (downloaded when missing, if download). Raises RuntimeError naming what was checked."""
     uri = (uri or '').strip()
-    if fuel_models.is_fuel(uri):
-        folder = fuel_models.local_dir(uri, download=download)
+    if fuel.is_fuel(uri):
+        folder = fuel.local_dir(uri, download=download)
         sdf = model_sdf(folder) if folder else None
         if sdf is None:
-            raise RuntimeError(f'Fuel model {uri} is not in the Fuel cache {fuel_models.cache_root()}')
+            raise RuntimeError(f'Fuel model {uri} is not in the Fuel cache {fuel.cache_root()}')
         return sdf
     if not uri.startswith('model://'):
         raise RuntimeError(f'Unsupported model URI: {uri}')

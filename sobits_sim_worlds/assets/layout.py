@@ -20,7 +20,7 @@ config/model_assets.yaml says, each repo with a models_attribution.md. git keeps
 import subprocess
 from pathlib import Path
 
-PKG = Path(__file__).resolve().parent.parent
+PKG = Path(__file__).resolve().parents[2]  # the package root (config/, models/, export/)
 EXPORT_DIR = PKG / 'export'
 REPO_ID = 'team-sobits/sobits_sim_assets'
 CONVERTED = ('usd', 'mjcf')

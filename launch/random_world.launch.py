@@ -14,7 +14,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from sobits_sim_worlds import sim_assets
+from sobits_sim_worlds.assets import layout
 from sobits_sim_worlds.generate_worlds import MARKER, generate_random_object_specs, render_random_includes
 from sobits_sim_worlds.human_spawn_utils import generate_human_spawn_poses
 from sobits_sim_worlds.launch_utils import build_gz_resource_path, gz_world_name, is_true
@@ -134,8 +134,8 @@ def generate_launch_description():
     )
 
 def _resolve_worlds_output_dir(package_share):
-    """worlds/ of the source tree (sim_assets.PKG with a symlink install), else of the installed share."""
-    source_worlds_dir = sim_assets.PKG / 'worlds'
+    """worlds/ of the source tree (layout.PKG with a symlink install), else of the installed share."""
+    source_worlds_dir = layout.PKG / 'worlds'
     return str(source_worlds_dir) if source_worlds_dir.is_dir() else os.path.join(package_share, 'worlds')
 
 

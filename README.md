@@ -77,7 +77,7 @@ so switching simulators is one argument; world, spawn pose and sensor flags keep
 ros2 launch sobit_light_bringup sim_minimal.launch.py simulator:=gz     world_model:=rcw2026_arena   # or isaac, mujoco
 ```
 
-The tools of every simulator find models the same way (`sobits_sim_worlds/sdf_models.py`: `model://` and Gazebo Fuel URLs).
+The tools of every simulator find models the same way (`sobits_sim_worlds/assets/sdf_models.py`: `model://` and Gazebo Fuel URLs).
 `models/` and `export/` are not in git: [team-sobits/sobits_sim_assets](https://huggingface.co/datasets/team-sobits/sobits_sim_assets)
 holds them (`scripts/download_models.py`, `scripts/download_sim_assets.py`), with each model's origin and licence in
 `config/model_assets.yaml`.
@@ -483,7 +483,7 @@ export/mjcf/<world>[_closed]/<world>.xml   (+ assets/)
 export/usd/models/<m>/<m>.usda, export/mjcf/models/<m>/<m>.xml   (with --models)
 ```
 
-The layout (and the dataset id) is defined once in `sobits_sim_worlds/sim_assets.py` (standard library only), which the export,
+The layout (and the dataset id) is defined once in `sobits_sim_worlds/assets/layout.py` (standard library only), which the export,
 import, publish and download scripts share.
 
 After conversion the driver applies `scripts/postprocess_usd.py` to the USDs it wrote when `pxr` is importable

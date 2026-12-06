@@ -28,12 +28,12 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the sobits_sim_worlds package of this source tree
-from sobits_sim_worlds import fuel_models, sdf_models, sim_assets  # noqa: E402
+from sobits_sim_worlds.assets import fuel, layout, sdf_models  # noqa: E402
 from sobits_sim_worlds.launch_utils import expand_world, known_worlds, resolve_world_path, world_stem  # noqa: E402
-from sobits_sim_worlds.sdf_models import model_roots, resolve_uri  # noqa: E402
+from sobits_sim_worlds.assets.sdf_models import model_roots, resolve_uri  # noqa: E402
 
-PKG = sim_assets.PKG
-FORMATS = sim_assets.CONVERTED
+PKG = layout.PKG
+FORMATS = layout.CONVERTED
 LINTED = set()  # (model, link) pairs already reported
 
 
@@ -157,7 +157,7 @@ def run_jobs(jobs, n, dry):
 def convert(name, src, args, out, paths, env, results, model=False):
     """Queue src SDF -> each format under out; the job dicts are the result rows (filled by run_jobs)."""
     for fmt in args.formats:
-        dst = out / (sim_assets.model_file if model else sim_assets.world_file)(fmt, name)
+        dst = out / (layout.model_file if model else layout.world_file)(fmt, name)
         cenv = env
         if fmt == 'usd' and os.environ.get('USD_PATH'):
             lib = os.path.join(os.environ['USD_PATH'], 'lib')
@@ -169,8 +169,8 @@ def convert(name, src, args, out, paths, env, results, model=False):
 
 def localize_fuel(sdf, tag, out):
     """Converter input for sdf: the published SDF keeps its Fuel URLs, the converters (no Fuel support)
-    get a copy whose Fuel includes point to local copies of the models (fuel_models.localize)."""
-    text, urls = fuel_models.localize(sdf.read_text(), out / '.cache' / 'fuel')
+    get a copy whose Fuel includes point to local copies of the models (fuel.localize)."""
+    text, urls = fuel.localize(sdf.read_text(), out / '.cache' / 'fuel')
     if not urls:
         return sdf
     src = out / '.cache' / (tag + '.fuel.sdf')
@@ -189,7 +189,7 @@ def export_world(name, closed, args, out, paths, env, results):
         print('error: xacro expansion failed for %s' % path, file=sys.stderr)
         results.append({'name': tag, 'fmt': 'sdf', 'ok': False, 'secs': time.monotonic() - start})
         return
-    sdf = out / sim_assets.world_file('sdf', tag)
+    sdf = out / layout.world_file('sdf', tag)
     sdf.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(expanded, sdf)
     if expanded != path:
@@ -201,7 +201,7 @@ def export_world(name, closed, args, out, paths, env, results):
     convert(tag, src, args, out, paths, env, results)
     if args.keep_sdf and not args.dry_run:
         for fmt in args.formats:
-            d = out / sim_assets.world_dir(fmt, tag)
+            d = out / layout.world_dir(fmt, tag)
             d.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(sdf, d / sdf.name)
 
@@ -269,7 +269,7 @@ def parse_args(argv):
                     'sdf2mjcf')
     ap.add_argument('--coacd-threshold', type=float, metavar='F',
                     help='forward --coacd-threshold F to sdf2mjcf')
-    ap.add_argument('--out', type=Path, default=sim_assets.EXPORT_DIR)
+    ap.add_argument('--out', type=Path, default=layout.EXPORT_DIR)
     ap.add_argument('--dry-run', action='store_true',
                     help='print converter commands; only expand xacro')
     ap.add_argument('--jobs', '-j', type=int, default=min(4, os.cpu_count() or 1),

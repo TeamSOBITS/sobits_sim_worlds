@@ -77,7 +77,7 @@ SOBITSロボット用のシミュレーションワールドと家具モデル�
 ros2 launch sobit_light_bringup sim_minimal.launch.py simulator:=gz     world_model:=rcw2026_arena   # isaac，mujocoも可
 ```
 
-どのシミュレータのツールも同じ方法でモデルを探す（`sobits_sim_worlds/sdf_models.py`：`model://`とGazebo FuelのURL）．
+どのシミュレータのツールも同じ方法でモデルを探す（`sobits_sim_worlds/assets/sdf_models.py`：`model://`とGazebo FuelのURL）．
 `models/`と`export/`はgitに含めず，[team-sobits/sobits_sim_assets](https://huggingface.co/datasets/team-sobits/sobits_sim_assets)に置く
 （`scripts/download_models.py`，`scripts/download_sim_assets.py`）．各モデルの出所とライセンスは`config/model_assets.yaml`に記載．
 
@@ -475,7 +475,7 @@ export/mjcf/<world>[_closed]/<world>.xml   （+ assets/）
 export/usd/models/<m>/<m>.usda, export/mjcf/models/<m>/<m>.xml   （--models指定時）
 ```
 
-このレイアウト（とデータセットID）は`sobits_sim_worlds/sim_assets.py`（標準ライブラリのみ）に一元化されており，export・import・
+このレイアウト（とデータセットID）は`sobits_sim_worlds/assets/layout.py`（標準ライブラリのみ）に一元化されており，export・import・
 publish・downloadの各スクリプトが共有する．
 
 変換後，`pxr`が使える環境では`scripts/postprocess_usd.py`が今回書き出したUSDに自動適用される（`import_robot_assets.py`も

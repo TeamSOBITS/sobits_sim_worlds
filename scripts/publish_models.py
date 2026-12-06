@@ -18,11 +18,11 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the sobits_sim_worlds package of this source tree
-from sobits_sim_worlds.model_assets import load, local_models, problems  # noqa: E402
-from sobits_sim_worlds import sim_assets  # noqa: E402
-from sobits_sim_worlds.sim_assets import git  # noqa: E402
+from sobits_sim_worlds.assets.registry import load, local_models, problems  # noqa: E402
+from sobits_sim_worlds.assets import layout  # noqa: E402
+from sobits_sim_worlds.assets.layout import git  # noqa: E402
 
-CARDS = {'private': sim_assets.PKG / 'docs' / 'hf_private_card.md'}  # dataset card (README.md) by visibility
+CARDS = {'private': layout.PKG / 'docs' / 'hf_private_card.md'}  # dataset card (README.md) by visibility
 LICENSE_URLS = {
     'CC0-1.0': 'https://creativecommons.org/publicdomain/zero/1.0/',
     'CC-BY-4.0': 'https://creativecommons.org/licenses/by/4.0/',
@@ -32,7 +32,7 @@ LICENSE_URLS = {
 
 def attribution(entries, visibility):
     """models_attribution.md of one repo: every model of that visibility with its origin and licence."""
-    sha = git(sim_assets.PKG, 'rev-parse', '--short', 'HEAD') or 'unknown'
+    sha = git(layout.PKG, 'rev-parse', '--short', 'HEAD') or 'unknown'
     lines = [f'# Model attribution ({visibility})', '',
              'Generated from config/model_assets.yaml of '
              f'[sobits_sim_worlds](https://github.com/TeamSOBITS/sobits_sim_worlds) at {sha}. '
@@ -53,9 +53,9 @@ def attribution(entries, visibility):
 
 def plan(entries, models_dir):
     """{repo_id: [paths relative to the package]} of the model files to upload."""
-    out = {repo: [] for repo in sim_assets.MODEL_REPOS.values()}
-    for model, files in sim_assets.model_files(models_dir).items():
-        repo = sim_assets.MODEL_REPOS[entries[model]['visibility']]
+    out = {repo: [] for repo in layout.MODEL_REPOS.values()}
+    for model, files in layout.model_files(models_dir).items():
+        repo = layout.MODEL_REPOS[entries[model]['visibility']]
         out[repo] += ['models/' + f for f in files]
     return out
 
@@ -63,23 +63,23 @@ def plan(entries, models_dir):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--dry-run', action='store_true', help='list what would be uploaded; no upload')
-    ap.add_argument('--only', choices=sorted(sim_assets.MODEL_REPOS), help='only the public or private repo')
+    ap.add_argument('--only', choices=sorted(layout.MODEL_REPOS), help='only the public or private repo')
     args = ap.parse_args(argv)
-    pkg, models_dir = sim_assets.PKG, sim_assets.MODELS_DIR
+    pkg, models_dir = layout.PKG, layout.MODELS_DIR
 
     entries = load()
     errors, _ = problems(entries, local_models(models_dir), publishable=True)
     if errors:
         sys.exit('error: config/model_assets.yaml is not publishable:\n  ' + '\n  '.join(errors))
     todo = plan(entries, models_dir)
-    for visibility, repo in sim_assets.MODEL_REPOS.items():
+    for visibility, repo in layout.MODEL_REPOS.items():
         if args.only and args.only != visibility:
             continue
         files = todo[repo]
         size = sum((pkg / f).stat().st_size for f in files)
         models = sorted({f.split('/')[1] for f in files})
         print(f'{repo} ({visibility}): {len(models)} models, {len(files)} files, {size / 1e6:.1f} MB '
-              f'+ {sim_assets.MODEL_ATTRIBUTION}' + (' + README.md' if visibility in CARDS else ''))
+              f'+ {layout.MODEL_ATTRIBUTION}' + (' + README.md' if visibility in CARDS else ''))
         for m in models:
             mf = [f for f in files if f.split('/')[1] == m]
             print('  %-32s %3d files %8.1f MB' % (m, len(mf), sum((pkg / f).stat().st_size for f in mf) / 1e6))
@@ -92,7 +92,7 @@ def main(argv=None):
         sys.exit('error: no Hugging Face token; set HF_TOKEN or run `hf auth login`')
     api = HfApi(token=token)
     sha = git(pkg, 'rev-parse', '--short', 'HEAD') or 'unknown'
-    for visibility, repo in sim_assets.MODEL_REPOS.items():
+    for visibility, repo in layout.MODEL_REPOS.items():
         if args.only and args.only != visibility:
             continue
         # a new repo starts private: making one public is a decision taken on the Hub
@@ -100,11 +100,11 @@ def main(argv=None):
         api.upload_folder(
             repo_id=repo, repo_type='dataset', folder_path=pkg, allow_patterns=todo[repo],
             delete_patterns=['models/*'], commit_message=f'models from sobits_sim_worlds {sha}')
-        ops = [CommitOperationAdd(sim_assets.MODEL_ATTRIBUTION, attribution(entries, visibility).encode())]
+        ops = [CommitOperationAdd(layout.MODEL_ATTRIBUTION, attribution(entries, visibility).encode())]
         if visibility in CARDS:
             ops.append(CommitOperationAdd('README.md', CARDS[visibility].read_bytes()))
         api.create_commit(repo_id=repo, repo_type='dataset', operations=ops,
-                          commit_message=f'{sim_assets.MODEL_ATTRIBUTION}' + (' and README.md' if visibility in CARDS else '') + f' ({sha})')
+                          commit_message=f'{layout.MODEL_ATTRIBUTION}' + (' and README.md' if visibility in CARDS else '') + f' ({sha})')
         print(f'uploaded: https://huggingface.co/datasets/{repo}')
     return 0
 

@@ -15,8 +15,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the sobits_sim_worlds package of this source tree
-from sobits_sim_worlds.model_assets import load  # noqa: E402
-from sobits_sim_worlds import sim_assets  # noqa: E402
+from sobits_sim_worlds.assets.registry import load  # noqa: E402
+from sobits_sim_worlds.assets import layout  # noqa: E402
 
 
 def main(argv=None):
@@ -36,7 +36,7 @@ def main(argv=None):
     if unknown:
         sys.exit('error: not in config/model_assets.yaml: ' + ', '.join(sorted(unknown)))
     failed = 0
-    for visibility, repo in sim_assets.MODEL_REPOS.items():
+    for visibility, repo in layout.MODEL_REPOS.items():
         names = sorted(m for m, e in entries.items()
                        if e.get('visibility') == visibility and (not args.models or m in args.models))
         if not names or (visibility == 'private' and args.public_only):
@@ -54,11 +54,11 @@ def main(argv=None):
             continue
         files = list(filter_repo_objects(remote, allow_patterns=pats))
         snapshot_download(repo_id=repo, repo_type='dataset', revision=args.revision,
-                          local_dir=sim_assets.PKG, allow_patterns=pats, force_download=args.force)
+                          local_dir=layout.PKG, allow_patterns=pats, force_download=args.force)
         print(f'{repo}: {len(files)} files of {len({f.split("/")[1] for f in files})} {visibility} models')
-    have = sim_assets.model_files()
+    have = layout.model_files()
     print('models/: %d models, %.1f MB' % (
-        len(have), sum((sim_assets.MODELS_DIR / f).stat().st_size for fs in have.values() for f in fs) / 1e6))
+        len(have), sum((layout.MODELS_DIR / f).stat().st_size for fs in have.values() for f in fs) / 1e6))
     return 1 if failed else 0
 
 

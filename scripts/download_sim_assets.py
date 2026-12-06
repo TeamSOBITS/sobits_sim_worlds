@@ -14,11 +14,11 @@ from pathlib import Path
 from huggingface_hub import snapshot_download
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the sobits_sim_worlds package of this source tree
-from sobits_sim_worlds import sim_assets  # noqa: E402
+from sobits_sim_worlds.assets import layout  # noqa: E402
 
 
 def robot_patterns(formats, robots):
-    return [p for r in robots for p in sim_assets.robot_patterns(r, formats)]
+    return [p for r in robots for p in layout.robot_patterns(r, formats)]
 
 
 def patterns(formats, worlds, models, robots=()):
@@ -27,17 +27,17 @@ def patterns(formats, worlds, models, robots=()):
     --robots alone fetches only those robots (worlds/models are skipped).
     """
     if robots and not worlds and not models:
-        return [sim_assets.MANIFEST] + robot_patterns(formats, robots)
+        return [layout.MANIFEST] + robot_patterns(formats, robots)
     if not worlds and not models:
-        return ['%s/*' % f for f in formats] + ['robots/*.json', sim_assets.MANIFEST]
-    pats = [sim_assets.MANIFEST] + robot_patterns(formats, robots)
+        return ['%s/*' % f for f in formats] + ['robots/*.json', layout.MANIFEST]
+    pats = [layout.MANIFEST] + robot_patterns(formats, robots)
     for fmt in formats:
         if fmt == 'usd' and worlds:  # shared textures of all world USDs
-            pats.append(sim_assets.MATERIALS + '/*')
+            pats.append(layout.MATERIALS + '/*')
         for w in worlds:  # mjcf assets live in mjcf/<w>/assets/
-            pats += sim_assets.world_patterns(fmt, w)
+            pats += layout.world_patterns(fmt, w)
         for m in models:
-            pats += sim_assets.model_patterns(fmt, m)
+            pats += layout.model_patterns(fmt, m)
     return pats
 
 
@@ -45,9 +45,9 @@ def main(argv=None):
     ap = argparse.ArgumentParser(
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--repo-id', default=sim_assets.REPO_ID)
+    ap.add_argument('--repo-id', default=layout.REPO_ID)
     ap.add_argument('--revision', default='main')
-    ap.add_argument('--dest', type=Path, default=sim_assets.EXPORT_DIR)
+    ap.add_argument('--dest', type=Path, default=layout.EXPORT_DIR)
     ap.add_argument('--formats', default='usd,mjcf,sdf',
                     help='comma list of usd,mjcf,sdf')
     ap.add_argument('--worlds', nargs='+', default=[], metavar='NAME')
@@ -60,7 +60,7 @@ def main(argv=None):
                     help='overwrite existing files')
     args = ap.parse_args(argv)
     formats = [f for f in args.formats.split(',') if f]
-    bad = [f for f in formats if f not in sim_assets.FORMATS]
+    bad = [f for f in formats if f not in layout.FORMATS]
     if bad:
         ap.error('unknown format(s): %s' % ', '.join(bad))
 
