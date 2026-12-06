@@ -1,0 +1,99 @@
+"""How each simulator answers simulation_interfaces (ADR 0002): one SimProfile per simulator, no ROS imports.
+
+  gz      ros_gz_sim gzserver (world.launch.py server_node:=true) under /gzserver; entities are model names;
+          model://<m> is spawned as is; a taken name fails with RESULT_OPERATION_FAILED; remove deletes.
+  isaac   isaacsim.ros2.sim_control at the root; entities are prim paths "/<name>", moved through the model's rigid
+          child prim; model://<m> becomes <asset_root>/usd/models/<m>/<m>.usda; remove parks (deleting a physics prim
+          while playing breaks ros2_control and sensor views); robots move through /isaac_sim/set_robot_state.
+  mujoco  sobits_sim_worlds.mujoco.sim_server at the root; entities are body names; spawn and delete work only on
+          the scene's pool bodies (the server parks them).
+"""
+import os
+import re
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Optional
+
+from sobits_sim_worlds.assets import layout
+
+# Park slots: off the arena on the floor plane, one per entity.
+PARK_X, PARK_Y, PARK_Z, PARK_STEP = 20.0, 20.0, 0.05, 0.3
+# gz-usd puts PhysicsRigidBodyAPI on the link prim, one level under the model.
+_RIGID_RE = re.compile(r'def Xform "([^"]+)"\s*\(\s*(?:prepend )?apiSchemas = \[[^\]]*"PhysicsRigidBodyAPI"')
+
+
+def default_asset_root():
+    """$SOBITS_SIM_ASSET_ROOT, else this package's export/ (the source tree, as symlink-install keeps it)."""
+    root = os.environ.get('SOBITS_SIM_ASSET_ROOT', '')
+    return Path(os.path.expanduser(root)).resolve() if root else layout.EXPORT_DIR
+
+
+def model_name(uri):
+    """'model://trash_box' and 'model://trash_box/' -> 'trash_box'; None for any other uri."""
+    return uri[len('model://'):].strip('/') or None if uri.startswith('model://') else None
+
+
+def rigid_body_child(usd_path):
+    """Name of the first rigid-body prim in an ASCII USD file; None if static or unreadable."""
+    try:
+        match = _RIGID_RE.search(Path(usd_path).read_text())
+    except OSError:
+        return None
+    return match.group(1) if match else None
+
+
+def park_pose(slot):
+    """(x, y, z) of park slot n."""
+    return PARK_X + slot * PARK_STEP, PARK_Y, PARK_Z
+
+
+@dataclass(frozen=True)
+class SimProfile:
+    name: str
+    prefix: str                   # service namespace
+    path_names: bool              # entities are "/<name>" (Isaac prim paths)
+    park_on_remove: bool          # remove teleports to a park slot instead of DeleteEntity
+    taken_by_failure: bool        # a taken name answers RESULT_OPERATION_FAILED (check get_entities)
+    robot_state_service: Optional[str] = None   # robots teleport through this SetEntityState service
+
+    def service(self, name):
+        return '%s/%s' % (self.prefix.rstrip('/'), name.lstrip('/'))
+
+    def entity(self, name, body=None):
+        """Entity id of a scene name; body: the rigid child prim to move (Isaac)."""
+        if not self.path_names:
+            return name
+        return '/%s/%s' % (name, body) if body else '/' + name
+
+    def resolve_uri(self, uri, asset_root=None):
+        """The uri this simulator spawns from."""
+        model = model_name(uri)
+        if self.name != 'isaac' or model is None:
+            return uri
+        root = Path(asset_root) if asset_root else default_asset_root()
+        return str(root / layout.model_file('usd', model))
+
+    def moved_body(self, uri, asset_root=None):
+        """Rigid child prim moved instead of the model root (Isaac), else None."""
+        if self.name != 'isaac' or not uri:
+            return None
+        return rigid_body_child(self.resolve_uri(uri, asset_root))
+
+
+PROFILES = {
+    'gz': SimProfile('gz', '/gzserver', path_names=False, park_on_remove=False, taken_by_failure=True),
+    'isaac': SimProfile('isaac', '', path_names=True, park_on_remove=True, taken_by_failure=False,
+                        robot_state_service='/isaac_sim/set_robot_state'),
+    'mujoco': SimProfile('mujoco', '', path_names=False, park_on_remove=False, taken_by_failure=False),
+}
+
+
+def profile(sim, prefix=None):
+    """The profile of sim ('gz', 'isaac', 'mujoco'); prefix overrides its service namespace."""
+    try:
+        p = PROFILES[sim]
+    except KeyError:
+        raise ValueError('unknown simulator %r (one of %s)' % (sim, ', '.join(PROFILES))) from None
+    if prefix is None:
+        return p
+    return SimProfile(p.name, prefix, p.path_names, p.park_on_remove, p.taken_by_failure, p.robot_state_service)
