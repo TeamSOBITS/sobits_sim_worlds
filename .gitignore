@@ -2,3 +2,6 @@ __pycache__/
 *.py[cod]
 export/
 .cache/
+# model folders live on Hugging Face: scripts/download_models.py (models/README.md)
+models/*
+!models/README.md
