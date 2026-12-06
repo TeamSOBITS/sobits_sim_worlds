@@ -1,6 +1,6 @@
 # ADR 0002: one simulation_interfaces scene layer for Gazebo, Isaac Sim and MuJoCo
 
-Status: proposed (2026-12-07), project `sim-worlds` milestone M2
+Status: accepted (2026-12-07), project `sim-worlds` milestone M2
 
 ## Context
 
@@ -57,3 +57,13 @@ same requests differently:
   re-export (not in M2).
 - `scripts/scene_demo.py` runs spawn / move / replace / remove / reset on any of the three; M2 is done when it passes
   on rcw2026_arena in all three.
+- MuJoCo needs the objects up front: `mujoco_minimal ... sim_server:=true scene_objects:="<entity>=<model> ..."`
+  compiles the pool, adds a free_joints publisher for the scene's free bodies to the robot's plugins YAML and starts
+  the server.
+
+## Result (2026-12-07)
+
+`scene_demo.py --at -1.5 -2.0` with trash_box and rcw26_cushion passes 16 / 16 on rcw2026_arena in Gazebo Harmonic
+(gzserver), Isaac Sim 6.1 (urdf2usd_ros runner, headless) and MuJoCo 3.8 (sobit_home, `sim_server:=true`).
+bag_black, the first choice for the second model, tumbles in Isaac Sim (its link is authored flipped 0.38 m above the
+model origin with unit inertia) and lands 0.5 m off: an asset problem for M4, not a scene-layer one.
