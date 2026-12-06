@@ -195,12 +195,13 @@ person_sitting:
 
 person_walking:
   source: fuel
-  author: OpenRobotics
-  title: Walking person
-  license: CC0-1.0
-  url: "https://app.gazebosim.org/OpenRobotics/fuel/models/Walking%20person"
+  author: Mingfei
+  title: actor_walk
+  license: CC-BY-4.0
+  url: "https://app.gazebosim.org/Mingfei/fuel/models/actor_walk"
   visibility: public
   confirmed: true
+  changes: own walking trajectory; skin and animation loaded at run time from Mingfei/actor on Fuel (CC-BY-4.0), not bundled
 
 pick_and_place_challenge_frame:
   source: lab
