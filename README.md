@@ -582,7 +582,7 @@ The export tools are not needed to run the worlds and use three Python environme
 | IsaacLab venv | `postprocess_usd.py`, `validate_usd.py`, `import_robot_assets.py` (and the urdf2usd_ros Isaac runner) | `pxr` (Isaac Sim 6.1); optional `newton`, `warp-lang` |
 | any venv with MuJoCo | `validate_mjcf.py` | `mujoco`, `numpy`, `imageio` |
 | converters | `export_sim_formats.py` | `sdf2usd` (gz-usd, `SDF2USD_BIN`), `sdf2mjcf` (gz-mujoco with CoACD, `SDF2MJCF_BIN`) |
-| SimReady venv | `import_simready.py` (also run by `SceneClient` / `mujoco.scene` on first use), `import_toxsam.py` (also needs `trimesh`, `coacd`) | `usd-core`, `numpy`, `scipy`, `mujoco`, `huggingface_hub`; `SOBITS_SIMREADY_PYTHON` (default `~/venvs/simready/bin/python`); converters `usd2sdf` (gz-usd, `USD2SDF_BIN`, `USD_PATH`) and `sdf2mjcf` (`SDF2MJCF_BIN`) |
+| SimReady venv | `import_simready.py` (also run by `SceneClient` / `mujoco.scene` on first use), `import_toxsam.py` (also run on first use of a `toxsam://` uri; needs `trimesh`, `coacd`; `SOBITS_TOXSAM_PYTHON`, converters `sdf2usd` / `sdf2mjcf`) | `usd-core`, `numpy`, `scipy`, `mujoco`, `huggingface_hub`; `SOBITS_SIMREADY_PYTHON` (default `~/venvs/simready/bin/python`); converters `usd2sdf` (gz-usd, `USD2SDF_BIN`, `USD_PATH`) and `sdf2mjcf` (`SDF2MJCF_BIN`) |
 
 ## NVIDIA SimReady Assets
 
@@ -623,34 +623,33 @@ not convert for a simulator is listed there with fewer `simulators` (`simready.j
 ## ToxSam Models
 
 [ToxSam/open-source-3D-assets](https://github.com/ToxSam/open-source-3D-assets) indexes about 1000 CC0 GLB props
-(Polygonal Mind). [scripts/import_toxsam.py](scripts/import_toxsam.py) turns one into a Gazebo model in `models/`
-([ADR 0005](docs/adr/0005-toxsam-importer.md)). The importer:
+(Polygonal Mind). Like SimReady assets, they are used on demand and never uploaded to our Hugging Face datasets
+([ADR 0005](docs/adr/0005-toxsam-importer.md)): a scene or `SceneClient.spawn` names `toxsam://<name>`, and
+`<name>` is a recipe in `config/toxsam_assets.yaml` (ToxSam collection and asset at a pinned commit, real size, mass,
+attribution). On first use [scripts/import_toxsam.py](scripts/import_toxsam.py) builds it into
+`<asset root>/toxsam/<name>/`:
 
-- checks the collection's licence: CC0 and CC-BY go public, anything else private;
-- scales the GLB to the real size you give (required, because the GLBs have game scale) and rejects a size atypical
-  for the asset's type;
-- puts the origin at the bottom centre;
-- splits the collision into convex parts with CoACD (at most 16, 64 vertices each), so cups and bins stay open;
-- computes the inertia from those parts at the given mass;
-- adds a `config/model_assets.yaml` entry with `confirmed: false`.
+| Simulator | File | Made by |
+|---|---|---|
+| Gazebo | `model.sdf` (+ `meshes/`) | the importer: the GLB unchanged with a scale, origin at the bottom centre, CoACD convex collision parts (at most 16, 64 vertices each, with normals), inertia from them |
+| Isaac Sim | `<name>.usda` | `sdf2usd` (`SDF2USD_BIN`, `USD_PATH`) from `model.sdf` |
+| MuJoCo | `<name>.xml` | `sdf2mjcf` (`SDF2MJCF_BIN`) from `model.sdf`; pooled with `scene_objects:="mug=toxsam://toxsam_coffee_mug"` |
 
-The GLB itself is kept as it is.
+`toxsam.json` records the recipe and the status per simulator; the model is rebuilt when its recipe changes.
 
 ```sh
-# in the SimReady venv (numpy, scipy, trimesh, coacd)
+# in the SimReady venv (numpy, scipy, trimesh, coacd, mujoco)
 $ ~/venvs/simready/bin/python scripts/import_toxsam.py --list avatar-show
-$ ~/venvs/simready/bin/python scripts/import_toxsam.py avatar-show CoffeeMug --name toxsam_coffee_mug \
+# add a recipe (checks the size against the asset's type; confirmed: false until reviewed)
+$ ~/venvs/simready/bin/python scripts/import_toxsam.py --add avatar-show CoffeeMug --name toxsam_coffee_mug \
       --height 0.095 --mass 0.3
-$ ~/venvs/simready/bin/python scripts/import_toxsam.py avatar-show Table_Round_01 --name toxsam_round_table \
-      --height 0.75 --static
-$ python3 scripts/export_sim_formats.py --no-worlds --models toxsam_coffee_mug    # USD + MJCF, as for any model
+# pre-build (optional; SceneClient and mujoco.scene build on first use)
+$ ~/venvs/simready/bin/python scripts/import_toxsam.py toxsam_coffee_mug
 ```
 
-Look at the model in the simulators, then set `confirmed: true` in its registry entry. Until then
-`check_model_assets.py` lists it as pending, and `publish_models.py` does not publish anything.
-Imported so far: `toxsam_coffee_mug`, `toxsam_jar`, `toxsam_book`, `toxsam_paper_ball` and `toxsam_desk_bin`
-(avatar-show).
-They were tested in Gazebo, Isaac Sim 6.1 and MuJoCo 3.8 with a paper ball dropped into the bin.
+`check_model_assets.py` checks the recipes and fails when a scene uses a `toxsam://` name without a confirmed one.
+`config/scenes/toxsam_demo.yaml` puts the five confirmed models (`toxsam_coffee_mug`, `toxsam_jar`, `toxsam_book`,
+`toxsam_paper_ball`, `toxsam_desk_bin`) on the laundry desk of `rcw2026_arena`.
 
 ## Isaac Sim
 
