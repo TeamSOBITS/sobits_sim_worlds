@@ -31,6 +31,7 @@ PURE_MODULES = [
     'randomization.resetter',
     'sim_control.gz_native',
     'importers.simready',
+    'importers.toxsam',
 ]
 OLD_MODULES = ['sim_assets', 'model_assets', 'fuel_models', 'generate_worlds', 'human_spawn_utils',
                'random_world_runtime_lib', 'gz_models', 'mujoco_scene', 'postprocess_usd']
