@@ -79,7 +79,8 @@ def resolve_world_path(world, worlds_dir=None):
 def known_worlds(worlds_dir=None):
     """Bare names of the worlds under worlds_dir (default: the installed sobits_sim_worlds/worlds)."""
     worlds_dir = str(worlds_dir or _worlds_dir())
-    return sorted({world_stem(f) for f in os.listdir(worlds_dir) if f.endswith(WORLD_EXTS)})
+    return sorted({world_stem(f) for f in os.listdir(worlds_dir)  # exists: a symlink install keeps dangling links
+                   if f.endswith(WORLD_EXTS) and os.path.exists(os.path.join(worlds_dir, f))})
 
 
 def world_names(worlds_dir=None):
