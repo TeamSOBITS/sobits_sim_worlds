@@ -4,7 +4,10 @@
 # config/scenes/ has no entry here (or names another revision).
 #
 # Fields: title, author, license (SPDX), revision (dataset commit), url, simulators (where the import works:
-#         isaac, mujoco, gz; an isaac-only asset lists isaac), changes, note
+#         isaac, mujoco, gz; an isaac-only asset lists isaac), changes, note; optional inertia: the mass
+#         distribution all simulators use instead of the package's, in the rigid body frame (com [m], inertia
+#         [ixx, iyy, izz, ixy, ixz, iyz] kg m^2 about the com, optional mass [kg]). Without it the importer keeps
+#         the package's unless importers.simready_inertia.check() rejects it, then it uses the collider's.
 
 kitchenware_tray_a01:
   title: Tray (kitchenware_tray_a01)
@@ -26,9 +29,16 @@ dishware_mug_a01:
   url: "https://huggingface.co/datasets/nvidia/simready-assets/tree/dd1221ce6cb796f5a62dc6534bf9e902c995bfb2/dishware_mug_a01"
   simulators: [isaac, mujoco, gz]
   changes: >-
-    Isaac: referenced unchanged (PhysX variant enabled, shifted to the rigid body frame); Gazebo: converted with
-    gz-usd usd2sdf (the package's mass, inertia and friction; convex-decomposition colliders), model frame moved to
-    the rigid body; MuJoCo: converted from that SDF with gz-mujoco sdf2mjcf (CoACD colliders)
+    Isaac: referenced (PhysX variant enabled, shifted to the rigid body frame), mass distribution from inertia
+    below; Gazebo: converted with gz-usd usd2sdf (the package's mass and friction; convex-decomposition colliders),
+    model frame moved to the rigid body, inertial from inertia below; MuJoCo: converted from that SDF with gz-mujoco
+    sdf2mjcf (CoACD colliders)
+  # The package authors Ixx Iyy Izz 2.8e-3 3.1e-3 3.1e-3 kg m^2: about 20x the collider's and above m r_max^2,
+  # which no 0.1 kg mug of this size can have (it rocks for seconds). PhysX's own values for the collider at the
+  # package mass (Isaac Sim 6.1, authored inertia removed), 2026-12-07.
+  inertia:
+    com: [0.00663323, 0, 0.000665814]
+    inertia: [0.000125645, 0.000160392, 0.000157628, 0, -2.79249e-06, 0]
 
 food_can_tomatoSoup_a01:
   title: Tomato soup can (food_can_tomatoSoup_a01)
@@ -50,9 +60,15 @@ dishware_bowl_a01:
   url: "https://huggingface.co/datasets/nvidia/simready-assets/tree/dd1221ce6cb796f5a62dc6534bf9e902c995bfb2/dishware_bowl_a01"
   simulators: [isaac, mujoco, gz]
   changes: >-
-    Isaac: referenced unchanged (PhysX variant enabled, shifted to the rigid body frame); Gazebo: converted with
-    gz-usd usd2sdf (the package's mass, inertia and friction; convex-decomposition colliders), model frame moved to
-    the rigid body; MuJoCo: converted from that SDF with gz-mujoco sdf2mjcf (CoACD colliders)
+    Isaac: referenced (PhysX variant enabled, shifted to the rigid body frame), mass distribution from inertia
+    below; Gazebo: converted with gz-usd usd2sdf (the package's mass and friction; convex-decomposition colliders),
+    model frame moved to the rigid body, inertial from inertia below; MuJoCo: converted from that SDF with gz-mujoco
+    sdf2mjcf (CoACD colliders)
+  # The package authors Izz 1.05e-2 kg m^2, above m r_max^2 = 6.6e-3 of the 1 kg bowl, all moments 2.4x the
+  # collider's. PhysX's own values for the collider at the package mass (Isaac Sim 6.1), 2026-12-07.
+  inertia:
+    com: [0, 0, 0.0336386]
+    inertia: [0.00259181, 0.00259181, 0.00435772, 0, 0, 0]
 
 food_bottle_mustard_a01:
   title: Mustard bottle (food_bottle_mustard_a01)
@@ -62,6 +78,12 @@ food_bottle_mustard_a01:
   url: "https://huggingface.co/datasets/nvidia/simready-assets/tree/dd1221ce6cb796f5a62dc6534bf9e902c995bfb2/food_bottle_mustard_a01"
   simulators: [isaac, mujoco, gz]
   changes: >-
-    Isaac: referenced unchanged (PhysX variant enabled, shifted to the rigid body frame); Gazebo: converted with
-    gz-usd usd2sdf (the package's mass, inertia and friction; convex-decomposition colliders), model frame moved to
-    the rigid body; MuJoCo: converted from that SDF with gz-mujoco sdf2mjcf (CoACD colliders)
+    Isaac: referenced (PhysX variant enabled, shifted to the rigid body frame), mass distribution from inertia
+    below; Gazebo: converted with gz-usd usd2sdf (the package's mass and friction; convex-decomposition colliders),
+    model frame moved to the rigid body, inertial from inertia below; MuJoCo: converted from that SDF with gz-mujoco
+    sdf2mjcf (CoACD colliders)
+  # The package's inertia has the bottle's long axis on y (smallest moment Iyy, largest Izz) and its centre of mass
+  # 2 cm above the collider's. PhysX's own values for the collider at the package mass (Isaac Sim 6.1), 2026-12-07.
+  inertia:
+    com: [9.79385e-05, -1.85423e-05, -0.0174582]
+    inertia: [0.000246542, 0.000282916, 7.27534e-05, -5.418e-08, -3.13745e-07, -1.4498e-06]

@@ -70,6 +70,10 @@ def test_registry_inertia_field():
     assert registry.inertia_problems(dict(good, inertia=[1, 1, 3, 0, 0, 0])) == [
         'principal moments break the triangle inequality']
     assert registry.inertia_problems(dict(good, inertia=[1, 1, 1, 2, 0, 0])) == ['inertia is not positive definite']
+    entries = registry.load(registry.SIMREADY_MANIFEST)
+    assert registry.simready_problems(entries, {}) == []
+    assert {a for a, e in entries.items() if 'inertia' in e} == {
+        'dishware_mug_a01', 'dishware_bowl_a01', 'food_bottle_mustard_a01'}
 
 
 def test_package_and_collider_from_usd():
