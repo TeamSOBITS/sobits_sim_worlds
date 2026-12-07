@@ -1,0 +1,33 @@
+# Five ToxSam models (CC0, ADR 0005) on the laundry desk of rcw2026_arena (rcw26_laundry_desk at (-2.988, 4.525),
+# top at z 0.733). toxsam://<name> is built from its recipe in config/toxsam_assets.yaml on first use. A ToxSam
+# model's origin is its bottom centre, so z = desk top + 3 mm.
+world: "rcw2026_arena"
+active_preset: "laundry_desk"
+presets:
+  laundry_desk:
+    models:
+      book:
+        uri: "toxsam://toxsam_book"         # 0.24 x 0.17 x 0.03 m
+        radius: 0.15
+        pose: {x: -3.25, y: 4.55, z: 0.736}
+        randomize: {x: [-0.02, 0.02], y: [-0.02, 0.02], yaw: [-0.2, 0.2]}
+      mug:
+        uri: "toxsam://toxsam_coffee_mug"   # cup on a saucer, 0.095 m tall
+        radius: 0.08
+        pose: {x: -2.97, y: 4.38, z: 0.736}
+        randomize: {x: [-0.03, 0.03], y: [-0.03, 0.03], yaw: [-3.1416, 3.1416]}
+      jar:
+        uri: "toxsam://toxsam_jar"          # 0.16 m tall
+        radius: 0.08
+        pose: {x: -2.97, y: 4.72, z: 0.736}
+        randomize: {x: [-0.03, 0.03], y: [-0.03, 0.03], yaw: [-3.1416, 3.1416]}
+      bin:
+        uri: "toxsam://toxsam_desk_bin"     # 0.30 m tall, 0.23 m wide
+        radius: 0.12
+        pose: {x: -2.72, y: 4.64, z: 0.736}
+        randomize: {x: [-0.02, 0.02], y: [-0.02, 0.02], yaw: [-3.1416, 3.1416]}
+      paper_ball:
+        uri: "toxsam://toxsam_paper_ball"   # 0.07 m
+        radius: 0.04
+        pose: {x: -2.72, y: 4.36, z: 0.736}
+        randomize: {x: [-0.02, 0.02], y: [-0.02, 0.02], yaw: [-3.1416, 3.1416]}
