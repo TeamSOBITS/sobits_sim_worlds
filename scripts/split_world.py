@@ -35,8 +35,15 @@ def depth_at(text, pos):
 
 
 def tag(body, name):
-    m = re.search(r'<%s>\s*(.*?)\s*</%s>' % (name, name), body, re.S)
+    """Text of the first <name ...> element of body (attributes allowed)."""
+    m = re.search(r'<%s(?:\s[^>]*)?>\s*(.*?)\s*</%s>' % (name, name), body, re.S)
     return m.group(1) if m else None
+
+
+def relative_pose(body):
+    """The frame a <pose relative_to=...> names, '' when none (the world)."""
+    m = re.search(r'<pose\s[^>]*relative_to\s*=\s*[\'"]([^\'"]*)[\'"]', body)
+    return m.group(1) if m else ''
 
 
 def model_static(uri):
@@ -74,8 +81,14 @@ def split(text, keep=KEEP):
     models = {k: [] for k in layout.KINDS}
     kept = []
     pieces, last = [], 0
+    comments = [c.span() for c in re.finditer(r'<!--.*?-->', text, re.S)]
+    uncommented = re.sub(r'<!--.*?-->', '', text, flags=re.S)
+    referenced = set(re.findall(r'relative_to\s*=\s*[\'"]([^\'"]+)[\'"]', uncommented))
     for m in INCLUDE.finditer(text):
-        body = m.group('body')
+        at = m.start('body')
+        if any(a <= at < b for a, b in comments):  # commented out: left as it is
+            continue
+        body = re.sub(r'<!--.*?-->', '', m.group('body'), flags=re.S)
         name, uri, raw_pose, static = tag(body, 'name'), tag(body, 'uri') or '', tag(body, 'pose'), tag(body, 'static')
         why = None
         if not uri.startswith('model://'):
@@ -86,6 +99,10 @@ def split(text, keep=KEEP):
             why = 'inside xacro:if / unless / macro'
         elif not name or '${' in body or '$(' in body:
             why = 'no literal name, or xacro expressions'
+        elif relative_pose(body):
+            why = 'pose relative to %s' % relative_pose(body)
+        elif name in referenced:
+            why = 'other poses are relative to it'
         if why:
             kept.append((name, uri, why))
             continue
