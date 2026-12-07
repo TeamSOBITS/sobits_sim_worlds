@@ -352,16 +352,20 @@ def write_sdf(out, asset, visuals, collisions, mass, com, inertia_m, friction, m
     ET.indent(sdf)
     path = out / 'model.sdf'
     ET.ElementTree(sdf).write(path, encoding='unicode', xml_declaration=True)
+    write_model_config(out, asset, meta, CHANGES)
+    return path
+
+
+def write_model_config(out, asset, meta, changes):
     config = ET.Element('model')
     ET.SubElement(config, 'name').text = asset
     ET.SubElement(config, 'version').text = '1.0'
     ET.SubElement(config, 'sdf', version='1.11').text = 'model.sdf'
     author = ET.SubElement(config, 'author')
     ET.SubElement(author, 'name').text = str(meta.get('author', 'NVIDIA'))
-    ET.SubElement(config, 'description').text = ('NVIDIA SimReady asset %s (CC-BY-4.0), %s' % (asset, CHANGES))
+    ET.SubElement(config, 'description').text = ('NVIDIA SimReady asset %s (CC-BY-4.0), %s' % (asset, changes))
     ET.indent(config)
     ET.ElementTree(config).write(out / 'model.config', encoding='unicode', xml_declaration=True)
-    return path
 
 
 def write_isaac(out, asset, root_usd, body_rel, body_path, revision):
@@ -386,6 +390,95 @@ def write_isaac(out, asset, root_usd, body_rel, body_path, revision):
     return path, rel_body
 
 
+# ------------------------------------------------------------------------------------- usd2sdf / sdf2mjcf route
+
+CONVERTED = 'gz'  # usd2sdf output (meshes, textures) under the asset dir
+CHANGES_CONVERTED = ('Isaac: referenced unchanged (PhysX variant enabled, shifted to the rigid body frame); Gazebo: '
+                     'converted with gz-usd usd2sdf (mass, inertia, friction and convex-decomposition colliders from '
+                     'the package), model frame moved to the rigid body; MuJoCo: converted from that SDF with '
+                     'gz-mujoco sdf2mjcf (CoACD colliders)')
+_MAP_TAGS = ('uri', 'albedo_map', 'normal_map', 'roughness_map', 'metalness_map', 'emissive_map', 'light_map')
+
+
+def _tool(var, name):
+    """A converter binary: $<var>, else <name> on PATH."""
+    path = os.environ.get(var) or shutil.which(name)
+    if not path:
+        raise RuntimeError('%s not found (set %s)' % (name, var))
+    return path
+
+
+def _run(cmd, cwd, env=None):
+    proc = subprocess.run([str(c) for c in cmd], cwd=str(cwd), env=env, capture_output=True, text=True)
+    if proc.returncode != 0:
+        tail = (proc.stderr or proc.stdout).strip()[-300:]
+        raise RuntimeError('%s exited %d: %s' % (Path(cmd[0]).name, proc.returncode, tail))
+    return proc
+
+
+def convert_sdf(out, asset, stage, meta):
+    """Gazebo model.sdf from the package with usd2sdf ($USD2SDF_BIN; $USD_PATH/lib is put on LD_LIBRARY_PATH).
+
+    The stage (PhysX variant enabled) is flattened and converted under out/gz; the model is renamed to the asset,
+    its single link moved to the model frame (the model frame becomes the rigid body frame, ADR 0004) and its
+    file references made relative to out. Returns (path, link pose in the root the link had)."""
+    work = out / CONVERTED
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir(parents=True)
+    flat = work / (asset + '.usda')
+    stage.Flatten().Export(str(flat))
+    env = dict(os.environ)
+    if env.get('USD_PATH'):
+        libs = [os.path.join(env['USD_PATH'], 'lib'), env.get('LD_LIBRARY_PATH', '')]
+        env['LD_LIBRARY_PATH'] = os.pathsep.join(filter(None, libs))
+    proc = _run([_tool('USD2SDF_BIN', 'usd2sdf'), flat.name, 'world.sdf'], work, env)
+    flat.unlink()
+    if not (work / 'world.sdf').exists() or 'Errors occurred' in proc.stderr:
+        raise RuntimeError('usd2sdf: %s' % proc.stderr.strip()[-300:])
+    models = ET.parse(work / 'world.sdf').getroot().findall('world/model')
+    if len(models) != 1:
+        raise RuntimeError('usd2sdf made %d models (one expected)' % len(models))
+    model = models[0]
+    links = model.findall('link')
+    if len(links) != 1 or model.findtext('static', 'false').strip() == 'true':
+        raise RuntimeError('usd2sdf made %d links, static %s (one dynamic link expected)'
+                           % (len(links), model.findtext('static')))
+    model.set('name', asset)
+    pose = links[0].find('pose')
+    link_pose = [float(v) for v in (pose.text.split() if pose is not None and pose.text else [0] * 6)]
+    if pose is not None:
+        links[0].remove(pose)
+    for tag in _MAP_TAGS:
+        for e in model.iter(tag):
+            if e.text and not os.path.isabs(e.text) and '://' not in e.text:
+                e.text = '%s/%s' % (CONVERTED, e.text.strip())
+    sdf = ET.Element('sdf', version='1.11')
+    sdf.append(model)
+    ET.indent(sdf)
+    path = out / 'model.sdf'
+    ET.ElementTree(sdf).write(path, encoding='unicode', xml_declaration=True)
+    write_model_config(out, asset, meta, CHANGES_CONVERTED)
+    return path, link_pose
+
+
+def convert_mjcf(out, asset, sdf_path, threshold=COACD_THRESHOLD):
+    """<asset>.xml (and assets/) from model.sdf with sdf2mjcf ($SDF2MJCF_BIN), concave colliders split by CoACD."""
+    xml = out / (asset + '.xml')
+    shutil.rmtree(out / 'assets', ignore_errors=True)
+    _run([_tool('SDF2MJCF_BIN', 'sdf2mjcf'), '--use-quat', '--convex-decomposition', '--coacd-threshold',
+          str(threshold), sdf_path.name, xml.name], out)
+    return xml
+
+
+def sdf_summary(path):
+    """(mass, [collision mesh optimizations], ode mu or None) of a model.sdf."""
+    link = ET.parse(path).getroot().find('model/link')
+    mass = float(link.findtext('inertial/mass', '0'))
+    opts = [m.get('optimization', 'none') for m in link.iterfind('collision/geometry/mesh')]
+    mu = link.findtext('collision/surface/friction/ode/mu')
+    return mass, opts, (float(mu) if mu else None)
+
+
 # ------------------------------------------------------------------------------------------------------- checks
 
 def check_mjcf(path, seconds=2.0):
@@ -394,8 +487,8 @@ def check_mjcf(path, seconds=2.0):
         import mujoco
     except ImportError:
         return 'failed: mujoco not installed in the importer python'
-    scene = ('<mujoco><include file="%s"/><worldbody><geom name="floor" type="plane" size="2 2 0.1"/></worldbody>'
-             '</mujoco>' % path.name)
+    scene = ('<mujoco><include file="%s"/><worldbody><geom name="_check_floor" type="plane" size="2 2 0.1"/>'
+             '</worldbody></mujoco>' % path.name)
     tmp = path.parent / '_drop_check.xml'
     try:
         tmp.write_text(scene)
@@ -429,7 +522,9 @@ def check_sdf(path):
 
 # ------------------------------------------------------------------------------------------------------- import
 
-def build(asset, revision=simready.REVISION, root=None, formats=simready.SIMS, collision='auto', log=print):
+def build(asset, revision=simready.REVISION, root=None, formats=simready.SIMS, collision='auto', log=print,
+          converter='builtin'):
+    """Fetch and convert one asset; converter 'usd2sdf' (gz-usd + gz-mujoco) or 'builtin' (this module's writers)."""
     root = Path(root or simready.cache_root())
     pkg = fetch(asset, revision, root)
     stage, root_usd, packaging, meta = open_package(pkg)
@@ -462,7 +557,26 @@ def build(asset, revision=simready.REVISION, root=None, formats=simready.SIMS, c
     else:
         data['rigid_body'] = 'asset/' + '/'.join(str(body.GetPath()).split('/')[2:])
     data['body_offset'] = [round(float(v), 6) for v in body_rel.ExtractTranslation()]
-    if {'mujoco', 'gz'} & set(formats):
+    if {'mujoco', 'gz'} & set(formats) and converter == 'usd2sdf':
+        data['changes'] = CHANGES_CONVERTED
+        shutil.rmtree(out / 'meshes', ignore_errors=True)  # builtin writer output
+        try:
+            sdf_path, link_pose = convert_sdf(out, asset, stage, meta)
+            mass, opts, mu = sdf_summary(sdf_path)
+            data.update(mass=round(mass, 6), collision='usd2sdf: %s' % ', '.join(opts), friction=mu,
+                        converter='usd2sdf + sdf2mjcf', usd2sdf_link_pose=link_pose)
+            if 'gz' in formats:
+                status['gz'] = check_sdf(sdf_path)
+            if 'mujoco' in formats:
+                status['mujoco'] = check_mjcf(convert_mjcf(out, asset, sdf_path))
+        except Exception as exc:
+            reason = 'failed: %s' % str(exc).splitlines()[0][:200]
+            for sim in ('mujoco', 'gz'):
+                if sim in formats:
+                    status[sim] = reason
+    elif {'mujoco', 'gz'} & set(formats):
+        shutil.rmtree(out / CONVERTED, ignore_errors=True)
+        shutil.rmtree(out / 'assets', ignore_errors=True)
         try:
             parts = mesh_parts(stage, body)
             if not parts:

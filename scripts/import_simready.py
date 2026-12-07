@@ -27,6 +27,9 @@ def main(argv=None):
     ap.add_argument('--formats', nargs='+', choices=simready.SIMS, default=list(simready.SIMS))
     ap.add_argument('--collision', choices=('auto', 'hull', 'coacd'), default='auto',
                     help='MuJoCo / Gazebo colliders (auto: CoACD for concave meshes)')
+    ap.add_argument('--converter', choices=('builtin', 'usd2sdf'), default='builtin',
+                    help='MuJoCo / Gazebo files: builtin writers, or gz-usd usd2sdf then gz-mujoco sdf2mjcf '
+                    '($USD2SDF_BIN, $SDF2MJCF_BIN, $USD_PATH)')
     args = ap.parse_args(argv)
     from sobits_sim_worlds.importers import simready_build  # needs pxr: imported after --help works anywhere
     failed = 0
@@ -34,7 +37,8 @@ def main(argv=None):
         asset, revision = simready.parse_uri(name if simready.is_simready(name) else simready.SCHEME + name)
         if not simready.is_simready(name):
             revision = args.revision
-        data = simready_build.build(asset, revision, args.root, args.formats, args.collision)
+        data = simready_build.build(asset, revision, args.root, args.formats, args.collision,
+                                    converter=args.converter)
         failed += any(not str(data['status'].get(s, '')).startswith('ok') for s in args.formats)
     return 1 if failed == len(args.assets) else 0
 
