@@ -82,6 +82,36 @@ def known_worlds(worlds_dir=None):
     return sorted({world_stem(f) for f in os.listdir(worlds_dir) if f.endswith(WORLD_EXTS)})
 
 
+def world_names(worlds_dir=None):
+    """Bare names of every world: the layouts (config/worlds, ADR 0006) and the world files under worlds_dir."""
+    from sobits_sim_worlds.worldgen import layout
+    return sorted(set(layout.names()) | set(known_worlds(worlds_dir)))
+
+
+def layout_name(world):
+    """The world layout a world argument names (a bare name or <name>.world.xacro), else None."""
+    if not world or os.path.isabs(world) or world in EXTERNAL_WORLDS:
+        return None
+    from sobits_sim_worlds.worldgen import layout
+    name = world_stem(world)
+    return name if layout.exists(name) else None
+
+
+def gz_world_file(world, closed=False, xacro_args=None):
+    """The SDF file gzserver loads for a world argument: a layout composed (shell + includes, ADR 0006; the layout's
+    own closed: wins over closed), else the world file resolved and its xacro expanded (expand_world)."""
+    name = layout_name(world)
+    if name is None:
+        return expand_world(resolve_world_path(world), {'closed': 'true' if closed else 'false', **(xacro_args or {})})
+    from sobits_sim_worlds.worldgen import layout
+    lay = layout.load(name)
+    text = layout.compose_sdf(lay, layout.variant(lay, closed)[0], xacro_args)
+    tmp = tempfile.NamedTemporaryFile(mode='w', suffix='.sdf', prefix=name + '_', delete=False)  # see expand_world
+    with tmp:
+        tmp.write(text)
+    return tmp.name
+
+
 def gz_world_name(path):
     """Read the <world name='...'> attribute from an SDF/xacro world file.
 

@@ -1,5 +1,6 @@
 """World layouts (ADR 0006): loading, extends, and the Gazebo / MuJoCo / Isaac composers."""
 import math
+import os
 import shutil
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -274,3 +275,22 @@ def test_compose_world_from_root(tmp_path):
     assert not [p for p in out.parent.iterdir() if p.name.startswith('.')]  # no temp file left
     assert compose.model_uris([lay]) == ['chair'] and compose.missing_models('usd', ['chair'], root) == ['chair']
 
+
+@pytest.mark.skipif(shutil.which('xacro') is None, reason='needs xacro')
+def test_gz_world_file_composes_layouts():
+    from sobits_sim_worlds import launch_utils
+    assert launch_utils.layout_name('rcw2026_arena.world.xacro') == 'rcw2026_arena'
+    assert launch_utils.layout_name('/abs/rcw2026_arena.sdf') is None
+    path = launch_utils.gz_world_file('rcw2026_arena', closed=True)
+    try:
+        world = ET.parse(path).getroot().find('world')
+        names = {i.findtext('name') for i in world.findall('include')}
+        assert {'dining_chair_n', 'bed_cushion'} <= names
+        assert world.find("model[@name='arena_ceiling']") is not None  # closed:=true reached the shell
+    finally:
+        os.unlink(path)
+    path = launch_utils.gz_world_file('rcw2026_arena', closed=False)
+    try:
+        assert ET.parse(path).getroot().find("world/model[@name='arena_ceiling']") is None
+    finally:
+        os.unlink(path)

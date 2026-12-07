@@ -1,4 +1,4 @@
-"""Load a Gazebo world: resolve the file, expand xacro, run it in ros_gz_sim gzserver.
+"""Load a Gazebo world: compose its layout (or resolve the file and expand xacro), run it in ros_gz_sim gzserver.
 
 gzserver also serves simulation_interfaces under /gzserver (spawn / delete / entity state / pause / reset; see
 sobits_sim_worlds.sim_control.SceneClient). The GUI attaches with gz sim -g unless headless. Gazebo's own
@@ -23,11 +23,10 @@ import os
 from sobits_sim_worlds.launch_utils import (
     EXTERNAL_WORLDS,
     build_gz_resource_path,
-    expand_world,
+    gz_world_file,
     is_true,
-    known_worlds,
     parse_xacro_args,
-    resolve_world_path,
+    world_names,
 )
 
 
@@ -35,10 +34,10 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument(
             'world',
-            default_value='rcjo2025_arena.world.xacro',
+            default_value='rcjo2025_arena',
             description=(
-                'World to load. A filename or bare name under '
-                f'sobits_sim_worlds/worlds ({", ".join(known_worlds())}), one of the '
+                'World to load. A world layout of config/worlds (shell + models, composed at load) or a world '
+                f'file under sobits_sim_worlds/worlds ({", ".join(world_names())}), one of the '
                 'external aliases '
                 f'({", ".join(sorted(EXTERNAL_WORLDS))}), or an absolute path.'
             ),
@@ -92,12 +91,10 @@ def _launch_setup(context, *args, **kwargs):
     paused = is_true(LaunchConfiguration('paused').perform(context))
     closed = 'true' if is_true(closed) else 'false'
 
-    world_file = resolve_world_path(world)
-    # Expand xacro so macro-generated models actually spawn. No-op for plain
-    # .sdf/.world; falls back to world_file if xacro is unavailable.
-    xacro_args = {'closed': closed,
-                  **parse_xacro_args(LaunchConfiguration('world_args').perform(context))}
-    world_file = expand_world(world_file, xacro_args)
+    # A layout is composed (shell + includes); a world file has its xacro expanded so macro-generated models
+    # actually spawn (no-op for plain .sdf / .world).
+    world_file = gz_world_file(world, closed == 'true',
+                               parse_xacro_args(LaunchConfiguration('world_args').perform(context)))
 
     # gzserver has no --headless-rendering: without a display, Ogre2 falls back to headless (EGL) by itself.
     actions = [IncludeLaunchDescription(

@@ -17,7 +17,8 @@ from pathlib import Path
 from sobits_sim_worlds.assets import layout
 from sobits_sim_worlds.worldgen.placement import MARKER, generate_random_object_specs, render_random_includes
 from sobits_sim_worlds.worldgen.humans import generate_human_spawn_poses
-from sobits_sim_worlds.launch_utils import build_gz_resource_path, gz_world_name, is_true
+from sobits_sim_worlds.launch_utils import (build_gz_resource_path, gz_world_file, gz_world_name, is_true,
+                                            layout_name)
 
 
 def generate_launch_description():
@@ -35,12 +36,9 @@ def generate_launch_description():
 
     base_world_arg = DeclareLaunchArgument(
         'base_world',
-        default_value=PathJoinSubstitution([
-            get_package_share_directory('sobits_sim_worlds'),
-            'worlds',
-            'rcjo2025_arena.world.xacro',
-        ]),
-        description='Base world template to populate.',
+        default_value='rcjo2025_arena',
+        description='Base world to populate: a world layout of config/worlds (composed to SDF here) or a world file '
+                    f'path; it needs the {MARKER} marker.',
     )
 
     placement_config_arg = DeclareLaunchArgument(
@@ -171,6 +169,8 @@ def _launch_setup(context, *args, **kwargs):
     launch_gazebo = is_true(LaunchConfiguration('launch_gazebo').perform(context))
     spawn_on_start = is_true(LaunchConfiguration('spawn_on_start').perform(context))
     base_world = LaunchConfiguration('base_world').perform(context)
+    if layout_name(base_world):  # a world layout: its composed SDF (shell + includes) is the template
+        base_world = gz_world_file(base_world)
     placement_config = LaunchConfiguration('placement_config').perform(context)
     models_root = LaunchConfiguration('models_root').perform(context)
 
