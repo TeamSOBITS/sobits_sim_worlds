@@ -482,10 +482,14 @@ Conversions run in parallel (`--jobs N`, default up to 4), except the world USDs
 all write the shared `usd/materials/`.
 
 ```
-export/sdf/<world>[_closed].sdf            expanded SDF
-export/usd/<world>[_closed].usda           (+ materials/ textures)
-export/mjcf/<world>[_closed]/<world>.xml   (+ assets/)
-export/usd/models/<m>/<m>.usda, export/mjcf/models/<m>/<m>.xml   (with --models)
+export/layouts/<world>.yaml                 the world's layout, flat (extends resolved)
+export/sdf/shells/<shell>[_closed].sdf      expanded shell SDF
+export/usd/shells/<shell>[_closed].usda     (+ shells/materials/ textures)
+export/mjcf/shells/<shell>[_closed]/<shell>[_closed].xml   (+ assets/)
+export/usd/models/<m>/<m>.usda, export/mjcf/models/<m>/<m>.xml   (the models the layouts place, and --models)
+export/sdf/<world>[_closed].sdf             composed worlds (worldgen/compose.py; the launches compose them too)
+export/usd/<world>[_closed].usda
+export/mjcf/<world>[_closed]/<world>.xml
 ```
 
 The layout (and the dataset id) is defined once in `sobits_sim_worlds/assets/layout.py` (standard library only), which the export,
@@ -508,13 +512,16 @@ python3 scripts/download_sim_assets.py --formats usd --worlds rcw2026_arena --mo
 python3 scripts/publish_sim_assets.py --tag v1      # needs HF_TOKEN or `hf auth login`; --dry-run lists files
 ```
 
-Both default to the dataset `team-sobits/sobits_sim_assets` (`--repo-id`). The publish uploads only the worlds with an
-`export/sdf/<world>.sdf`, the models `config/model_assets.yaml` marks public and the robots with an
-`export/robots/<robot>.json` (never backups or `scene_*.xml`); files the dataset does not have yet are marked NEW and
-need `--allow-new`.
+Both default to the dataset `team-sobits/sobits_sim_assets` (`--repo-id`). Worlds are layouts (ADR 0006): the publish
+uploads each tracked layout (`export/layouts/<world>.yaml`) with its shells and the models it places, the models
+`config/model_assets.yaml` marks public and the robots with an `export/robots/<robot>.json` (never backups or
+`scene_*.xml`), and no composed worlds; files the dataset does not have yet are marked NEW and need `--allow-new`,
+and `--prune` deletes dataset files no longer exported. The download fetches the layouts, then their shells and
+models, and composes the worlds into `export/` (the paths above). `rcw2026_hri` and `restaurant` are not published
+(`UNPUBLISHED_WORLDS`).
 The data-collection worlds (`rcjo2026_data_collection`, `rcw2026_data_collection`, `PRIVATE_WORLDS` in
-`sobits_sim_worlds/assets/layout.py`) are only in the private dataset: `download_sim_assets.py --repo-id
-team-sobits/sobits_sim_assets_private --worlds <name>`, published with `publish_sim_assets.py --private-worlds`.
+`sobits_sim_worlds/assets/layout.py`) are only for the private dataset (`publish_sim_assets.py --private-worlds`;
+not uploaded as layouts yet).
 
 **Models.** The model folders (`models/<model>/`: SDF, config, meshes, textures) are not in git; they are
 on Hugging Face, public models in `team-sobits/sobits_sim_assets`, private ones (scans of people, models
