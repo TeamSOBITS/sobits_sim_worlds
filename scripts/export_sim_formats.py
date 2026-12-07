@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Export sobits_sim_worlds worlds/models to USD (Isaac Sim) and MJCF.
 
-Expands each world xacro to SDF, then runs sdf2usd / sdf2mjcf as
+A world layout (config/worlds, ADR 0006) has its shell expanded and converted to <fmt>/shells/, the models it
+places exported to <fmt>/models/ when missing, and then its world composed into sdf/, usd/ and mjcf/ where a full
+world export was (worldgen.compose; launches compose again from the shells, so layout edits need no re-export).
+Any other world xacro is expanded to SDF, then sdf2usd / sdf2mjcf run as
 subprocesses (binaries from env SDF2USD_BIN / SDF2MJCF_BIN). If env
 USD_PATH is set, $USD_PATH/lib is prepended to LD_LIBRARY_PATH for sdf2usd
 (e.g. USD_PATH=/opt/openusd-25.05). sdf2mjcf gets --use-quat,
@@ -30,7 +33,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the sobits_sim_worlds package of this source tree
 from sobits_sim_worlds.assets import fuel, layout, sdf_models  # noqa: E402
-from sobits_sim_worlds.launch_utils import expand_world, known_worlds, resolve_world_path, world_stem  # noqa: E402
+from sobits_sim_worlds.launch_utils import expand_world, resolve_world_path, world_names, world_stem  # noqa: E402
+from sobits_sim_worlds.worldgen import compose, layout as world_layout  # noqa: E402
 from sobits_sim_worlds.assets.sdf_models import model_roots, resolve_uri  # noqa: E402
 from sobits_sim_worlds.export import MJCF_MAX_HULL_VERTICES  # noqa: E402
 
@@ -158,10 +162,12 @@ def run_jobs(jobs, n, dry):
             f.result()
 
 
-def convert(name, src, args, out, paths, env, results, model=False):
-    """Queue src SDF -> each format under out; the job dicts are the result rows (filled by run_jobs)."""
+def convert(name, src, args, out, paths, env, results, model=False, dst_file=None):
+    """Queue src SDF -> each format under out; the job dicts are the result rows (filled by run_jobs).
+    dst_file(fmt, name): the relative output path (default: assets.layout.model_file or world_file)."""
+    dst_file = dst_file or (layout.model_file if model else layout.world_file)
     for fmt in args.formats:
-        dst = out / (layout.model_file if model else layout.world_file)(fmt, name)
+        dst = out / dst_file(fmt, name)
         cenv = env
         if fmt == 'usd' and os.environ.get('USD_PATH'):
             lib = os.path.join(os.environ['USD_PATH'], 'lib')
@@ -210,6 +216,50 @@ def export_world(name, closed, args, out, paths, env, results):
             shutil.copyfile(sdf, d / sdf.name)
 
 
+def export_shell(lay, closed, args, out, paths, env, results):
+    """Queue a layout's shell (expanded with closed) -> sdf/shells/<shell tag>.sdf and each format's shell file."""
+    _, _, stag = world_layout.variant(lay, closed)
+    start = time.monotonic()
+    sdf = out / layout.shell_file('sdf', stag)
+    sdf.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        sdf.write_text(world_layout.expand_shell(lay, closed))
+    except (subprocess.CalledProcessError, OSError) as exc:
+        print('error: xacro expansion failed for %s: %s' % (lay.shell_path(), exc), file=sys.stderr)
+        results.append({'name': 'shells/' + stag, 'fmt': 'sdf', 'ok': False, 'secs': time.monotonic() - start})
+        return
+    results.append({'name': 'shells/' + stag, 'fmt': 'sdf', 'ok': True, 'secs': time.monotonic() - start})
+    lint_inertia(sdf, paths)
+    print('expanded shell %s -> %s' % (lay.shell_path().name, sdf), flush=True)
+    src = sdf if args.dry_run else localize_fuel(sdf, 'shell_' + stag, out)
+    convert(stag, src, args, out, paths, env, results, dst_file=layout.shell_file)
+    for job in results[-len(args.formats):]:
+        job['name'] = 'shells/' + stag
+
+
+def compose_worlds(worlds, args, out, paths, results):
+    """Compose each (layout, closed) world from the exported shells and models: sdf/<tag>.sdf (Fuel URLs kept) and
+    each format's world file, where a full world export was."""
+    failed = {(r['name'], r['fmt']) for r in results if not r.get('ok', True)}
+    for lay, closed in worlds:
+        _, tag, stag = world_layout.variant(lay, closed)
+        for fmt in ('sdf',) + tuple(args.formats):
+            start = time.monotonic()
+            if ('shells/' + stag, 'sdf') in failed or ('shells/' + stag, fmt) in failed:
+                ok, err = False, 'its shell failed'
+            else:
+                try:
+                    path = compose.world(fmt, lay, closed, out)
+                    ok, err = True, ''
+                    if fmt == 'sdf':
+                        lint_inertia(path, paths)
+                except (OSError, ValueError, RuntimeError, ET.ParseError) as exc:
+                    ok, err = False, str(exc)
+            if err:
+                print('error: compose %s %s: %s' % (tag, fmt, err), file=sys.stderr)
+            results.append({'name': tag, 'fmt': fmt, 'ok': ok, 'secs': time.monotonic() - start})
+
+
 def model_dirs(names=None):
     """This package's models; named models are also looked up in the other resource dirs."""
     found = {p.name: p for p in (PKG / 'models').iterdir() if p.is_dir()}
@@ -220,9 +270,15 @@ def model_dirs(names=None):
     return [found[n] for n in sorted(found)]
 
 
-def export_models(args, out, paths, env, results):
-    for mdir in model_dirs(args.models):
-        if args.models and mdir.name not in args.models:
+def export_models(args, out, paths, env, results, extra=()):
+    """--models (none named: all of this package's) plus extra (named models of any resource dir)."""
+    selected = None if args.models == [] else set(args.models or []) | set(extra)
+    dirs = model_dirs(sorted(set(args.models or []) | set(extra)))
+    for name in sorted(set(extra) - {d.name for d in dirs}):
+        print('error: layout model %s is in no model root' % name, file=sys.stderr)
+        results.append({'name': name, 'fmt': 'sdf', 'ok': False, 'secs': 0.0})
+    for mdir in dirs:
+        if selected is not None and mdir.name not in selected:
             continue
         sdf = sdf_models.model_sdf(mdir)
         if sdf is None:
@@ -330,18 +386,37 @@ def main(argv=None):
 
     results = []
     states = {'false': [False], 'true': [True], 'both': [False, True]}
-    for name in [] if args.no_worlds else args.worlds or known_worlds(PKG / 'worlds'):
+    layouts, shells = [], set()
+    for name in [] if args.no_worlds else args.worlds or world_names(PKG / 'worlds'):
+        if world_layout.exists(name):  # ADR 0006: the shell is converted, the world composed after
+            lay = world_layout.load(name)
+            for closed in states[args.closed]:
+                variant = world_layout.variant(lay, closed)
+                if (closed and not variant[0]) or any(world_layout.variant(*w)[1] == variant[1] for w in layouts):
+                    continue  # no closed variant, or the layout fixes closed (done already)
+                layouts.append((lay, variant[0]))
+                if variant[2] not in shells:
+                    shells.add(variant[2])
+                    export_shell(lay, variant[0], args, out, paths, env, results)
+            continue
         has_arg = 'name="closed"' in world_file(name).read_text()
         for closed in states[args.closed]:
             if closed and not has_arg:  # e.g. empty.world: no closed variant
                 continue
             export_world(name, closed, args, out, paths, env, results)
-    if args.models is not None:
-        export_models(args, out, paths, env, results)
+    placed = compose.model_uris(lay for lay, _ in layouts)
+    named = set(args.models or [])
+    needed = sorted({n for fmt in args.formats for n in compose.missing_models(fmt, placed, out)} - named)
+    if needed:  # models the layouts place that have no export yet (aws, wrc, ycb, ... included)
+        print('layout models without an export: %s' % ', '.join(needed))
+    if args.models is not None or needed:
+        export_models(args, out, paths, env, results, extra=needed)
     run_jobs([r for r in results if 'cmd' in r], args.jobs, args.dry_run)
     written = [r['dst'] for r in results if r.get('fmt') == 'usd' and r.get('ok') and 'dst' in r]
     if written and not args.dry_run:
         postprocess_usd(written)
+    if layouts and not args.dry_run:
+        compose_worlds(layouts, args, out, paths, results)
 
     print('\n%-36s %-5s %-5s %8s' % ('target', 'fmt', 'ok', 'seconds'))
     for r in results:
