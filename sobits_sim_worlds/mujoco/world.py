@@ -34,15 +34,41 @@ def rotate(q, v):
     return (x, y, z)
 
 
+def conj(q):
+    return (q[0], -q[1], -q[2], -q[3])
+
+
+def model_pose(model_xml, uri):
+    """(x, y, z, roll, pitch, yaw) of the model's own top-level <pose> in its model.sdf (zeros when none).
+
+    sdf2mjcf bakes it into the exported model's bodies, while an <include> pose replaces it (SDFormat), so the
+    composer takes it out again. model.sdf: next to the MJCF (simready / toxsam builds) or the model:// dir."""
+    candidates = [os.path.join(os.path.dirname(model_xml), 'model.sdf')]
+    if uri.startswith('model://'):
+        from sobits_sim_worlds.assets.sdf_models import model_roots
+        name = uri[len('model://'):].strip('/')
+        candidates = [os.path.join(str(r), name, 'model.sdf') for r in model_roots()] + candidates
+    for path in candidates:
+        if os.path.isfile(path):
+            model = ET.parse(path).getroot().find('model')
+            pose = model.find('pose') if model is not None else None
+            if pose is not None and (pose.text or '').strip():
+                vals = [float(v) for v in pose.text.split()]
+                return tuple(vals + [0.0] * (6 - len(vals)))[:6]
+            return (0.0,) * 6
+    return (0.0,) * 6
+
+
 def _fmt(vals):
     return ' '.join('%.9g' % v for v in vals)
 
 
-def place_model(model_path, entity, pose, static, shared=None):
+def place_model(model_path, entity, pose, static, shared=None, own_pose=(0.0,) * 6):
     """(bodies, assets, default classes) of one exported single-model MJCF placed at pose (a layout pose dict).
 
     Body, geom and joint names are prefixed "<entity>/"; assets and default classes "<model>/", once per model:
-    shared (a set) holds the models already added, whose assets and classes are then not returned again."""
+    shared (a set) holds the models already added, whose assets and classes are then not returned again.
+    own_pose: the model's own <pose> (model_pose), which the export baked in and the layout pose replaces."""
     model = ET.parse(model_path).getroot()
     mscene.absolutize_robot_files(model, model_path)
     bodies = [b for b in model.find('worldbody') if b.tag == 'body']
@@ -58,6 +84,8 @@ def place_model(model_path, entity, pose, static, shared=None):
     mp = os.path.splitext(os.path.basename(model_path))[0] + '/'
     q0 = quat_rpy(pose['roll'], pose['pitch'], pose['yaw'])
     t0 = (pose['x'], pose['y'], pose['z'])
+    qm = conj(quat_rpy(*own_pose[3:]))                     # inverse of the model's own pose
+    tm = tuple(-v for v in rotate(qm, own_pose[:3]))
     for b in bodies:
         for e in list(b.iter()):
             if e.tag == 'freejoint' or (e.tag == 'joint' and e.get('type') == 'free'):
@@ -71,9 +99,10 @@ def place_model(model_path, entity, pose, static, shared=None):
             mscene._prefix(e, ('material', 'mesh', 'class', 'childclass', 'hfield'), mp)
         pos = [float(v) for v in b.get('pos', '0 0 0').split()]
         quat = [float(v) for v in b.get('quat', '1 0 0 0').split()]
-        world_pos = [t + r for t, r in zip(t0, rotate(q0, pos))]
+        local = [t + r for t, r in zip(tm, rotate(qm, pos))]
+        world_pos = [t + r for t, r in zip(t0, rotate(q0, local))]
         b.set('pos', _fmt(world_pos))
-        b.set('quat', _fmt(quat_mul(q0, quat)))
+        b.set('quat', _fmt(quat_mul(q0, quat_mul(qm, quat))))
     if len(bodies) == 1:
         bodies[0].set('name', entity)
     if shared is not None:
@@ -122,7 +151,7 @@ def compose(lay, shell_path, out_path, models_dir=None):
         if m['name'] in taken:
             raise ValueError('layout model %r is already a body of the shell' % m['name'])
         path = mscene.model_file(model, models_dir)
-        bodies, assets, classes = place_model(path, m['name'], m['pose'], m['static'], shared)
+        bodies, assets, classes = place_model(path, m['name'], m['pose'], m['static'], shared, model_pose(path, uri))
         if classes:
             mscene._section(world, 'default', ('asset', 'worldbody')).extend(classes)
         if assets:

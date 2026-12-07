@@ -163,3 +163,17 @@ def test_package_layouts_load():
         lay = layout.load(name)
         assert lay.shell_path().is_file(), lay.shell_path()
         assert lay.models
+
+
+def test_mujoco_model_pose_is_replaced(tmp_path):
+    """sdf2mjcf bakes a model's own <pose> into its body; an include pose replaces it (SDFormat)."""
+    half = math.sqrt(0.5)
+    model = write(tmp_path, 'm.xml', '<mujoco><worldbody><body name="link" pos="0 0 0.1" quat="%.9f %.9f 0 0">'
+                  '<geom type="box" size="1 1 1"/></body></worldbody></mujoco>' % (half, half))
+    write(tmp_path, 'model.sdf', '<sdf version="1.10"><model name="m"><pose>0 0 0.1 1.5708 0 0</pose></model></sdf>')
+    own = mworld.model_pose(str(model), 'simready://whatever')
+    assert own[2] == pytest.approx(0.1) and own[3] == pytest.approx(1.5708)
+    pose = {'x': 1.0, 'y': 0.0, 'z': 0.0, 'roll': 0.0, 'pitch': 0.0, 'yaw': 0.0}
+    (body,), _, _ = mworld.place_model(str(model), 'e', pose, True, own_pose=own)
+    assert [round(float(v), 4) for v in body.get('pos').split()] == [1.0, 0.0, 0.0]
+    assert [round(abs(float(v)), 4) for v in body.get('quat').split()] == [1.0, 0.0, 0.0, 0.0]
