@@ -23,6 +23,7 @@ import numpy as np
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdPhysics
 
 from sobits_sim_worlds.importers import simready
+from sobits_sim_worlds.assets import mass_properties
 from sobits_sim_worlds.importers import simready_inertia as inertia
 
 # CoACD threshold of sdf2mjcf's convex decomposition of the MuJoCo colliders.
@@ -300,13 +301,13 @@ def mass_distribution(asset, revision, body):
     it impossible or off from its collider, then the collider's (at the package mass) is used."""
     comp = inertia.computed(body)
     pkg = inertia.package(body, comp)
-    problems = inertia.check(pkg, comp, inertia.collider_points(body))
+    problems = mass_properties.check(pkg, comp, inertia.collider_points(body))
     record = {'package': pkg and pkg.as_dict(), 'collider': comp and comp.as_dict(),
               'collider_from': comp and comp.method, 'problems': problems}
     pinned = pinned_inertia(asset, revision)
     if pinned:
         mass = pinned.get('mass', pkg.mass if pkg else comp.mass)
-        used, record['used'] = inertia.MassProperties.from_dict(dict(pinned, mass=mass)), 'pinned'
+        used, record['used'] = mass_properties.MassProperties.from_dict(dict(pinned, mass=mass)), 'pinned'
     elif problems and comp is not None:
         used, record['used'] = comp, 'computed'
     else:
