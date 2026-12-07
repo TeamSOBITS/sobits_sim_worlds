@@ -568,7 +568,7 @@ python3 scripts/download_sim_assets.py --formats usd,mjcf --robots sobit_home
 | IsaacLab venv | `postprocess_usd.py`，`validate_usd.py`，`import_robot_assets.py`（およびurdf2usd_rosのIsaacランナー） | `pxr`（Isaac Sim 6.1）．任意で`newton`，`warp-lang` |
 | MuJoCoを入れた任意のvenv | `validate_mjcf.py` | `mujoco`，`numpy`，`imageio` |
 | 変換器 | `export_sim_formats.py` | `sdf2usd`（gz-usd，`SDF2USD_BIN`），`sdf2mjcf`（CoACD付きgz-mujoco，`SDF2MJCF_BIN`） |
-| SimReady venv | `import_simready.py`（初回使用時に`SceneClient` / `mujoco.scene`からも実行） | `usd-core`，`numpy`，`scipy`，`mujoco`，`huggingface_hub`．`SOBITS_SIMREADY_PYTHON`（既定`~/venvs/simready/bin/python`）．変換器`usd2sdf`（gz-usd，`USD2SDF_BIN`，`USD_PATH`）と`sdf2mjcf`（`SDF2MJCF_BIN`） |
+| SimReady venv | `import_simready.py`（初回使用時に`SceneClient` / `mujoco.scene`からも実行），`import_toxsam.py`（`trimesh`，`coacd`も必要） | `usd-core`，`numpy`，`scipy`，`mujoco`，`huggingface_hub`．`SOBITS_SIMREADY_PYTHON`（既定`~/venvs/simready/bin/python`）．変換器`usd2sdf`（gz-usd，`USD2SDF_BIN`，`USD_PATH`）と`sdf2mjcf`（`SDF2MJCF_BIN`） |
 
 ## NVIDIA SimReadyアセット
 
@@ -604,6 +604,36 @@ $ ~/venvs/simready/bin/python scripts/import_simready.py dishware_mug_a01 kitche
 `config/scenes/simready_demo.yaml`は`rcw2026_arena`のランドリーデスクに5つを置く．シーンで使うアセットには
 `config/simready_assets.yaml`にクレジットが必要（`check_model_assets.py`が確認）．変換できないシミュレータがある
 アセットは`simulators`を減らして載せる（理由は`simready.json`）．
+
+## ToxSamモデル
+
+[ToxSam/open-source-3D-assets](https://github.com/ToxSam/open-source-3D-assets)は約1000個のCC0のGLB小物（Polygonal
+Mind）の索引です．[scripts/import_toxsam.py](scripts/import_toxsam.py)はその1つを`models/`のGazeboモデルにします
+（[ADR 0005](docs/adr/0005-toxsam-importer.md)）．インポーターは次を行います．
+
+- コレクションのライセンスを確認します．CC0とCC-BYは公開，それ以外は非公開です．
+- 指定した実寸にGLBを拡大縮小します（GLBはゲーム用の縮尺なので必須）．アセットの種類として不自然な大きさは拒否します．
+- 原点を底面中央に置きます．
+- 衝突形状をCoACDで凸パーツに分割します（最大16個，各64頂点まで）．カップやゴミ箱の中は空いたままです．
+- 指定した質量でそのパーツから慣性を計算します．
+- `config/model_assets.yaml`に`confirmed: false`のエントリを追加します．
+
+GLB自体はそのまま残します．
+
+```sh
+# SimReady venv（numpy，scipy，trimesh，coacd）で実行
+$ ~/venvs/simready/bin/python scripts/import_toxsam.py --list avatar-show
+$ ~/venvs/simready/bin/python scripts/import_toxsam.py avatar-show CoffeeMug --name toxsam_coffee_mug \
+      --height 0.095 --mass 0.3
+$ ~/venvs/simready/bin/python scripts/import_toxsam.py avatar-show Table_Round_01 --name toxsam_round_table \
+      --height 0.75 --static
+$ python3 scripts/export_sim_formats.py --no-worlds --models toxsam_coffee_mug    # 他のモデルと同様にUSD + MJCF
+```
+
+シミュレータでモデルを確認してから，レジストリのエントリで`confirmed: true`にしてください．それまでは
+`check_model_assets.py`が保留として表示し，`publish_models.py`は何も公開しません．
+インポート済み：`toxsam_coffee_mug`，`toxsam_jar`，`toxsam_book`，`toxsam_paper_ball`，`toxsam_desk_bin`（avatar-show）．
+Gazebo，Isaac Sim 6.1，MuJoCo 3.8で，ゴミ箱に紙くずを落とす試験も含めて確認しました．
 
 ## Isaac Sim
 
