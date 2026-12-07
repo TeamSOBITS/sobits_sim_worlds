@@ -30,6 +30,7 @@ EXPORT = [
     'usd/robots/bot_ee/bot_ee.usd', 'usd/robots/bot/bak_1/bot.usd', 'mjcf/robots/bot/bot.xml.bak_x',
     'sdf/%s.sdf' % PRIVATE, 'sdf/%s_closed.sdf' % PRIVATE, 'usd/%s.usda' % PRIVATE,
     'mjcf/%s/%s.xml' % (PRIVATE, PRIVATE), 'export.log', '_staging_x/x.usda',
+    'simready/mug/mug.usda', 'simready/_src/0123/mug/LICENSE.txt',
 ]
 PUBLISHED = EXPORT[:EXPORT.index('mjcf/arena/scene_bot.xml')]
 

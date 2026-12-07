@@ -31,7 +31,8 @@ from sobits_sim_worlds.assets.layout import git  # noqa: E402
 
 CARD = layout.PKG / 'docs' / 'hf_dataset_card.md'
 IGNORE = ['*_renders/*', '*.log', '*/__pycache__/*', '.cache/*']
-NEVER = list(layout.BACKUPS) + ['mjcf/*/scene_*']  # local backups, generated scenes (absolute paths) + plugins
+NEVER = list(layout.BACKUPS) + ['mjcf/*/scene_*', layout.SIMREADY + '/*']  # local backups, generated scenes
+# (absolute paths) + plugins, the SimReady cache (ADR 0004: not ours to re-host)
 
 
 def driver_command(export):
