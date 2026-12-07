@@ -6,8 +6,8 @@
   isaac   isaacsim.ros2.sim_control at the root; entities are prim paths "/<name>", moved through the model's rigid
           child prim; model://<m> becomes <asset_root>/usd/models/<m>/<m>.usda; remove parks (deleting a physics prim
           while playing breaks ros2_control and sensor views); robots move through /isaac_sim/set_robot_state.
-          simready://<asset> (ADR 0004) is fetched and converted on first use: Isaac and gz spawn the cached
-          wrapper USD / model.sdf; MuJoCo pools <asset>.xml into the scene (mujoco.scene).
+          simready://<asset> (ADR 0004) and toxsam://<name> (ADR 0005) are fetched and converted on first use:
+          Isaac and gz spawn the cached USD / model.sdf; MuJoCo pools the cached MJCF into the scene (mujoco.scene).
   mujoco  sobits_sim_worlds.mujoco.sim_server at the root; entities are free body names; spawn and delete work only
           on the scene's pool bodies (mujoco.scene --object; the server parks them in the same slots).
 """
@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Optional
 
 from sobits_sim_worlds.assets import layout
-from sobits_sim_worlds.importers import simready
+from sobits_sim_worlds.importers import simready, toxsam
 
 # Park slots: off the arena on the floor plane, one per entity.
 PARK_X, PARK_Y, PARK_Z, PARK_STEP = 20.0, 20.0, 0.05, 1.0
@@ -37,9 +37,23 @@ def model_name(uri):
     return uri[len('model://'):].strip('/') or None if uri.startswith('model://') else None
 
 
+def on_demand(uri):
+    """The importer module (simready, toxsam) that builds this uri on first use, else None."""
+    if simready.is_simready(uri):
+        return simready
+    if toxsam.is_toxsam(uri):
+        return toxsam
+    return None
+
+
 def pool_model(uri):
-    """Model a MuJoCo pool object is made from: model://<m> -> m, simready://<asset>[@rev] -> asset, else None."""
-    return simready.parse_uri(uri)[0] if simready.is_simready(uri) else model_name(uri)
+    """Model a MuJoCo pool object is made from: model://<m> -> m, simready://<asset>[@rev] -> asset,
+    toxsam://<name> -> name, else None."""
+    if simready.is_simready(uri):
+        return simready.parse_uri(uri)[0]
+    if toxsam.is_toxsam(uri):
+        return toxsam.parse_uri(uri)
+    return model_name(uri)
 
 
 def is_relative_path(uri):
@@ -84,8 +98,9 @@ class SimProfile:
         """The uri this simulator spawns from. A relative path (no scheme) is a file under the asset root, so scene
         files carry no machine paths; Isaac turns model://<m> into <asset root>/usd/models/<m>/<m>.usda."""
         root = Path(asset_root) if asset_root else default_asset_root()
-        if simready.is_simready(uri):
-            return uri if self.name == 'mujoco' else str(simready.ensure(uri, self.name, root))
+        importer = on_demand(uri)
+        if importer is not None:
+            return uri if self.name == 'mujoco' else str(importer.ensure(uri, self.name, root))
         if is_relative_path(uri):
             return str(root / uri)
         model = model_name(uri)

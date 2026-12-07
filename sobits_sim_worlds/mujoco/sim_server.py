@@ -7,8 +7,8 @@ Entities come from the scene MJCF (mujoco.entities): the robot, the world's free
                         plugin with these bodies, mujoco.plugins); pool objects: the model pose, as Gazebo reports it
   set_entity_state      free bodies -> <ns>/controller_manager/set_free_joint_state (pose, zero twist);
                         robot: RESULT_FEATURE_UNSUPPORTED (fixed base)
-  spawn_entity          a parked free body named `name` (a pool object's uri model://<m> or simready://<m> must
-                        match its model): teleported in;
+  spawn_entity          a parked free body named `name` (a pool object's uri model://<m>, simready://<m> or
+                        toxsam://<m> must match its model): teleported in;
                         allow_renaming: the first parked pool object of model <m>; a present name: NAME_NOT_UNIQUE
   delete_entity         parks the body in its slot (sim_control.profiles.park_pose)
   reset_simulation      <ns>/controller_manager/reset_world to the keyframe (default home): pool objects parked again
