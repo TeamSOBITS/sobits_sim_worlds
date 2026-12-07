@@ -150,8 +150,9 @@ def common_arguments(sim, robot):
                                   description='Pool objects compiled into the scene, "ENTITY=MODEL ..." (MODEL from '
                                               '<asset_root>/mjcf/models): parked until spawned (ADR 0002)'),
             DeclareLaunchArgument('sim_server', default_value='false',
-                                  description='Run mujoco_sim_server.py: simulation_interfaces (spawn / delete / '
-                                              'move / reset) for the scene\'s free bodies and pool objects'),
+                                  description='true: run mujoco_sim_server.py, simulation_interfaces (spawn / '
+                                              'delete / move / reset) for the scene\'s free bodies and pool objects; '
+                                              'yubi: the same with the YUBI eval extras (--yubi)'),
         ]
     if sim == 'isaac':
         args += [
@@ -534,7 +535,7 @@ def mujoco_minimal(robot):
     """MuJoCo: the world_model MJCF and the robot MJCF (plus the scene_objects pool) merged at the spawn pose into
     scene_<namespace>.xml next to the world, run by robot.launch.py's mujoco_ros2_control. With free bodies in the
     scene or sim_server:=true, the robot's plugins YAML gets a free_joints publisher for them
-    (scene_<namespace>_plugins.yaml); sim_server:=true also runs mujoco_sim_server.py."""
+    (scene_<namespace>_plugins.yaml); sim_server:=true (or yubi, with --yubi) also runs mujoco_sim_server.py."""
     def setup(context):
         root = asset_root(context, 'mjcf')
         world_path, robot_xml = world_asset(context, root, 'mjcf'), robot_asset(context, root, 'mjcf')
@@ -547,7 +548,9 @@ def mujoco_minimal(robot):
         except (Exception, SystemExit) as e:  # malformed MJCF: report which files, not a bare traceback
             raise RuntimeError(f'[mujoco_minimal] scene build failed for {world_path} + {robot_xml}: {e}')
         extra = {'mujoco_model': scene, 'mujoco_headless': arg_bool(context, 'headless')}
-        server = is_true(arg(context, 'sim_server'))
+        server_mode = arg(context, 'sim_server').strip().lower()
+        yubi = server_mode == 'yubi'
+        server = yubi or is_true(server_mode)
         bodies = list(_mujoco_entities.read(scene).entities)
         if bodies or server:
             base = (context.launch_configurations.get('mujoco_plugins_config')
@@ -558,6 +561,7 @@ def mujoco_minimal(robot):
         if server:
             script = os.path.join(get_package_prefix('sobits_sim_worlds'), 'lib', 'sobits_sim_worlds',
                                   'mujoco_sim_server.py')
-            actions.append(ExecuteProcess(cmd=[script, '--scene', scene, '--ns', ns], output='screen'))
+            actions.append(ExecuteProcess(cmd=[script, '--scene', scene, '--ns', ns, *(['--yubi'] if yubi else [])],
+                                          output='screen'))
         return actions
     return _launch('mujoco', robot, setup)
