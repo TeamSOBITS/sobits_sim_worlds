@@ -68,11 +68,31 @@ class FakeSim:
             self.entities[entity] = req.initial_pose.pose
             return m.SpawnEntity.Response(result=m.Result(result=m.Result.RESULT_OK), entity_name=entity)
         if name in ('set_entity_state', '/isaac_sim/set_robot_state'):
+            self.moved = req.entity
             root = '/' + req.entity.strip('/').split('/')[0] if self.sim == 'isaac' else req.entity
             if root not in self.entities:
                 return m.SetEntityState.Response(result=m.Result(result=m.Result.RESULT_NOT_FOUND))
             self.entities[root] = req.state.pose
             return m.SetEntityState.Response(result=m.Result(result=m.Result.RESULT_OK))
+        if name == 'get_entity_state':
+            from simulation_interfaces.srv import GetEntityState
+            self.requested = req.entity
+            root = '/' + req.entity.strip('/').split('/')[0] if self.sim == 'isaac' else req.entity
+            if root not in self.entities:
+                return GetEntityState.Response(result=m.Result(result=m.Result.RESULT_NOT_FOUND))
+            res = GetEntityState.Response(result=m.Result(result=m.Result.RESULT_OK))
+            res.state.pose = self.entities[root] or res.state.pose
+            res.state.twist.linear.x = 0.5
+            return res
+        if name == 'get_entity_bounds':
+            from simulation_interfaces.msg import Bounds
+            from simulation_interfaces.srv import GetEntityBounds
+            from geometry_msgs.msg import Vector3
+            self.requested = req.entity
+            res = GetEntityBounds.Response(result=m.Result(result=m.Result.RESULT_OK))
+            res.bounds.type = Bounds.TYPE_BOX
+            res.bounds.points = [Vector3(x=0.0, y=0.0, z=0.0), Vector3(x=1.0, y=2.0, z=3.0)]
+            return res
         if name == 'set_simulation_state':
             self.state = req.state.state
             return m.SetEntityState.Response(result=m.Result(result=m.Result.RESULT_OK))
@@ -185,3 +205,27 @@ def test_gz_spawn_from_string(msgs, monkeypatch):
     client._call = lambda t, n, req, timeout_s=None: (sent.append(req), inner(t, n, req, timeout_s))[1]
     assert client.spawn('box', '', (0, 0, 0), resource_string='<sdf version="1.10"/>')
     assert sent[0].resource_string.startswith('<sdf') and sent[0].uri == ''
+
+
+def test_alias_isaac_articulation_body(msgs, monkeypatch):
+    """Explicit ids: state on the body (never the robot service, even when it is up), bounds / exists on the path."""
+    client, fake = client_for('isaac', msgs, monkeypatch)
+    client._client = lambda *a: type('C', (), {'wait_for_service': lambda self, timeout_sec: True})()
+    fake.entities['/sobit_light'] = None
+    client.alias('robot_body', '/sobit_light', '/sobit_light/Geometry/base_footprint')
+    assert client.set_pose('robot_body', (1, 2, 0))
+    assert fake.calls[-1] == 'set_entity_state' and fake.moved == '/sobit_light/Geometry/base_footprint'
+    assert client.get_pose('robot_body')[:2] == (1.0, 2.0) and fake.requested == '/sobit_light/Geometry/base_footprint'
+    assert client.get_twist('robot_body')[0] == (0.5, 0.0, 0.0)
+    assert client.get_bounds('robot_body') == ((0.0, 0.0, 0.0), (1.0, 2.0, 3.0)) and fake.requested == '/sobit_light'
+    assert client.exists('robot_body') and not client.exists('nothing')
+
+
+@pytest.mark.parametrize('sim', ['gz', 'mujoco'])
+def test_alias_spawn_name(sim, msgs, monkeypatch):
+    """An aliased object spawns under its path's name ('/can' -> 'can'), then teleports through the profile route."""
+    client, fake = client_for(sim, msgs, monkeypatch)
+    client.alias('obj', '/can' if sim == 'mujoco' else 'can')
+    assert client.spawn('obj', 'model://can', (1, 0, 0)) and 'can' in fake.entities
+    if sim == 'gz':  # gz moves address the model name
+        assert client.spawn('obj', 'model://can', (2, 0, 0)) and fake.calls[-1] == 'gz_set_pose'
