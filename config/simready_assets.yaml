@@ -1,0 +1,67 @@
+# NVIDIA SimReady assets our scenes use (ADR 0004). They are fetched from nvidia/simready-assets on first use
+# (importers.simready) and never re-hosted; this file is their CC-BY-4.0 attribution: title, author, licence,
+# source at the pinned revision, and what we change. check_model_assets.py fails when a simready:// uri in
+# config/scenes/ has no entry here (or names another revision).
+#
+# Fields: title, author, license (SPDX), revision (dataset commit), url, simulators (where the import works:
+#         isaac, mujoco, gz; an isaac-only asset lists isaac), changes, note
+
+kitchenware_tray_a01:
+  title: Tray (kitchenware_tray_a01)
+  author: NVIDIA
+  license: CC-BY-4.0
+  revision: dd1221ce6cb796f5a62dc6534bf9e902c995bfb2
+  url: "https://huggingface.co/datasets/nvidia/simready-assets/tree/dd1221ce6cb796f5a62dc6534bf9e902c995bfb2/kitchenware_tray_a01"
+  simulators: [isaac, mujoco, gz]
+  changes: >-
+    Isaac: referenced unchanged (PhysX variant enabled, shifted to the rigid body frame); MuJoCo / Gazebo:
+    mesh re-exported as OBJ in the rigid body frame, collision rebuilt (coacd, 16 hulls), inertia from the mesh at the
+    package mass (0.825909 kg)
+
+dishware_mug_a01:
+  title: Mug (dishware_mug_a01)
+  author: NVIDIA
+  license: CC-BY-4.0
+  revision: dd1221ce6cb796f5a62dc6534bf9e902c995bfb2
+  url: "https://huggingface.co/datasets/nvidia/simready-assets/tree/dd1221ce6cb796f5a62dc6534bf9e902c995bfb2/dishware_mug_a01"
+  simulators: [isaac, mujoco, gz]
+  changes: >-
+    Isaac: referenced unchanged (PhysX variant enabled, shifted to the rigid body frame); MuJoCo / Gazebo:
+    mesh re-exported as OBJ in the rigid body frame, collision rebuilt (coacd, 32 hulls), inertia from the mesh at the
+    package mass (0.1 kg)
+
+food_can_tomatoSoup_a01:
+  title: Tomato soup can (food_can_tomatoSoup_a01)
+  author: NVIDIA
+  license: CC-BY-4.0
+  revision: dd1221ce6cb796f5a62dc6534bf9e902c995bfb2
+  url: "https://huggingface.co/datasets/nvidia/simready-assets/tree/dd1221ce6cb796f5a62dc6534bf9e902c995bfb2/food_can_tomatoSoup_a01"
+  simulators: [isaac, mujoco, gz]
+  changes: >-
+    Isaac: referenced unchanged (PhysX variant enabled, shifted to the rigid body frame); MuJoCo / Gazebo:
+    mesh re-exported as OBJ in the rigid body frame, collision rebuilt (convex hull), inertia from the mesh at the
+    package mass (0.4 kg)
+
+dishware_bowl_a01:
+  title: Bowl (dishware_bowl_a01)
+  author: NVIDIA
+  license: CC-BY-4.0
+  revision: dd1221ce6cb796f5a62dc6534bf9e902c995bfb2
+  url: "https://huggingface.co/datasets/nvidia/simready-assets/tree/dd1221ce6cb796f5a62dc6534bf9e902c995bfb2/dishware_bowl_a01"
+  simulators: [isaac, mujoco, gz]
+  changes: >-
+    Isaac: referenced unchanged (PhysX variant enabled, shifted to the rigid body frame); MuJoCo / Gazebo:
+    mesh re-exported as OBJ in the rigid body frame, collision rebuilt (coacd, 32 hulls), inertia from the mesh at the
+    package mass (1.0 kg)
+
+food_bottle_mustard_a01:
+  title: Mustard bottle (food_bottle_mustard_a01)
+  author: NVIDIA
+  license: CC-BY-4.0
+  revision: dd1221ce6cb796f5a62dc6534bf9e902c995bfb2
+  url: "https://huggingface.co/datasets/nvidia/simready-assets/tree/dd1221ce6cb796f5a62dc6534bf9e902c995bfb2/food_bottle_mustard_a01"
+  simulators: [isaac, mujoco, gz]
+  changes: >-
+    Isaac: referenced unchanged (PhysX variant enabled, shifted to the rigid body frame); MuJoCo / Gazebo:
+    mesh re-exported as OBJ in the rigid body frame, collision rebuilt (convex hull), inertia from the mesh at the
+    package mass (0.10374 kg)

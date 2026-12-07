@@ -1,12 +1,19 @@
 """config/model_assets.yaml: where each Gazebo model under models/ comes from, its licence, public or private.
+config/simready_assets.yaml: attribution of the NVIDIA SimReady assets the scenes use (ADR 0004).
 
-check_model_assets.py checks it, publish_models.py and download_models.py follow it.
+check_model_assets.py checks both, publish_models.py and download_models.py follow the first.
 """
+from pathlib import Path
+
 import yaml
 
 from sobits_sim_worlds.assets import layout
+from sobits_sim_worlds.importers import simready
 
 MANIFEST = layout.PKG / 'config' / 'model_assets.yaml'
+SIMREADY_MANIFEST = layout.PKG / 'config' / 'simready_assets.yaml'
+SCENES_DIR = layout.PKG / 'config' / 'scenes'
+SIMREADY_REQUIRED = ('title', 'author', 'license', 'revision', 'url', 'simulators')
 REQUIRED = ('source', 'author', 'license', 'visibility', 'confirmed')
 SOURCES = {'own', 'lab', 'fuel', 'sketchfab', 'web', 'unknown'}
 EXTERNAL = {'fuel', 'sketchfab', 'web'}  # need url and title for the attribution
@@ -42,3 +49,47 @@ def problems(entries, models, publishable=False):
 def local_models(models_dir=layout.MODELS_DIR):
     """Names of the model folders under models/."""
     return [p.name for p in models_dir.iterdir() if p.is_dir()] if models_dir.is_dir() else []
+
+
+def scene_simready_uris(scenes_dir=SCENES_DIR):
+    """{simready uri: [scene file names]} of every uri: simready://... in config/scenes/*.yaml."""
+    found = {}
+
+    def walk(node, name):
+        if isinstance(node, dict):
+            uri = node.get('uri')
+            if isinstance(uri, str) and uri.startswith(simready.SCHEME):
+                found.setdefault(uri, []).append(name)
+            for value in node.values():
+                walk(value, name)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value, name)
+    for path in sorted(Path(scenes_dir).glob('*.yaml')):
+        walk(yaml.safe_load(path.read_text()), path.name)
+    return found
+
+
+def simready_problems(entries, uris):
+    """Errors of config/simready_assets.yaml: bad entries, and scene uris without a matching entry."""
+    errors = []
+    for asset, e in sorted(entries.items()):
+        e = e or {}
+        errors += [f'simready {asset}: missing {k}' for k in SIMREADY_REQUIRED if k not in e]
+        if e.get('license') in (None, 'unknown'):
+            errors.append(f'simready {asset}: unknown licence')
+        if not set(e.get('simulators') or []) <= set(simready.SIMS):
+            errors.append(f'simready {asset}: simulators must be among {list(simready.SIMS)}')
+    for uri, scenes in sorted(uris.items()):
+        try:
+            asset, revision = simready.parse_uri(uri)
+        except ValueError as exc:
+            errors.append(f'{", ".join(scenes)}: {exc}')
+            continue
+        entry = entries.get(asset)
+        if entry is None:
+            errors.append(f'{", ".join(scenes)}: {uri} has no entry in {SIMREADY_MANIFEST.name}')
+        elif entry.get('revision') != revision:
+            errors.append(f'{", ".join(scenes)}: {uri} is revision {revision}, {SIMREADY_MANIFEST.name} credits '
+                          f'{entry.get("revision")}')
+    return errors

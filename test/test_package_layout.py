@@ -142,3 +142,22 @@ def test_model_files_skip_backups(tmp_path):
     assert layout.model_files(tmp_path) == {'cup': ['cup/model.sdf']}
     assert layout.is_backup('mjcf/robots/r/r.xml.bak_x') and not layout.is_backup('usd/robots/r/r.usd')
 
+
+def test_simready_credits_cover_the_scenes():
+    """Every simready:// uri in config/scenes/ is credited in config/simready_assets.yaml (CC-BY-4.0, ADR 0004)."""
+    entries = registry.load(registry.SIMREADY_MANIFEST)
+    uris = registry.scene_simready_uris()
+    assert uris, 'no scene uses a SimReady asset (simready_demo.yaml should)'
+    assert registry.simready_problems(entries, uris) == []
+
+
+def test_simready_credit_problems():
+    rev = 'b' * 40
+    entries = {'mug': {'title': 'Mug', 'author': 'NVIDIA', 'license': 'CC-BY-4.0', 'revision': rev, 'url': 'u',
+                       'simulators': ['isaac', 'webots']}}
+    errors = registry.simready_problems(entries, {'simready://mug': ['a.yaml'], 'simready://cup': ['b.yaml'],
+                                                  'simready://mug@' + 'c' * 40: ['c.yaml']})
+    assert any('simulators must be' in e for e in errors)
+    assert any('b.yaml: simready://cup has no entry' in e for e in errors)
+    assert any(e.startswith('a.yaml:') and 'credits ' + rev in e for e in errors)  # default revision != rev
+    assert any(e.startswith('c.yaml:') for e in errors)
