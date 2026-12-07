@@ -7,7 +7,8 @@ Entities come from the scene MJCF (mujoco.entities): the robot, the world's free
                         plugin with these bodies, mujoco.plugins); pool objects: the model pose, as Gazebo reports it
   set_entity_state      free bodies -> <ns>/controller_manager/set_free_joint_state (pose, zero twist);
                         robot: RESULT_FEATURE_UNSUPPORTED (fixed base)
-  spawn_entity          a parked pool object named `name` (uri model://<m> must match its model): teleported in;
+  spawn_entity          a parked free body named `name` (a pool object's uri model://<m> must match its model):
+                        teleported in;
                         allow_renaming: the first parked pool object of model <m>; a present name: NAME_NOT_UNIQUE
   delete_entity         parks the body in its slot (sim_control.profiles.park_pose)
   reset_simulation      <ns>/controller_manager/reset_world to the keyframe (default home): pool objects parked again
@@ -164,13 +165,13 @@ class SimServer(Node):
                 return _result(res, SpawnResult.NAME_NOT_UNIQUE, f'{name!r} is in the scene')
             if (taken or entity is None) and req.allow_renaming and model:
                 entity = next((e for e in self.scene.of_model(model) if e.name not in self.present), None)
-            if entity is None or not entity.pooled:
+            if entity is None:
                 if self.yubi:
                     return _result(res, Result.RESULT_OK)
                 return _result(res, Result.RESULT_OPERATION_FAILED,
-                               f'{name!r} ({req.uri}) is not a parked pool object of the scene '
+                               f'{name!r} ({req.uri}) is not a free body of the scene '
                                '(add it with mujoco_scene.py --object)')
-            if model and model != entity.model:
+            if entity.pooled and model and model != entity.model:
                 return _result(res, Result.RESULT_OPERATION_FAILED,
                                f'pool object {entity.name!r} is a {entity.model}, not {model}')
         ok, msg = self._teleport(entity, from_pose(req.initial_pose.pose))
