@@ -30,6 +30,7 @@ PURE_MODULES = [
     'scene.spec',
     'randomization.resetter',
     'sim_control.gz_native',
+    'importers.simready',
 ]
 OLD_MODULES = ['sim_assets', 'model_assets', 'fuel_models', 'generate_worlds', 'human_spawn_utils',
                'random_world_runtime_lib', 'gz_models', 'mujoco_scene', 'postprocess_usd']
@@ -140,3 +141,4 @@ def test_model_files_skip_backups(tmp_path):
     (tmp_path / 'cup' / 'bak_1' / 'model.sdf').write_text('x')
     assert layout.model_files(tmp_path) == {'cup': ['cup/model.sdf']}
     assert layout.is_backup('mjcf/robots/r/r.xml.bak_x') and not layout.is_backup('usd/robots/r/r.usd')
+
