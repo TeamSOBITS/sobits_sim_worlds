@@ -6,13 +6,14 @@ An asset is fetched from nvidia/simready-assets at a pinned revision when first 
   _src/<revision>/<asset>/          the package as downloaded (LICENSE, metadata, root USD, payloads)
   <asset>/<asset>.usda              Isaac: the root USD, PhysX variant enabled, shifted so the rigid body frame is the
                                     entity frame
-  <asset>/<asset>.xml               MuJoCo: one free body (mujoco.scene pools it like mjcf/models/<m>/<m>.xml)
-  <asset>/model.sdf, model.config   Gazebo: one link
-  <asset>/meshes/                   OBJ / MTL / textures of the MuJoCo and Gazebo files
+  <asset>/model.sdf, model.config   Gazebo: one link (gz-usd usd2sdf; meshes and textures under <asset>/gz/)
+  <asset>/<asset>.xml               MuJoCo: one free body (gz-mujoco sdf2mjcf from model.sdf; files under
+                                    <asset>/assets/; mujoco.scene pools it like mjcf/models/<m>/<m>.xml)
   <asset>/simready.json             provenance and per-simulator status
 
-Building the files needs pxr, so ensure() runs scripts/import_simready.py in $SOBITS_SIMREADY_PYTHON (a venv with
-usd-core, trimesh, mujoco, huggingface_hub; default ~/venvs/simready/bin/python, else this Python).
+Building the files needs pxr and the converters, so ensure() runs scripts/import_simready.py in
+$SOBITS_SIMREADY_PYTHON (a venv with usd-core, numpy, mujoco, huggingface_hub; default ~/venvs/simready/bin/python,
+else this Python) with $USD2SDF_BIN / $SDF2MJCF_BIN / $USD_PATH from the environment.
 """
 import json
 import os
