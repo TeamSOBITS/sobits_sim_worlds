@@ -1,5 +1,6 @@
 """config/model_assets.yaml: where each Gazebo model under models/ comes from, its licence, public or private.
 config/simready_assets.yaml: attribution of the NVIDIA SimReady assets the scenes use (ADR 0004).
+config/toxsam_assets.yaml: recipes and attribution of the ToxSam models the scenes use (ADR 0005).
 
 check_model_assets.py checks both, publish_models.py and download_models.py follow the first.
 """
@@ -9,15 +10,17 @@ import numpy as np
 import yaml
 
 from sobits_sim_worlds.assets import layout
-from sobits_sim_worlds.importers import simready
+from sobits_sim_worlds.importers import simready, toxsam
 
 MANIFEST = layout.PKG / 'config' / 'model_assets.yaml'
 SIMREADY_MANIFEST = layout.PKG / 'config' / 'simready_assets.yaml'
 SCENES_DIR = layout.PKG / 'config' / 'scenes'
 SIMREADY_REQUIRED = ('title', 'author', 'license', 'revision', 'url', 'simulators')
+TOXSAM_MANIFEST = toxsam.MANIFEST
+TOXSAM_REQUIRED = ('collection', 'asset', 'revision', 'title', 'author', 'license', 'url', 'confirmed')
 REQUIRED = ('source', 'author', 'license', 'visibility', 'confirmed')
-SOURCES = {'own', 'lab', 'fuel', 'sketchfab', 'web', 'toxsam', 'unknown'}
-EXTERNAL = {'fuel', 'sketchfab', 'web', 'toxsam'}  # need url and title for the attribution
+SOURCES = {'own', 'lab', 'fuel', 'sketchfab', 'web', 'unknown'}
+EXTERNAL = {'fuel', 'sketchfab', 'web'}  # need url and title for the attribution
 
 
 def load(path=MANIFEST):
@@ -52,14 +55,14 @@ def local_models(models_dir=layout.MODELS_DIR):
     return [p.name for p in models_dir.iterdir() if p.is_dir()] if models_dir.is_dir() else []
 
 
-def scene_simready_uris(scenes_dir=SCENES_DIR):
-    """{simready uri: [scene file names]} of every uri: simready://... in config/scenes/*.yaml."""
+def scene_uris(scheme, scenes_dir=SCENES_DIR):
+    """{uri: [scene file names]} of every uri: <scheme>... in config/scenes/*.yaml."""
     found = {}
 
     def walk(node, name):
         if isinstance(node, dict):
             uri = node.get('uri')
-            if isinstance(uri, str) and uri.startswith(simready.SCHEME):
+            if isinstance(uri, str) and uri.startswith(scheme):
                 found.setdefault(uri, []).append(name)
             for value in node.values():
                 walk(value, name)
@@ -69,6 +72,16 @@ def scene_simready_uris(scenes_dir=SCENES_DIR):
     for path in sorted(Path(scenes_dir).glob('*.yaml')):
         walk(yaml.safe_load(path.read_text()), path.name)
     return found
+
+
+def scene_simready_uris(scenes_dir=SCENES_DIR):
+    """{simready uri: [scene file names]} of every uri: simready://... in config/scenes/*.yaml."""
+    return scene_uris(simready.SCHEME, scenes_dir)
+
+
+def scene_toxsam_uris(scenes_dir=SCENES_DIR):
+    """{toxsam uri: [scene file names]} of every uri: toxsam://... in config/scenes/*.yaml."""
+    return scene_uris(toxsam.SCHEME, scenes_dir)
 
 
 def inertia_problems(value):
@@ -117,3 +130,36 @@ def simready_problems(entries, uris):
             errors.append(f'{", ".join(scenes)}: {uri} is revision {revision}, {SIMREADY_MANIFEST.name} credits '
                           f'{entry.get("revision")}')
     return errors
+
+
+def toxsam_problems(entries, uris):
+    """(errors, pending) of config/toxsam_assets.yaml: bad recipes, scene uris without an entry; unconfirmed
+    entries are pending (an entry a scene uses must be confirmed)."""
+    errors, pending = [], []
+    for name, e in sorted(entries.items()):
+        e = e or {}
+        try:
+            toxsam.parse_uri(toxsam.SCHEME + str(name))
+        except ValueError as exc:
+            errors.append(f'toxsam {name}: {exc}')
+        errors += [f'toxsam {name}: missing {k}' for k in TOXSAM_REQUIRED if k not in e]
+        if e.get('license') in (None, 'unknown'):
+            errors.append(f'toxsam {name}: unknown licence')
+        if len([k for k in ('height', 'length', 'scale') if e.get(k)]) != 1:
+            errors.append(f'toxsam {name}: give exactly one of height, length, scale')
+        mass = e.get('mass')
+        if not e.get('static') and not (isinstance(mass, (int, float)) and mass > 0):
+            errors.append(f'toxsam {name}: a dynamic model needs mass (kg), or static: true')
+        if e.get('confirmed') is not True:
+            pending.append(f'toxsam {name}: not confirmed ({e.get("note", "")})')
+    for uri, scenes in sorted(uris.items()):
+        try:
+            name = toxsam.parse_uri(uri)
+        except ValueError as exc:
+            errors.append(f'{", ".join(scenes)}: {exc}')
+            continue
+        if name not in entries:
+            errors.append(f'{", ".join(scenes)}: {uri} has no entry in {TOXSAM_MANIFEST.name}')
+        elif (entries[name] or {}).get('confirmed') is not True:
+            errors.append(f'{", ".join(scenes)}: {uri} is not confirmed in {TOXSAM_MANIFEST.name}')
+    return errors, pending

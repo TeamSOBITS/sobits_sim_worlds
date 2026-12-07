@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check config/model_assets.yaml against models/: every model has an entry and every entry a model; and
 config/simready_assets.yaml against config/scenes/: every simready:// uri a scene uses is credited (ADR 0004);
+config/toxsam_assets.yaml: valid recipes, and every toxsam:// uri a scene uses has a confirmed one (ADR 0005);
 and the <inertial> of every dynamic link in models/ (assets.model_inertia).
 
 Errors (exit 1): a model without an entry, a missing field or a bad value, a public entry whose licence
@@ -19,8 +20,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the sobits_sim_worlds package of this source tree
 from sobits_sim_worlds.assets import layout, model_inertia  # noqa: E402
-from sobits_sim_worlds.assets.registry import (SIMREADY_MANIFEST, load, local_models, problems,  # noqa: E402
-                                               scene_simready_uris, simready_problems)
+from sobits_sim_worlds.assets.registry import (SIMREADY_MANIFEST, TOXSAM_MANIFEST, load,  # noqa: E402
+                                               local_models, problems, scene_simready_uris, scene_toxsam_uris,
+                                               simready_problems, toxsam_problems)
 
 
 def main(argv=None):
@@ -33,6 +35,10 @@ def main(argv=None):
     errors, pending = problems(entries, models, args.publishable)
     simready_entries = load(SIMREADY_MANIFEST)
     errors += simready_problems(simready_entries, scene_simready_uris())
+    toxsam_entries = load(TOXSAM_MANIFEST)
+    toxsam_errors, toxsam_pending = toxsam_problems(toxsam_entries, scene_toxsam_uris())
+    errors += toxsam_errors
+    pending += toxsam_pending
     warnings = []
     for sdf in sorted(layout.MODELS_DIR.glob('*/model.sdf')) if layout.MODELS_DIR.is_dir() else []:
         for link, level, message in model_inertia.model_problems(sdf):
@@ -49,7 +55,7 @@ def main(argv=None):
     vis = [e.get('visibility') for e in entries.values()]
     print(f'{len(entries)} entries: {vis.count("public")} public, {vis.count("private")} private, '
           f'{len(pending)} pending, {len(errors)} errors, {len(warnings)} warnings; '
-          f'{len(simready_entries)} SimReady credits')
+          f'{len(simready_entries)} SimReady credits, {len(toxsam_entries)} ToxSam recipes')
     return 1 if errors else 0
 
 
