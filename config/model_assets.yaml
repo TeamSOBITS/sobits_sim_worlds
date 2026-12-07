@@ -618,6 +618,18 @@ ycb_013_apple:
   changes: converted to a Gazebo model in tmc_wrs_gazebo_worlds (TOYOTA)
   note: licence from tmc_wrs_gazebo_worlds/README.md
 
+ycb_016_pear:
+  source: package
+  package: tmc_wrs_gz_worlds
+  author: B. Calli, A. Singh, A. Walsman, S. Srinivasa, P. Abbeel, A. M. Dollar (YCB Object and Model Set)
+  title: 016 pear (YCB Object and Model Set)
+  license: CC-BY-4.0
+  url: "http://ycbbenchmarks.org/"
+  visibility: public
+  confirmed: true
+  changes: converted to a Gazebo model in tmc_wrs_gazebo_worlds (TOYOTA)
+  note: licence from tmc_wrs_gazebo_worlds/README.md
+
 ycb_024_bowl:
   source: package
   package: tmc_wrs_gz_worlds
