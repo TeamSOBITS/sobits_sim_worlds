@@ -131,8 +131,9 @@ def common_arguments(sim, robot):
             description='No GUI (gz: headless rendering, mujoco: no Simulate window)'))
     if sim == 'gz':
         args.append(DeclareLaunchArgument(
-            'gz_server_node', default_value='false',
-            description='Run ros_gz_sim gzserver: the server also serves simulation_interfaces'))
+            'gz_server_node', default_value='true',
+            description='Run ros_gz_sim gzserver, which also serves simulation_interfaces under /gzserver '
+                        '(SceneClient, world_reset_node); false: plain gz sim'))
         args.append(DeclareLaunchArgument(
             'world_args', default_value='',
             description='More xacro args for the world, space separated name:=value '
