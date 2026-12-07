@@ -1,0 +1,165 @@
+"""World layouts (ADR 0006): loading, extends, and the Gazebo / MuJoCo / Isaac composers."""
+import math
+import shutil
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import pytest
+
+from sobits_sim_worlds.worldgen import layout, usd_world
+from sobits_sim_worlds.mujoco import world as mworld
+
+PKG = Path(__file__).resolve().parents[1]
+
+SHELL = """<?xml version="1.0"?>
+<sdf version="1.10" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <world name="w">
+    <xacro:arg name="closed" default="false"/>
+    <xacro:if value="$(arg closed)"><model name="ceiling"><static>true</static></model></xacro:if>
+    <light type="directional" name="sun"/>
+  </world>
+</sdf>
+"""
+
+
+def write(d, name, text):
+    p = d / name
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text)
+    return p
+
+
+@pytest.fixture
+def dirs(tmp_path):
+    write(tmp_path / 'shells', 'w.world.xacro', SHELL)
+    write(tmp_path / 'layouts', 'base.yaml', """shell: w
+static:
+  bed: {uri: "model://bed", pose: {x: 1, y: 2, z: 0, yaw: 1.5708}}
+dynamic:
+  cushion: {uri: "model://cushion", pose: {x: 1, y: 2, z: 0.5}}
+""")
+    write(tmp_path / 'layouts', 'variant.yaml', """extends: base
+closed: true
+remove: [cushion]
+static:
+  bed: {uri: "model://bed", pose: {x: 3, y: 2}}
+  chair: {uri: "model://chair", pose: {x: 0, y: 0}}
+""")
+    return tmp_path
+
+
+def test_load_and_extends(dirs):
+    base = layout.load('base', dirs / 'layouts')
+    assert base.shell == 'w' and base.closed is None
+    assert [m['name'] for m in base.static] == ['bed'] and [m['name'] for m in base.dynamic] == ['cushion']
+    assert base.static[0]['pose'] == {'x': 1.0, 'y': 2.0, 'z': 0.0, 'roll': 0.0, 'pitch': 0.0, 'yaw': 1.5708}
+    var = layout.load('variant', dirs / 'layouts')
+    assert var.shell == 'w' and var.closed is True
+    assert [(m['name'], m['pose']['x']) for m in var.models] == [('bed', 3.0), ('chair', 0.0)]
+
+
+def test_bad_layouts(dirs):
+    write(dirs / 'layouts', 'bad.yaml', 'shell: w\nstatic:\n  a: {pose: {x: 1}}\n')
+    with pytest.raises(ValueError, match='no uri'):
+        layout.load('bad', dirs / 'layouts')
+    write(dirs / 'layouts', 'bad.yaml', 'extends: base\nremove: [nope]\n')
+    with pytest.raises(ValueError, match='nope'):
+        layout.load('bad', dirs / 'layouts')
+    write(dirs / 'layouts', 'bad.yaml', 'extends: bad\n')
+    with pytest.raises(ValueError, match='extends itself'):
+        layout.load('bad', dirs / 'layouts')
+    write(dirs / 'layouts', 'bad.yaml', 'shell: w\nstatic:\n  a: {uri: "model://a", pose: {x: 1, q: 2}}\n')
+    with pytest.raises(ValueError, match='unknown pose'):
+        layout.load('bad', dirs / 'layouts')
+
+
+@pytest.mark.skipif(shutil.which('xacro') is None, reason='needs xacro')
+def test_compose_sdf(dirs):
+    var = layout.load('variant', dirs / 'layouts')
+    world = ET.fromstring(layout.compose_sdf(var, shells_dir=dirs / 'shells')).find('world')
+    incs = {i.findtext('name'): i for i in world.findall('include')}
+    assert set(incs) == {'bed', 'chair'}
+    assert incs['bed'].findtext('static') == '1' and incs['bed'].findtext('pose') == '3 2 0 0 0 0'
+    assert world.find("model[@name='ceiling']") is not None  # closed: true from the layout
+    open_world = ET.fromstring(layout.compose_sdf(var, closed=False, shells_dir=dirs / 'shells')).find('world')
+    assert open_world.find("model[@name='ceiling']") is None
+
+
+MODEL = """<mujoco model="m">
+  <compiler meshdir="assets"/>
+  <default><default class="unused"/></default>
+  <asset><mesh name="m_mesh" file="m.obj"/></asset>
+  <worldbody>
+    <geom name="floor" type="plane" size="0 0 0.05" pos="0 0 -1"/>
+    <body name="link" pos="0.1 0 0" quat="1 0 0 0">
+      %s<geom name="visual" class="unused" type="mesh" mesh="m_mesh"/>
+    </body>
+  </worldbody>
+</mujoco>
+"""
+
+
+def test_mujoco_place_and_compose(tmp_path):
+    for m, joint in (('chair', ''), ('cushion', '<freejoint name="freejoint"/>')):
+        write(tmp_path / 'mjcf' / 'models' / m, m + '.xml', MODEL % joint)
+        write(tmp_path / 'mjcf' / 'models' / m / 'assets', 'm.obj', 'v 0 0 0\n')
+    shell = write(tmp_path / 'mjcf' / 'shells' / 'w', 'w.xml',
+                  '<mujoco model="w"><compiler meshdir="assets"/><worldbody><body name="wall"/></worldbody></mujoco>')
+    pose = {'x': 1.0, 'y': 2.0, 'z': 0.0, 'roll': 0.0, 'pitch': 0.0, 'yaw': math.pi / 2}
+    lay = layout.Layout(name='w', path=tmp_path, shell='w', models=[
+        {'name': 'chair_a', 'uri': 'model://chair', 'pose': pose, 'static': True},
+        {'name': 'chair_b', 'uri': 'model://chair', 'pose': dict(pose, x=5.0), 'static': True},
+        {'name': 'cushion', 'uri': 'model://cushion', 'pose': pose, 'static': False}])
+    out = mworld.compose(lay, shell, tmp_path / 'mjcf' / 'w' / 'w.xml', models_dir=tmp_path / 'mjcf' / 'models')
+    root = ET.parse(out).getroot()
+    bodies = {b.get('name'): b for b in root.find('worldbody').findall('body')}
+    assert set(bodies) == {'wall', 'chair_a', 'chair_b', 'cushion'}
+    x, y, z = (float(v) for v in bodies['chair_a'].get('pos').split())
+    assert (round(x, 6), round(y, 6), round(z, 6)) == (1.0, 2.1, 0.0)  # the link offset 0.1 along x, turned 90 deg
+    assert bodies['chair_a'].find('freejoint') is None
+    assert bodies['cushion'].find('freejoint').get('name') == 'cushion_joint'
+    meshes = root.find('asset').findall('mesh')
+    assert [m.get('name') for m in meshes] == ['chair/m_mesh', 'cushion/m_mesh']  # shared per model
+    assert meshes[0].get('file') == '../../models/chair/assets/m.obj'  # relative to the output's meshdir
+    assert root.find('worldbody').find('geom') is None  # the model files' helper floors are not copied
+
+
+def test_usd_compose(tmp_path):
+    shell = write(tmp_path / 'usd' / 'shells', 'w.usda', '#usda 1.0\n(\n    defaultPrim = "w"\n)\n\ndef "w"\n{\n}\n')
+    write(tmp_path / 'usd' / 'models' / 'sofa', 'sofa.usda', """#usda 1.0
+(
+    defaultPrim = "sofa"
+)
+
+def Xform "sofa"
+{
+    def Xform "link" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+    )
+    {
+    }
+}
+""")
+    pose = {'x': 1.0, 'y': 0.0, 'z': 0.0, 'roll': 0.0, 'pitch': 0.0, 'yaw': math.pi}
+    lay = layout.Layout(name='w', path=tmp_path, shell='w', models=[
+        {'name': 'room#sofa', 'uri': 'model://sofa', 'pose': pose, 'static': True},
+        {'name': 'sofa_free', 'uri': 'model://sofa', 'pose': pose, 'static': False}])
+    out = Path(usd_world.compose(lay, shell, tmp_path / 'usd' / 'w.usda'))
+    text = out.read_text()
+    assert '@shells/w.usda@' in text and 'over "w"' in text
+    assert 'def Xform "room_sofa"' in text and 'string name = "room#sofa"' in text
+    assert 'prepend references = @models/sofa/sofa.usda@' in text
+    assert 'xformOp:rotateXYZ = (0, 0, 180)' in text and 'xformOp:translate = (1, 0, 0)' in text
+    assert text.count('delete apiSchemas') == 1  # the static placement only
+    lay.models = [{'name': 'x', 'uri': 'model://sofa', 'pose': pose, 'static': False}]
+    static_sofa = '#usda 1.0\n(\n    defaultPrim = "sofa"\n)\n\ndef Xform "sofa"\n{\n}\n'
+    write(tmp_path / 'usd' / 'models' / 'sofa', 'sofa.usda', static_sofa)
+    with pytest.raises(ValueError, match='no rigid body'):
+        usd_world.compose(lay, shell, tmp_path / 'usd' / 'w.usda')
+
+
+def test_package_layouts_load():
+    for name in layout.names():
+        lay = layout.load(name)
+        assert lay.shell_path().is_file(), lay.shell_path()
+        assert lay.models
