@@ -1,0 +1,70 @@
+"""A layout's world for one simulator, composed from an asset root (ADR 0006): the launches and the export use this.
+
+  compose.world('mjcf', layout.load('rcw2026_arena'), closed=False, root='export')
+      -> export/mjcf/rcw2026_arena/rcw2026_arena.xml
+
+The root holds the exported shells (<fmt>/shells/, assets.layout.shell_file) and models (<fmt>/models/); the world is
+written where a full world export was (assets.layout.world_file), so everything that reads the export keeps working.
+SDF needs no export: the shell xacro is expanded from the package (layout.compose_sdf).
+"""
+import os
+from pathlib import Path
+
+from sobits_sim_worlds.assets import layout as assets
+from sobits_sim_worlds.worldgen import layout
+
+
+def shell_path(fmt, lay, closed, root):
+    """The exported shell file a layout's world needs (it may not exist)."""
+    return Path(root) / assets.shell_file(fmt, layout.variant(lay, closed)[2])
+
+
+def world(fmt, lay, closed=False, root=None, xacro_args=None, out=None):
+    """Write the composed world of fmt ('sdf', 'usd' or 'mjcf'); returns its path (default: assets.world_file
+    under root). Raises FileNotFoundError when the shell of usd / mjcf was not exported under root."""
+    if not isinstance(lay, layout.Layout):
+        lay = layout.load(lay)
+    closed, tag, _ = layout.variant(lay, closed)
+    root = Path(root or assets.EXPORT_DIR)
+    out = Path(out) if out else root / assets.world_file(fmt, tag)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    # written next to out (relative asset paths stay right) and renamed into place: parallel launches (evaluation
+    # workers) compose the same world at once, and a reader must never see a half-written file
+    tmp = out.with_name('.%s.%d.tmp%s' % (out.stem, os.getpid(), out.suffix))
+    try:
+        if fmt == 'sdf':
+            tmp.write_text(layout.compose_sdf(lay, closed, xacro_args))
+        else:
+            shell = shell_path(fmt, lay, closed, root)
+            if not shell.is_file():
+                raise FileNotFoundError('shell of world %s not exported: %s (export_sim_formats.py --worlds %s, or '
+                                        'download_sim_assets)' % (tag, shell, lay.name))
+            models_dir = root / fmt / 'models'
+            if fmt == 'usd':
+                from sobits_sim_worlds.worldgen import usd_world
+                usd_world.compose(lay, shell, tmp, models_dir=models_dir)
+            elif fmt == 'mjcf':
+                from sobits_sim_worlds.mujoco import world as mworld
+                mworld.compose(lay, shell, tmp, models_dir=models_dir)
+            else:
+                raise ValueError('unknown format %r' % fmt)
+        os.replace(tmp, out)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
+    return out
+
+
+def model_uris(lays):
+    """model:// model names placed by the layouts (simready:// and toxsam:// are built on demand)."""
+    out = set()
+    for lay in lays:
+        for m in lay.models:
+            if m['uri'].startswith('model://'):
+                out.add(m['uri'][len('model://'):].strip('/').split('/')[0])
+    return sorted(out)
+
+
+def missing_models(fmt, names, root):
+    """Of names, the models without an export of fmt under root."""
+    return [n for n in names if not os.path.isfile(Path(root) / assets.model_file(fmt, n))]

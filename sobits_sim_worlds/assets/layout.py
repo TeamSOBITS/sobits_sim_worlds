@@ -54,6 +54,16 @@ def world_file(fmt, world):
     return world_dir(fmt, world) / (world + ext)
 
 
+def shell_dir(fmt, shell):
+    """Directory a world shell's file of fmt is written to (ADR 0006; shell: name, + _closed for the closed one)."""
+    return {'usd': Path('usd') / 'shells', 'mjcf': Path('mjcf') / 'shells' / shell, 'sdf': Path('sdf') / 'shells'}[fmt]
+
+
+def shell_file(fmt, shell):
+    ext = {'usd': '.usda', 'mjcf': '.xml', 'sdf': '.sdf'}[fmt]
+    return shell_dir(fmt, shell) / (shell + ext)
+
+
 def model_file(fmt, model):
     ext = {'usd': '.usda', 'mjcf': '.xml'}[fmt]
     return Path(fmt) / 'models' / model / (model + ext)

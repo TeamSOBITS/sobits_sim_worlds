@@ -79,6 +79,23 @@ def names(layouts_dir=None):
     return sorted(p.stem for p in d.glob('*.yaml')) if d.is_dir() else []
 
 
+def has_closed(lay, shells_dir=None):
+    """Whether the layout's shell declares the closed xacro arg (a closed variant exists)."""
+    return 'name="closed"' in lay.shell_path(shells_dir).read_text()
+
+
+def variant(lay, closed=False, shells_dir=None):
+    """(closed, world tag, shell tag) of a layout for a requested closed value. The layout's own closed: wins; a shell
+    without the closed arg has no closed variant. Tags name the exported files: <name>[_closed], <shell>[_closed]
+    (no _closed in the world tag when the layout itself fixes closed: rcw2026_arena_closed_can)."""
+    if lay.closed is not None:
+        closed = bool(lay.closed)
+    else:
+        closed = bool(closed) and has_closed(lay, shells_dir)
+    tag = lay.name + ('_closed' if closed and lay.closed is None else '')
+    return closed, tag, lay.shell + ('_closed' if closed else '')
+
+
 def pose(raw, where=''):
     """A pose mapping with all six fields as floats."""
     raw = raw or {}

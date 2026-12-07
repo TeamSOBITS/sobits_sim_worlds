@@ -242,3 +242,35 @@ def test_mujoco_model_pose_is_replaced(tmp_path):
     (body,), _, _ = mworld.place_model(str(model), 'e', pose, True, own_pose=own)
     assert [round(float(v), 4) for v in body.get('pos').split()] == [1.0, 0.0, 0.0]
     assert [round(abs(float(v)), 4) for v in body.get('quat').split()] == [1.0, 0.0, 0.0, 0.0]
+
+
+def test_variant(dirs):
+    base = layout.load('base', dirs / 'layouts')
+    shells = dirs / 'shells'
+    assert layout.variant(base, False, shells) == (False, 'base', 'w')
+    assert layout.variant(base, True, shells) == (True, 'base_closed', 'w_closed')
+    var = layout.load('variant', dirs / 'layouts')  # closed: true in the layout wins, and is not in the tag
+    assert layout.variant(var, False, shells) == (True, 'variant', 'w_closed')
+    write(shells, 'w.world.xacro', SHELL.replace('<xacro:arg name="closed" default="false"/>', ''))
+    assert layout.variant(base, True, shells) == (False, 'base', 'w')  # no closed arg: no closed variant
+
+
+def test_compose_world_from_root(tmp_path):
+    from sobits_sim_worlds.worldgen import compose
+    root = tmp_path / 'export'
+    write(root / 'mjcf' / 'models' / 'chair', 'chair.xml', MODEL % '')
+    write(root / 'mjcf' / 'models' / 'chair' / 'assets', 'm.obj', 'v 0 0 0\n')
+    pose = {'x': 1.0, 'y': 0.0, 'z': 0.0, 'roll': 0.0, 'pitch': 0.0, 'yaw': 0.0}
+    lay = layout.Layout(name='w', path=tmp_path, shell='rcw2026_arena', models=[
+        {'name': 'c', 'uri': 'model://chair', 'pose': pose, 'static': True}])
+    with pytest.raises(FileNotFoundError, match='not exported'):
+        compose.world('mjcf', lay, False, root)
+    write(root / 'mjcf' / 'shells' / 'rcw2026_arena', 'rcw2026_arena.xml',
+          '<mujoco model="s"><compiler meshdir="assets"/><worldbody><body name="wall"/></worldbody></mujoco>')
+    out = compose.world('mjcf', lay, False, root)
+    assert out == root / 'mjcf' / 'w' / 'w.xml'
+    names = {b.get('name') for b in ET.parse(out).getroot().find('worldbody').findall('body')}
+    assert names == {'wall', 'c'}
+    assert not [p for p in out.parent.iterdir() if p.name.startswith('.')]  # no temp file left
+    assert compose.model_uris([lay]) == ['chair'] and compose.missing_models('usd', ['chair'], root) == ['chair']
+
