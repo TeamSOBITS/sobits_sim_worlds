@@ -34,6 +34,11 @@ def model_name(uri):
     return uri[len('model://'):].strip('/') or None if uri.startswith('model://') else None
 
 
+def is_relative_path(uri):
+    """'_staging_cup_plate/cup.usda' -> True; model://, file://, /abs and '' -> False."""
+    return bool(uri) and '://' not in uri and not os.path.isabs(os.path.expanduser(uri))
+
+
 def rigid_body_child(usd_path):
     """Name of the first rigid-body prim in an ASCII USD file; None if static or unreadable."""
     try:
@@ -68,11 +73,14 @@ class SimProfile:
         return '/%s/%s' % (name, body) if body else '/' + name
 
     def resolve_uri(self, uri, asset_root=None):
-        """The uri this simulator spawns from."""
+        """The uri this simulator spawns from. A relative path (no scheme) is a file under the asset root, so scene
+        files carry no machine paths; Isaac turns model://<m> into <asset root>/usd/models/<m>/<m>.usda."""
+        root = Path(asset_root) if asset_root else default_asset_root()
+        if is_relative_path(uri):
+            return str(root / uri)
         model = model_name(uri)
         if self.name != 'isaac' or model is None:
             return uri
-        root = Path(asset_root) if asset_root else default_asset_root()
         return str(root / layout.model_file('usd', model))
 
     def moved_body(self, uri, asset_root=None):

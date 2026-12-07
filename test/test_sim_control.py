@@ -35,6 +35,9 @@ def test_uris(tmp_path):
     assert isaac.resolve_uri('model://cup', tmp_path) == str(tmp_path / 'usd/models/cup/cup.usda')
     assert isaac.resolve_uri('/abs/x.usda', tmp_path) == '/abs/x.usda'
     assert profiles.profile('gz').resolve_uri('model://cup', tmp_path) == 'model://cup'
+    for sim in ('gz', 'isaac', 'mujoco'):  # relative path: a file under the asset root
+        assert profiles.profile(sim).resolve_uri('_staging/cup.usda', tmp_path) == str(tmp_path / '_staging/cup.usda')
+    assert isaac.resolve_uri('~/x.usda', tmp_path) == '~/x.usda' and not profiles.is_relative_path('file://x')
     usd = tmp_path / 'usd/models/cup/cup.usda'
     usd.parent.mkdir(parents=True)
     usd.write_text('def Xform "cup" {\n  def Xform "link" (\n    prepend apiSchemas = ["PhysicsRigidBodyAPI"]\n  )\n')
