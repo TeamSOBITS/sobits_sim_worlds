@@ -29,6 +29,7 @@ install(PROGRAMS
   scripts/mujoco_scene.py
   scripts/mujoco_sim_server.py
   scripts/scene_demo.py
+  scripts/sim_state.py
   DESTINATION lib/${PROJECT_NAME}
 )
 

@@ -70,6 +70,9 @@ class FakeSim:
                 return m.SetEntityState.Response(result=m.Result(result=m.Result.RESULT_NOT_FOUND))
             self.entities[root] = req.state.pose
             return m.SetEntityState.Response(result=m.Result(result=m.Result.RESULT_OK))
+        if name == 'set_simulation_state':
+            self.state = req.state.state
+            return m.SetEntityState.Response(result=m.Result(result=m.Result.RESULT_OK))
         if name == 'delete_entity':
             if self.entities.pop(req.entity, None) is None:
                 code = m.Result.RESULT_OPERATION_FAILED if self.sim == 'gz' else m.Result.RESULT_NOT_FOUND
@@ -163,3 +166,10 @@ def test_registered_model_moves_as_an_object(sim, msgs, monkeypatch):
     client.register('box', 'model://trash_box')
     assert client.set_pose('box', (1, 0, 0)) and fake.calls[-1] == MOVE[sim]
     assert client.remove('gone_box') and client.remove('box')
+
+
+def test_set_paused(msgs, monkeypatch):
+    from simulation_interfaces.msg import SimulationState
+    client, fake = client_for('gz', msgs, monkeypatch)
+    assert client.set_paused(True) and fake.state == SimulationState.STATE_PAUSED
+    assert client.set_paused(False) and fake.state == SimulationState.STATE_PLAYING

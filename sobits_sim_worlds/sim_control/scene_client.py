@@ -7,13 +7,14 @@ Calls block the calling thread until the service answers, so the node must be sp
   client = SceneClient(node, 'gz')
   client.spawn('box', 'model://trash_box', (1, 0, 0, 0, 0, 0, 1))   # spawns, or teleports a box already there
   client.set_pose('box', (2, 0, 0, 0, 0, 0, 1)); client.get_pose('box'); client.remove('box'); client.reset()
+  client.set_paused(True)                                            # SetSimulationState paused / playing
 """
 from threading import Event
 
 from geometry_msgs.msg import Pose
-from simulation_interfaces.msg import Result, SpawnResult
+from simulation_interfaces.msg import Result, SimulationState, SpawnResult
 from simulation_interfaces.srv import (DeleteEntity, GetEntities, GetEntityState, ResetSimulation, SetEntityState,
-                                       SpawnEntity)
+                                       SetSimulationState, SpawnEntity)
 
 from sobits_sim_worlds.sim_control import gz_native, profiles
 
@@ -184,6 +185,17 @@ class SceneClient:
             return True
         self._log_failure('delete_entity', name, res)
         return False
+
+    def set_paused(self, paused):
+        """Pause or play the simulation (SetSimulationState)."""
+        state = SimulationState.STATE_PAUSED if paused else SimulationState.STATE_PLAYING
+        req = SetSimulationState.Request(state=SimulationState(state=state))
+        res = self._call(SetSimulationState, 'set_simulation_state', req, 10.0)
+        if res is None or res.result.result != Result.RESULT_OK:
+            if res is not None:
+                self._log_failure('set_simulation_state', 'paused' if paused else 'playing', res)
+            return False
+        return True
 
     def reset(self):
         """Reset the simulation to its initial state (Gazebo: the world file, so spawned models go away;
