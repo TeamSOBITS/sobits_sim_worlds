@@ -18,4 +18,4 @@ imageio
 # import_simready.py (SimReady assets, ADR 0004): its own venv, ~/venvs/simready (usd-core must not go into the IsaacLab
 # venv). SceneClient / mujoco.scene call it through SOBITS_SIMREADY_PYTHON. It runs gz-usd usd2sdf (USD2SDF_BIN,
 # USD_PATH) and gz-mujoco sdf2mjcf (SDF2MJCF_BIN) for the Gazebo / MuJoCo files.
-# usd-core numpy mujoco huggingface_hub
+# usd-core numpy scipy mujoco huggingface_hub

@@ -5,6 +5,7 @@ check_model_assets.py checks both, publish_models.py and download_models.py foll
 """
 from pathlib import Path
 
+import numpy as np
 import yaml
 
 from sobits_sim_worlds.assets import layout
@@ -70,6 +71,27 @@ def scene_simready_uris(scenes_dir=SCENES_DIR):
     return found
 
 
+def inertia_problems(value):
+    """Errors of a pinned mass distribution {com: [x, y, z], inertia: [ixx, iyy, izz, ixy, ixz, iyz], mass?}."""
+    if not isinstance(value, dict):
+        return ['must be a mapping with com and inertia']
+    com, tensor, mass = value.get('com'), value.get('inertia'), value.get('mass', 1.0)
+    errors = []
+    if not (isinstance(com, list) and len(com) == 3 and all(isinstance(v, (int, float)) for v in com)):
+        errors.append('com must be [x, y, z]')
+    if not (isinstance(tensor, list) and len(tensor) == 6 and all(isinstance(v, (int, float)) for v in tensor)):
+        return errors + ['inertia must be [ixx, iyy, izz, ixy, ixz, iyz]']
+    if not (isinstance(mass, (int, float)) and mass > 0):
+        errors.append('mass must be positive')
+    xx, yy, zz, xy, xz, yz = tensor
+    w = np.linalg.eigvalsh([[xx, xy, xz], [xy, yy, yz], [xz, yz, zz]])
+    if w[0] <= 0:
+        errors.append('inertia is not positive definite')
+    elif w[0] + w[1] < w[2] * (1 - 1e-3):
+        errors.append('principal moments break the triangle inequality')
+    return errors
+
+
 def simready_problems(entries, uris):
     """Errors of config/simready_assets.yaml: bad entries, and scene uris without a matching entry."""
     errors = []
@@ -80,6 +102,8 @@ def simready_problems(entries, uris):
             errors.append(f'simready {asset}: unknown licence')
         if not set(e.get('simulators') or []) <= set(simready.SIMS):
             errors.append(f'simready {asset}: simulators must be among {list(simready.SIMS)}')
+        if 'inertia' in e:
+            errors += [f'simready {asset}: inertia {p}' for p in inertia_problems(e['inertia'])]
     for uri, scenes in sorted(uris.items()):
         try:
             asset, revision = simready.parse_uri(uri)

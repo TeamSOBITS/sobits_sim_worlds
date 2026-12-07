@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Fetch NVIDIA SimReady assets on demand and build their Isaac / MuJoCo / Gazebo files (ADR 0004).
 
-Runs in a Python with usd-core, numpy, mujoco and huggingface_hub (not the Isaac Sim venv: usd-core shadows Isaac's
+Runs in a Python with usd-core, numpy, scipy, mujoco and huggingface_hub (not the Isaac Sim venv: usd-core shadows Isaac's
 pxr). The Gazebo and MuJoCo files come from gz-usd usd2sdf ($USD2SDF_BIN, with $USD_PATH/lib on LD_LIBRARY_PATH) and
 gz-mujoco sdf2mjcf ($SDF2MJCF_BIN), e.g.
 
-  python3 -m venv ~/venvs/simready && ~/venvs/simready/bin/pip install usd-core numpy mujoco huggingface_hub
+  python3 -m venv ~/venvs/simready && ~/venvs/simready/bin/pip install usd-core numpy scipy mujoco huggingface_hub
   export USD_PATH=/opt/openusd-25.05 USD2SDF_BIN=<colcon_ws>/src/gz-usd/build-2505/bin/usd2sdf \\
          SDF2MJCF_BIN=~/venvs/sdf2mjcf/bin/sdf2mjcf
   ~/venvs/simready/bin/python scripts/import_simready.py dishware_mug_a01 kitchenware_tray_a01

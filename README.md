@@ -579,7 +579,7 @@ The export tools are not needed to run the worlds and use three Python environme
 | IsaacLab venv | `postprocess_usd.py`, `validate_usd.py`, `import_robot_assets.py` (and the urdf2usd_ros Isaac runner) | `pxr` (Isaac Sim 6.1); optional `newton`, `warp-lang` |
 | any venv with MuJoCo | `validate_mjcf.py` | `mujoco`, `numpy`, `imageio` |
 | converters | `export_sim_formats.py` | `sdf2usd` (gz-usd, `SDF2USD_BIN`), `sdf2mjcf` (gz-mujoco with CoACD, `SDF2MJCF_BIN`) |
-| SimReady venv | `import_simready.py` (also run by `SceneClient` / `mujoco.scene` on first use) | `usd-core`, `numpy`, `mujoco`, `huggingface_hub`; `SOBITS_SIMREADY_PYTHON` (default `~/venvs/simready/bin/python`); converters `usd2sdf` (gz-usd, `USD2SDF_BIN`, `USD_PATH`) and `sdf2mjcf` (`SDF2MJCF_BIN`) |
+| SimReady venv | `import_simready.py` (also run by `SceneClient` / `mujoco.scene` on first use) | `usd-core`, `numpy`, `scipy`, `mujoco`, `huggingface_hub`; `SOBITS_SIMREADY_PYTHON` (default `~/venvs/simready/bin/python`); converters `usd2sdf` (gz-usd, `USD2SDF_BIN`, `USD_PATH`) and `sdf2mjcf` (`SDF2MJCF_BIN`) |
 
 ## NVIDIA SimReady Assets
 
@@ -603,7 +603,7 @@ gets CoACD hulls from `sdf2mjcf --convex-decomposition`. `usd2sdf` needs gz-usd 
 
 ```sh
 # one-time importer venv (in the ROS container)
-$ python3 -m venv ~/venvs/simready && ~/venvs/simready/bin/pip install usd-core numpy mujoco huggingface_hub
+$ python3 -m venv ~/venvs/simready && ~/venvs/simready/bin/pip install usd-core numpy scipy mujoco huggingface_hub
 # converters (also needed when SceneClient / mujoco.scene import an asset on first use)
 $ export USD_PATH=/opt/openusd-25.05 USD2SDF_BIN=<colcon_ws>/src/gz-usd/build-2505/bin/usd2sdf \
          SDF2MJCF_BIN=~/venvs/sdf2mjcf/bin/sdf2mjcf

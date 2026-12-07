@@ -565,7 +565,7 @@ python3 scripts/download_sim_assets.py --formats usd,mjcf --robots sobit_home
 | IsaacLab venv | `postprocess_usd.py`，`validate_usd.py`，`import_robot_assets.py`（およびurdf2usd_rosのIsaacランナー） | `pxr`（Isaac Sim 6.1）．任意で`newton`，`warp-lang` |
 | MuJoCoを入れた任意のvenv | `validate_mjcf.py` | `mujoco`，`numpy`，`imageio` |
 | 変換器 | `export_sim_formats.py` | `sdf2usd`（gz-usd，`SDF2USD_BIN`），`sdf2mjcf`（CoACD付きgz-mujoco，`SDF2MJCF_BIN`） |
-| SimReady venv | `import_simready.py`（初回使用時に`SceneClient` / `mujoco.scene`からも実行） | `usd-core`，`numpy`，`mujoco`，`huggingface_hub`．`SOBITS_SIMREADY_PYTHON`（既定`~/venvs/simready/bin/python`）．変換器`usd2sdf`（gz-usd，`USD2SDF_BIN`，`USD_PATH`）と`sdf2mjcf`（`SDF2MJCF_BIN`） |
+| SimReady venv | `import_simready.py`（初回使用時に`SceneClient` / `mujoco.scene`からも実行） | `usd-core`，`numpy`，`scipy`，`mujoco`，`huggingface_hub`．`SOBITS_SIMREADY_PYTHON`（既定`~/venvs/simready/bin/python`）．変換器`usd2sdf`（gz-usd，`USD2SDF_BIN`，`USD_PATH`）と`sdf2mjcf`（`SDF2MJCF_BIN`） |
 
 ## NVIDIA SimReadyアセット
 
@@ -587,7 +587,7 @@ python3 scripts/download_sim_assets.py --formats usd,mjcf --robots sobit_home
 
 ```sh
 # 変換用venv（ROSコンテナ内で1回）
-$ python3 -m venv ~/venvs/simready && ~/venvs/simready/bin/pip install usd-core numpy mujoco huggingface_hub
+$ python3 -m venv ~/venvs/simready && ~/venvs/simready/bin/pip install usd-core numpy scipy mujoco huggingface_hub
 # 変換器（SceneClient / mujoco.sceneが初回使用時に変換する場合も必要）
 $ export USD_PATH=/opt/openusd-25.05 USD2SDF_BIN=<colcon_ws>/src/gz-usd/build-2505/bin/usd2sdf \
          SDF2MJCF_BIN=~/venvs/sdf2mjcf/bin/sdf2mjcf

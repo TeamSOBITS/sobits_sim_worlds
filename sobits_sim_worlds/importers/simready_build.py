@@ -1,6 +1,10 @@
-"""Build the simulator files of one SimReady package (ADR 0004). Needs pxr (usd-core) and numpy; mujoco for the
-MuJoCo check, huggingface_hub for fetch(); the converters gz-usd usd2sdf ($USD2SDF_BIN) and gz-mujoco sdf2mjcf
+"""Build the simulator files of one SimReady package (ADR 0004). Needs pxr (usd-core), numpy and scipy; mujoco for
+the MuJoCo check, huggingface_hub for fetch(); the converters gz-usd usd2sdf ($USD2SDF_BIN) and gz-mujoco sdf2mjcf
 ($SDF2MJCF_BIN). Run through scripts/import_simready.py.
+
+Mass distribution: the package's centre of mass and inertia are checked against its collider (simready_inertia);
+a pinned value in config/simready_assets.yaml, or the collider's when the check fails, goes to all three simulators
+(the Isaac wrapper authors it on the rigid body, model.sdf gets it as the link inertial, the MJCF follows the SDF).
 
 Frames: the entity frame of every simulator is the package's rigid body prim (/RootNode/Geometry/<obj>), so Isaac
 (which moves that prim), MuJoCo and Gazebo agree on poses. The Isaac wrapper shifts the referenced root by the
@@ -16,9 +20,10 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import numpy as np
-from pxr import Sdf, Usd, UsdGeom, UsdPhysics
+from pxr import Gf, Sdf, Usd, UsdGeom, UsdPhysics
 
 from sobits_sim_worlds.importers import simready
+from sobits_sim_worlds.importers import simready_inertia as inertia
 
 # CoACD threshold of sdf2mjcf's convex decomposition of the MuJoCo colliders.
 COACD_THRESHOLD = 0.05
@@ -26,6 +31,11 @@ CHANGES = ('Isaac: referenced unchanged (PhysX variant enabled, shifted to the r
            'converted with gz-usd usd2sdf (mass, inertia, friction and convex-decomposition colliders from the '
            'package), model frame moved to the rigid body; MuJoCo: converted from that SDF with gz-mujoco sdf2mjcf '
            '(CoACD colliders)')
+INERTIA_NOTE = {
+    'pinned': 'mass distribution (centre of mass, inertia) from config/simready_assets.yaml in all simulators',
+    'computed': 'mass distribution (centre of mass, inertia) computed from the collider at the package mass in all '
+                'simulators: the package\'s fails the check (%s)',
+}
 
 
 # ---------------------------------------------------------------------------------------------------------- fetch
@@ -93,9 +103,10 @@ def write_model_config(out, asset, meta, changes):
     ET.ElementTree(config).write(out / 'model.config', encoding='unicode', xml_declaration=True)
 
 
-def write_isaac(out, asset, root_usd, body_rel, body_path, revision):
+def write_isaac(out, asset, root_usd, body_rel, body_path, revision, mass_props=None):
     """Wrapper stage: /<asset>/asset references the package root with the PhysX variant enabled, shifted by the
-    inverse body transform so the rigid body frame sits at the model origin."""
+    inverse body transform so the rigid body frame sits at the model origin. mass_props (inertia.MassProperties in
+    the body frame) is authored on the rigid body, where it overrides its colliders' MassAPI values."""
     layer = Sdf.Layer.CreateAnonymous('.usda')
     stage = Usd.Stage.Open(layer)
     UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
@@ -112,6 +123,15 @@ def write_isaac(out, asset, root_usd, body_rel, body_path, revision):
                              'simready_source': '%s/%s' % (simready.REPO_ID, asset)}
     path = out / (asset + '.usda')
     layer.Export(str(path))
+    if mass_props is not None:  # authored on the saved wrapper, where the reference (and the body) resolve
+        stage = Usd.Stage.Open(str(path))
+        api = UsdPhysics.MassAPI.Apply(stage.GetPrimAtPath('/%s/%s' % (asset, rel_body)))
+        moments, quat = mass_props.principal()
+        api.CreateMassAttr(float(mass_props.mass))
+        api.CreateCenterOfMassAttr(Gf.Vec3f(*[float(v) for v in mass_props.com]))
+        api.CreateDiagonalInertiaAttr(Gf.Vec3f(*[float(v) for v in moments]))
+        api.CreatePrincipalAxesAttr(Gf.Quatf(float(quat[0]), Gf.Vec3f(*[float(v) for v in quat[1:]])))
+        stage.GetRootLayer().Save()
     return path, rel_body
 
 
@@ -137,12 +157,30 @@ def _run(cmd, cwd, env=None):
     return proc
 
 
-def convert_sdf(out, asset, stage, meta):
+def set_inertial(link, props):
+    """Replace a link's <inertial> by props (body frame = link frame)."""
+    old = link.find('inertial')
+    index = list(link).index(old) if old is not None else 0
+    if old is not None:
+        link.remove(old)
+    el = ET.Element('inertial')
+    ET.SubElement(el, 'pose').text = '%s 0 0 0' % ' '.join('%.6g' % v for v in props.com)
+    ET.SubElement(el, 'mass').text = '%.6g' % props.mass
+    tensor = ET.SubElement(el, 'inertia')
+    i = props.inertia
+    for tag, v in (('ixx', i[0, 0]), ('ixy', i[0, 1]), ('ixz', i[0, 2]), ('iyy', i[1, 1]), ('iyz', i[1, 2]),
+                   ('izz', i[2, 2])):
+        ET.SubElement(tensor, tag).text = '%.6g' % v
+    link.insert(index, el)
+
+
+def convert_sdf(out, asset, stage, meta, mass_props=None, changes=CHANGES):
     """Gazebo model.sdf from the package with usd2sdf ($USD2SDF_BIN; $USD_PATH/lib is put on LD_LIBRARY_PATH).
 
     The stage (PhysX variant enabled) is flattened and converted under out/gz; the model is renamed to the asset,
     its single link moved to the model frame (the model frame becomes the rigid body frame, ADR 0004) and its
-    file references made relative to out. Returns (path, link pose in the root the link had)."""
+    file references made relative to out; mass_props (body frame) replaces usd2sdf's inertial. Returns (path, link
+    pose in the root the link had)."""
     work = out / CONVERTED
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
@@ -169,6 +207,8 @@ def convert_sdf(out, asset, stage, meta):
     link_pose = [float(v) for v in (pose.text.split() if pose is not None and pose.text else [0] * 6)]
     if pose is not None:
         links[0].remove(pose)
+    if mass_props is not None:
+        set_inertial(links[0], mass_props)
     for tag in _MAP_TAGS:
         for e in model.iter(tag):
             if e.text and not os.path.isabs(e.text) and '://' not in e.text:
@@ -178,7 +218,7 @@ def convert_sdf(out, asset, stage, meta):
     ET.indent(sdf)
     path = out / 'model.sdf'
     ET.ElementTree(sdf).write(path, encoding='unicode', xml_declaration=True)
-    write_model_config(out, asset, meta, CHANGES)
+    write_model_config(out, asset, meta, changes)
     return path, link_pose
 
 
@@ -243,6 +283,37 @@ def check_sdf(path):
 
 # ------------------------------------------------------------------------------------------------------- import
 
+def pinned_inertia(asset, revision):
+    """The mass distribution config/simready_assets.yaml pins for asset at revision ({'com', 'inertia'[, 'mass']}),
+    or None."""
+    import yaml
+    from sobits_sim_worlds.assets.layout import PKG
+    path = PKG / 'config' / 'simready_assets.yaml'
+    entry = ((yaml.safe_load(path.read_text()) if path.exists() else None) or {}).get(asset) or {}
+    return entry.get('inertia') if entry.get('revision') == revision else None
+
+
+def mass_distribution(asset, revision, body):
+    """(MassProperties for the simulators or None to keep the package's, record for simready.json).
+
+    A pinned value from config/simready_assets.yaml wins; else the package's is kept unless inertia.check() finds
+    it impossible or off from its collider, then the collider's (at the package mass) is used."""
+    comp = inertia.computed(body)
+    pkg = inertia.package(body, comp)
+    problems = inertia.check(pkg, comp, inertia.collider_points(body))
+    record = {'package': pkg and pkg.as_dict(), 'collider': comp and comp.as_dict(),
+              'collider_from': comp and comp.method, 'problems': problems}
+    pinned = pinned_inertia(asset, revision)
+    if pinned:
+        mass = pinned.get('mass', pkg.mass if pkg else comp.mass)
+        used, record['used'] = inertia.MassProperties.from_dict(dict(pinned, mass=mass)), 'pinned'
+    elif problems and comp is not None:
+        used, record['used'] = comp, 'computed'
+    else:
+        used, record['used'] = None, 'package'
+    return used, record
+
+
 def build(asset, revision=simready.REVISION, root=None, formats=simready.SIMS, log=print):
     """Fetch one asset and build its files for formats; records simready.json and returns its data."""
     root = Path(root or simready.cache_root())
@@ -270,8 +341,13 @@ def build(asset, revision=simready.REVISION, root=None, formats=simready.SIMS, l
         return data
     body = bodies[0]
     body_rel = body_in_root(stage, body)
+    mass_props, data['inertia'] = mass_distribution(asset, revision, body)
+    if mass_props is not None:
+        note = INERTIA_NOTE[data['inertia']['used']]
+        data['changes'] = '%s; %s' % (CHANGES, note % '; '.join(data['inertia']['problems']) if '%s' in note else note)
+        log('%s: inertia %s (%s)' % (asset, data['inertia']['used'], '; '.join(data['inertia']['problems']) or '-'))
     if 'isaac' in formats:
-        _, rel_body = write_isaac(out, asset, root_usd, body_rel, body.GetPath(), revision)
+        _, rel_body = write_isaac(out, asset, root_usd, body_rel, body.GetPath(), revision, mass_props)
         data['rigid_body'] = rel_body
         status['isaac'] = 'ok'
     else:
@@ -280,7 +356,7 @@ def build(asset, revision=simready.REVISION, root=None, formats=simready.SIMS, l
     if {'mujoco', 'gz'} & set(formats):
         shutil.rmtree(out / 'meshes', ignore_errors=True)  # written by the importer before usd2sdf
         try:
-            sdf_path, link_pose = convert_sdf(out, asset, stage, meta)
+            sdf_path, link_pose = convert_sdf(out, asset, stage, meta, mass_props, data['changes'])
             mass, opts, mu = sdf_summary(sdf_path)
             data.update(mass=round(mass, 6), collision='usd2sdf: %s' % ', '.join(opts), friction=mu,
                         converter='usd2sdf + sdf2mjcf', usd2sdf_link_pose=link_pose)
