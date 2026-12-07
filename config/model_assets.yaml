@@ -4,7 +4,7 @@
 # visibility: private to team-sobits/sobits_sim_assets_private. Entries with confirmed: false are not
 # published until someone confirms them.
 #
-# Fields: source (own | lab | fuel | sketchfab | web | unknown), author, license (SPDX id, or 'unknown'),
+# Fields: source (own | lab | fuel | sketchfab | web | toxsam | unknown), author, license (SPDX id, or 'unknown'),
 #         url (original), title (original name), visibility (public | private), confirmed, changes, note
 
 arm_chair:

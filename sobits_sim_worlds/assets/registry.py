@@ -16,8 +16,8 @@ SIMREADY_MANIFEST = layout.PKG / 'config' / 'simready_assets.yaml'
 SCENES_DIR = layout.PKG / 'config' / 'scenes'
 SIMREADY_REQUIRED = ('title', 'author', 'license', 'revision', 'url', 'simulators')
 REQUIRED = ('source', 'author', 'license', 'visibility', 'confirmed')
-SOURCES = {'own', 'lab', 'fuel', 'sketchfab', 'web', 'unknown'}
-EXTERNAL = {'fuel', 'sketchfab', 'web'}  # need url and title for the attribution
+SOURCES = {'own', 'lab', 'fuel', 'sketchfab', 'web', 'toxsam', 'unknown'}
+EXTERNAL = {'fuel', 'sketchfab', 'web', 'toxsam'}  # need url and title for the attribution
 
 
 def load(path=MANIFEST):
