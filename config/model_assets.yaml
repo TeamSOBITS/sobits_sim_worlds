@@ -4,8 +4,10 @@
 # visibility: private to team-sobits/sobits_sim_assets_private. Entries with confirmed: false are not
 # published until someone confirms them.
 #
-# Fields: source (own | lab | fuel | sketchfab | web | unknown), author, license (SPDX id, or 'unknown'),
-#         url (original), title (original name), visibility (public | private), confirmed, changes, note
+# Fields: source (own | lab | fuel | sketchfab | web | package | unknown), author, license (SPDX id, or 'unknown'),
+#         url (original), title (original name), visibility (public | private), confirmed, changes, note,
+#         package (source: package only: the ROS package with the Gazebo model; only its USD / MJCF exports are
+#         published, for the world layouts that place it, ADR 0006)
 
 arm_chair:
   source: web
@@ -517,3 +519,125 @@ washing_machine:
   confirmed: true
   changes: inertial (centre of mass, inertia) computed from the collision geometry at the model's mass on 2026-12-07 (scripts/fix_model_inertia.py), its centre of mass was at the link origin (the bottom of the object)
   note: licence = package licence (BSD-3-Clause)
+
+# ---- models of other ROS packages that world layouts place (source: package)
+
+aws_robomaker_residential_Bed_01:
+  source: package
+  package: aws_small_house_world
+  author: Amazon.com, Inc. (AWS RoboMaker)
+  title: Bed_01 (AWS RoboMaker Small House World)
+  license: MIT-0
+  url: "https://github.com/aws-robotics/aws-robomaker-small-house-world"
+  visibility: public
+  confirmed: true
+  changes: none; packaged for Gazebo Sim in TeamSOBITS/aws_small_house_world
+  note: licence = the package's LICENSE (MIT No Attribution)
+
+aws_robomaker_residential_SofaB_01:
+  source: package
+  package: aws_small_house_world
+  author: Amazon.com, Inc. (AWS RoboMaker)
+  title: SofaB_01 (AWS RoboMaker Small House World)
+  license: MIT-0
+  url: "https://github.com/aws-robotics/aws-robomaker-small-house-world"
+  visibility: public
+  confirmed: true
+  changes: none; packaged for Gazebo Sim in TeamSOBITS/aws_small_house_world
+  note: licence = the package's LICENSE (MIT No Attribution)
+
+wrc_long_table:
+  source: package
+  package: tmc_wrs_gz_worlds
+  author: Nobuyuki Matsuno
+  title: Long Table (World Robot Summit WRC)
+  license: CC-BY-4.0
+  url: "https://github.com/TeamSOBITS/tmc_wrs_gz"
+  visibility: public
+  confirmed: true
+  changes: none
+  note: licence from the model.config description and tmc_wrs_gazebo_worlds/README.md
+
+wrc_tall_table:
+  source: package
+  package: tmc_wrs_gz_worlds
+  author: Nobuyuki Matsuno
+  title: Tall Table (World Robot Summit WRC)
+  license: CC-BY-4.0
+  url: "https://github.com/TeamSOBITS/tmc_wrs_gz"
+  visibility: public
+  confirmed: true
+  changes: none
+  note: licence from the model.config description and tmc_wrs_gazebo_worlds/README.md
+
+ycb_001_cheez-it:
+  source: package
+  package: tmc_wrs_gz_worlds
+  author: B. Calli, A. Singh, A. Walsman, S. Srinivasa, P. Abbeel, A. M. Dollar (YCB Object and Model Set)
+  title: 001 cheez-it cracker box (YCB Object and Model Set)
+  license: CC-BY-4.0
+  url: "http://ycbbenchmarks.org/"
+  visibility: public
+  confirmed: true
+  changes: converted to a Gazebo model in tmc_wrs_gazebo_worlds (TOYOTA)
+  note: licence from tmc_wrs_gazebo_worlds/README.md
+
+ycb_005_spam:
+  source: package
+  package: tmc_wrs_gz_worlds
+  author: B. Calli, A. Singh, A. Walsman, S. Srinivasa, P. Abbeel, A. M. Dollar (YCB Object and Model Set)
+  title: 005 potted meat can (YCB Object and Model Set)
+  license: CC-BY-4.0
+  url: "http://ycbbenchmarks.org/"
+  visibility: public
+  confirmed: true
+  changes: converted to a Gazebo model in tmc_wrs_gazebo_worlds (TOYOTA)
+  note: licence from tmc_wrs_gazebo_worlds/README.md
+
+ycb_011_banana:
+  source: package
+  package: tmc_wrs_gz_worlds
+  author: B. Calli, A. Singh, A. Walsman, S. Srinivasa, P. Abbeel, A. M. Dollar (YCB Object and Model Set)
+  title: 011 banana (YCB Object and Model Set)
+  license: CC-BY-4.0
+  url: "http://ycbbenchmarks.org/"
+  visibility: public
+  confirmed: true
+  changes: converted to a Gazebo model in tmc_wrs_gazebo_worlds (TOYOTA)
+  note: licence from tmc_wrs_gazebo_worlds/README.md
+
+ycb_013_apple:
+  source: package
+  package: tmc_wrs_gz_worlds
+  author: B. Calli, A. Singh, A. Walsman, S. Srinivasa, P. Abbeel, A. M. Dollar (YCB Object and Model Set)
+  title: 013 apple (YCB Object and Model Set)
+  license: CC-BY-4.0
+  url: "http://ycbbenchmarks.org/"
+  visibility: public
+  confirmed: true
+  changes: converted to a Gazebo model in tmc_wrs_gazebo_worlds (TOYOTA)
+  note: licence from tmc_wrs_gazebo_worlds/README.md
+
+ycb_024_bowl:
+  source: package
+  package: tmc_wrs_gz_worlds
+  author: B. Calli, A. Singh, A. Walsman, S. Srinivasa, P. Abbeel, A. M. Dollar (YCB Object and Model Set)
+  title: 024 bowl (YCB Object and Model Set)
+  license: CC-BY-4.0
+  url: "http://ycbbenchmarks.org/"
+  visibility: public
+  confirmed: true
+  changes: converted to a Gazebo model in tmc_wrs_gazebo_worlds (TOYOTA)
+  note: licence from tmc_wrs_gazebo_worlds/README.md
+
+ycb_025_mug:
+  source: package
+  package: tmc_wrs_gz_worlds
+  author: B. Calli, A. Singh, A. Walsman, S. Srinivasa, P. Abbeel, A. M. Dollar (YCB Object and Model Set)
+  title: 025 mug (YCB Object and Model Set)
+  license: CC-BY-4.0
+  url: "http://ycbbenchmarks.org/"
+  visibility: public
+  confirmed: true
+  changes: converted to a Gazebo model in tmc_wrs_gazebo_worlds (TOYOTA)
+  note: licence from tmc_wrs_gazebo_worlds/README.md

@@ -127,8 +127,20 @@ def test_registry_entries_are_valid():
     """Every entry of config/model_assets.yaml is complete (models need not be downloaded)."""
     entries = registry.load()
     assert entries
-    errors, _ = registry.problems(entries, list(entries))
+    errors, _ = registry.problems(entries, sorted(set(entries) - registry.package_models(entries)))
     assert errors == []
+
+
+def test_registry_package_models():
+    """source: package entries name their package and are not expected in models/."""
+    entry = {'source': 'package', 'author': 'a', 'license': 'MIT-0', 'visibility': 'public', 'confirmed': True,
+             'url': 'u', 'title': 't'}
+    errors, pending = registry.problems({'p': dict(entry, package='pkg')}, [], publishable=True)
+    assert errors == [] and pending == []
+    errors, _ = registry.problems({'p': entry}, [])
+    assert any('needs package' in e for e in errors)
+    errors, _ = registry.problems({'p': dict(entry, package='pkg')}, ['p'])
+    assert any('models/p exists' in e for e in errors)
 
 
 def test_registry_flags_bad_entries():

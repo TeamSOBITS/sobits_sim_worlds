@@ -27,6 +27,7 @@ LICENSE_URLS = {
     'CC0-1.0': 'https://creativecommons.org/publicdomain/zero/1.0/',
     'CC-BY-4.0': 'https://creativecommons.org/licenses/by/4.0/',
     'BSD-3-Clause': 'https://opensource.org/license/bsd-3-clause',
+    'MIT-0': 'https://opensource.org/license/mit-0',
 }
 
 
@@ -37,7 +38,9 @@ def attribution(entries, visibility):
              'Generated from config/model_assets.yaml of '
              f'[sobits_sim_worlds](https://github.com/TeamSOBITS/sobits_sim_worlds) at {sha}. '
              'models/<model>/ holds each Gazebo model (SDF, meshes, textures); '
-             'the worlds that use them live in the GitHub repository.', '',
+             'the worlds that use them live in the GitHub repository. Models with source `package` come from another '
+             'ROS package (named in the Source column): only their USD / MJCF exports are here '
+             '(usd/models/, mjcf/models/), for the world layouts that place them.', '',
              '| Model | Title | Author | Licence | Source | Changes |',
              '|---|---|---|---|---|---|']
     for name, e in sorted(entries.items(), key=lambda kv: kv[0].lower()):
@@ -45,7 +48,8 @@ def attribution(entries, visibility):
             continue
         lic = e.get('license', 'unknown')
         lic = f'[{lic}]({LICENSE_URLS[lic]})' if lic in LICENSE_URLS else lic
-        src = f"[{e['source']}]({e['url']})" if e.get('url') else e.get('source', '')
+        label = f"package {e['package']}" if e.get('source') == 'package' else e.get('source', '')
+        src = f"[{label}]({e['url']})" if e.get('url') else label
         cells = [f'`{name}`', e.get('title', ''), e.get('author', ''), lic, src, e.get('changes', '')]
         lines.append('| ' + ' | '.join(str(c).replace('|', '\\|') for c in cells) + ' |')
     return '\n'.join(lines) + '\n'

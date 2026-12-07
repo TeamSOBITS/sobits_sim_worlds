@@ -19,19 +19,27 @@ SIMREADY_REQUIRED = ('title', 'author', 'license', 'revision', 'url', 'simulator
 TOXSAM_MANIFEST = toxsam.MANIFEST
 TOXSAM_REQUIRED = ('collection', 'asset', 'revision', 'title', 'author', 'license', 'url', 'confirmed')
 REQUIRED = ('source', 'author', 'license', 'visibility', 'confirmed')
-SOURCES = {'own', 'lab', 'fuel', 'sketchfab', 'web', 'unknown'}
-EXTERNAL = {'fuel', 'sketchfab', 'web'}  # need url and title for the attribution
+SOURCES = {'own', 'lab', 'fuel', 'sketchfab', 'web', 'package', 'unknown'}
+EXTERNAL = {'fuel', 'sketchfab', 'web', 'package'}  # need url and title for the attribution
+# source: package: a model of another ROS package (field package) that world layouts place; its Gazebo model stays in
+# that package, only its USD / MJCF exports are published (ADR 0006).
 
 
 def load(path=MANIFEST):
     return yaml.safe_load(path.read_text()) or {}
 
 
+def package_models(entries):
+    """Entries of models from other packages (source: package): not in models/."""
+    return {m for m, e in entries.items() if (e or {}).get('source') == 'package'}
+
+
 def problems(entries, models, publishable=False):
     errors, pending = [], []
     for m in sorted(set(models) - set(entries)):
         errors.append(f'{m}: model without an entry in {MANIFEST.name}')
-    for m in sorted(set(entries) - set(models)):  # publishing mirrors models/: a missing model would be deleted
+    # publishing mirrors models/: a missing model would be deleted (package models live in their own package)
+    for m in sorted(set(entries) - set(models) - package_models(entries)):
         (errors if publishable else pending).append(
             f'{m}: entry without a model in models/ (deleted, or not downloaded: scripts/download_models.py)')
     for m, e in sorted(entries.items()):
@@ -41,6 +49,10 @@ def problems(entries, models, publishable=False):
             errors.append(f'{m}: source must be one of {sorted(SOURCES)}')
         if e.get('visibility') not in ('public', 'private'):
             errors.append(f'{m}: visibility must be public or private')
+        if e.get('source') == 'package' and not e.get('package'):
+            errors.append(f'{m}: a package model needs package (the ROS package that has it)')
+        if e.get('source') == 'package' and m in models:
+            errors.append(f'{m}: source package, but models/{m} exists')
         if e.get('source') in EXTERNAL and not (e.get('url') and e.get('title')):
             errors.append(f'{m}: a {e.get("source")} model needs url and title')
         if e.get('visibility') == 'public' and e.get('license') in (None, 'unknown'):
