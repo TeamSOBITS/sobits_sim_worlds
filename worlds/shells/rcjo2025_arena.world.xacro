@@ -1,0 +1,174 @@
+<?xml version="1.0" ?>
+<!-- Shell of rcjo2025_arena (ADR 0006): walls, floor, doors, lights. The furniture and objects are in config/worlds/rcjo2025_arena.yaml. -->
+<sdf version="1.8" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <!-- TODO: allow xacro -->
+  <xacro:arg name="fast_physics" default="true" />
+  <xacro:arg name="trofast_knob" default="true" />
+  <xacro:arg name="highrtf" default="false" />
+  <!-- closed:=true -> 2.5 m walls + ceiling + lights;
+       false keeps the original open 0.8 m frame. -->
+  <xacro:arg name="closed" default="false" />
+  <xacro:property name="closed" value="$(arg closed)" />
+  <xacro:include filename="$(find sobits_sim_worlds)/worlds/include/rcjo2025_frame.xacro" />
+
+  <world name='rcjo2025_arena'>
+    <plugin
+        filename="gz-sim-physics-system"
+        name="gz::sim::systems::Physics">
+    </plugin>
+
+    <plugin
+        filename="gz-sim-user-commands-system"
+        name="gz::sim::systems::UserCommands">
+    </plugin>
+
+    <plugin
+        filename="gz-sim-scene-broadcaster-system"
+        name="gz::sim::systems::SceneBroadcaster">
+    </plugin>
+
+    <plugin
+        filename="gz-sim-sensors-system"
+        name="gz::sim::systems::Sensors">
+    </plugin>
+
+    <scene>
+      <grid>false</grid>
+    </scene>
+
+    <!-- <plugin
+        filename="EntityTree"
+        name="Entity tree">
+    </plugin> -->
+
+    <!-- Scene Manager -->
+    <!-- <plugin filename="GzSceneManager" name="Scene Manager">
+      <gz-gui>
+        <property key="resizable" type="bool">false</property>
+        <property key="width" type="double">5</property>
+        <property key="height" type="double">5</property>
+        <property key="state" type="string">floating</property>
+        <property key="showTitleBar" type="bool">false</property>
+      </gz-gui>
+    </plugin> -->
+
+    <!-- World control -->
+    <!-- <plugin filename="WorldControl" name="World control">
+      <gz-gui>
+        <title>World control</title>
+        <property type="bool" key="showTitleBar">false</property>
+        <property type="bool" key="resizable">false</property>
+        <property type="double" key="height">72</property>
+        <property type="double" key="width">121</property>
+        <property type="double" key="z">1</property>
+
+        <property type="string" key="state">floating</property>
+        <anchors target="3D View">
+        <line own="left" target="left"/>
+        <line own="bottom" target="bottom"/>
+        </anchors>
+      </gz-gui>
+
+      <play_pause>true</play_pause>
+      <step>true</step>
+      <start_paused>true</start_paused>
+      <service>/world/world_demo/control</service>
+      <stats_topic>/world/world_demo/stats</stats_topic>
+    </plugin> -->
+
+    <physics name="4ms" type="ignored">
+        <max_step_size>0.004</max_step_size>
+        <real_time_update_rate>250</real_time_update_rate>
+        <real_time_factor>1.0</real_time_factor>
+    </physics>
+    
+    <!--light-->
+    <light type="directional" name="sun">
+      <cast_shadows>true</cast_shadows>
+      <pose relative_to=''>0 0 10 0 0 0</pose>
+      <diffuse>0.8 0.8 0.8 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <attenuation>
+          <range>1000</range>
+          <constant>0.9</constant>
+          <linear>0.01</linear>
+          <quadratic>0.001</quadratic>
+      </attenuation>
+      <direction>-0.5 0.1 -0.9</direction>
+    </light>
+
+    <!--gravity-->
+    <gravity>0 0 -9.8</gravity>
+
+    <!-- Import models -->
+    <!-- Global Models -->
+    <include>
+      <name>floor_plane_fl</name>
+      <static>1</static>
+      <uri>model://wrc_ground_plane</uri>
+      <pose relative_to=''>5 5 0 0 0 0</pose>
+    </include>
+    <include>
+      <name>floor_plane_fr</name>
+      <static>1</static>
+      <uri>model://wrc_ground_plane</uri>
+      <pose relative_to=''>5 -5 0 0 0 0</pose>
+    </include>
+    <include>
+      <name>floor_plane_bl</name>
+      <static>1</static>
+      <uri>model://wrc_ground_plane</uri>
+      <pose relative_to=''>-5 5 0 0 0 0</pose>
+    </include>
+    <include>
+      <name>floor_plane_br</name>
+      <static>1</static>
+      <uri>model://wrc_ground_plane</uri>
+      <pose relative_to=''>-5 -5 0 0 0 0</pose>
+    </include>
+
+    <xacro:rcjo2025_frame name="rcjo2025_frame"
+                          wall_h="${2.5 if closed else 0.8}"
+                          ceiling="${closed}" lights="${closed}"/>
+    <!-- Global Models -->
+
+    <!-- Living Room -->
+
+    <!-- Study Room -->
+
+    <!-- Dining Room -->
+
+    <!-- Bedroom -->
+    <!-- <include>
+      <name>bedroom#sofa</name>
+      <uri>model://aws_robomaker_residential_SofaB_01</uri>
+      <static>1</static>
+      <pose relative_to=''>-2.0 3.25 0.0 0.0 0.0 1.57</pose>
+    </include> -->
+
+    <include>
+      <name>bedroom#bed</name>
+      <uri>model://aws_robomaker_residential_Bed_01</uri>
+      <static>1</static>
+      <pose relative_to=''>-3.91 2.94 0.0 0.0 0.0 1.57</pose>
+    </include>
+
+    <include>
+      <name>bedroom#arm_chair</name>
+      <uri>model://arm_chair</uri>
+      <static>true</static>
+      <pose relative_to=''>-2.0 3.25 0.0 0.0 0.0 0.0</pose>
+    </include>
+
+    <include>
+      <name>bedroom#apple</name>
+      <uri>model://ycb_013_apple</uri>
+      <static>false</static>
+      <pose relative_to='bedroom#arm_chair'>0 0 1.0 0 0 0</pose>
+    </include>
+    <!-- Bedroom -->
+
+    <!-- RANDOM_YCB_OBJECTS -->
+
+  </world>
+</sdf>
