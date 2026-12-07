@@ -238,9 +238,13 @@ def export_shell(lay, closed, args, out, paths, env, results):
 
 
 def compose_worlds(worlds, args, out, paths, results):
-    """Compose each (layout, closed) world from the exported shells and models: sdf/<tag>.sdf (Fuel URLs kept) and
-    each format's world file, where a full world export was."""
+    """Write layouts/<world>.yaml (extends resolved) and compose each (layout, closed) world from the exported shells
+    and models: sdf/<tag>.sdf (Fuel URLs kept) and each format's world file, where a full world export was."""
     failed = {(r['name'], r['fmt']) for r in results if not r.get('ok', True)}
+    for lay in {lay.name: lay for lay, _ in worlds}.values():
+        path = out / layout.layout_file(lay.name)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(world_layout.dump(lay))
     for lay, closed in worlds:
         _, tag, stag = world_layout.variant(lay, closed)
         for fmt in ('sdf',) + tuple(args.formats):

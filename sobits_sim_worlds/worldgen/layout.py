@@ -152,6 +152,20 @@ def load(world, layouts_dir=None, _seen=()):
     return Layout(name=path.stem, path=path, shell=str(shell), closed=closed, models=models)
 
 
+def dump(lay):
+    """YAML text of a layout with extends resolved (the dataset copy, layouts/<world>.yaml)."""
+    doc = {'shell': lay.shell}
+    if lay.closed is not None:
+        doc['closed'] = bool(lay.closed)
+    for kind in KINDS:
+        models = {m['name']: {'uri': m['uri'], 'pose': {k: v for k, v in m['pose'].items() if v}}
+                  for m in lay.models if (kind == 'static') == m['static']}
+        if models:
+            doc[kind] = models
+    head = '# World layout %s (ADR 0006), extends resolved; source: config/worlds/%s.yaml\n' % (lay.name, lay.name)
+    return head + yaml.safe_dump(doc, sort_keys=False, default_flow_style=None, width=120)
+
+
 def _num(v):
     s = ('%.6f' % v).rstrip('0').rstrip('.')
     return '0' if s in ('', '-0') else s

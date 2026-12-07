@@ -294,3 +294,11 @@ def test_gz_world_file_composes_layouts():
         assert ET.parse(path).getroot().find("world/model[@name='arena_ceiling']") is None
     finally:
         os.unlink(path)
+
+
+def test_dump_round_trip(dirs, tmp_path):
+    var = layout.load('variant', dirs / 'layouts')
+    out = tmp_path / 'flat'
+    write(out, 'variant.yaml', layout.dump(var))
+    flat = layout.load('variant', out)  # no extends left: loads on its own
+    assert (flat.shell, flat.closed, flat.models) == (var.shell, var.closed, var.models)
