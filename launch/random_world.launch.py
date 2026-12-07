@@ -262,25 +262,14 @@ def _launch_setup(context, *args, **kwargs):
     )
 
     if launch_gazebo:
-        # world.launch.py expands the xacro of the generated world, sets GZ_SIM_RESOURCE_PATH and bridges
-        # /world/<name>/{control,create,remove,set_pose}. Empty gz_args_extra: the world starts paused, as before.
+        # world.launch.py expands the xacro of the generated world, sets GZ_SIM_RESOURCE_PATH and runs gzserver
+        # (simulation_interfaces under /gzserver). paused: the world starts paused, as before.
         actions = [_include('sobits_sim_worlds', 'world.launch.py',
-                            {'world': os.path.abspath(generated_world), 'gz_args_extra': '',
+                            {'world': os.path.abspath(generated_world), 'paused': 'true',
                              'headless': LaunchConfiguration('headless').perform(context)})]
     else:
-        actions = [
-            SetEnvironmentVariable(name='GZ_SIM_RESOURCE_PATH', value=build_gz_resource_path(package_share)),
-            Node(
-                package='ros_gz_bridge',
-                executable='parameter_bridge',
-                output='screen',
-                arguments=[
-                    f'/world/{world_name}/create@ros_gz_interfaces/srv/SpawnEntity',
-                    f'/world/{world_name}/remove@ros_gz_interfaces/srv/DeleteEntity',
-                    f'/world/{world_name}/control@ros_gz_interfaces/srv/ControlWorld',
-                ],
-            ),
-        ]
+        # Gazebo is already running (a robot bringup's gzserver): the manager talks to it over /gzserver.
+        actions = [SetEnvironmentVariable(name='GZ_SIM_RESOURCE_PATH', value=build_gz_resource_path(package_share))]
 
     actions.extend([
         Node(

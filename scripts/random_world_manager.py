@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
+"""Random YCB layout on a running Gazebo world: /random_world/regenerate and /random_world/clear (Trigger).
+Spawn, delete and pause go through simulation_interfaces on ros_gz_sim gzserver (SceneClient 'gz')."""
 
+import sys
 import time
 import threading
+from pathlib import Path
 from copy import deepcopy
 
 import rclpy
@@ -10,12 +14,12 @@ from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
 from rcl_interfaces.msg import SetParametersResult
 
-from ros_gz_interfaces.msg import Entity, WorldControl
-from ros_gz_interfaces.srv import ControlWorld, DeleteEntity, SpawnEntity
 from std_srvs.srv import Trigger
 
-from sobits_sim_worlds.worldgen.placement import generate_random_object_specs
-from sobits_sim_worlds.worldgen.runtime import build_pose, build_spawn_sdf, load_initial_layout_specs
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the sobits_sim_worlds package of this source tree
+from sobits_sim_worlds.sim_control.scene_client import SceneClient, from_pose  # noqa: E402
+from sobits_sim_worlds.worldgen.placement import generate_random_object_specs  # noqa: E402
+from sobits_sim_worlds.worldgen.runtime import build_pose, build_spawn_sdf, load_initial_layout_specs  # noqa: E402
 
 
 class RandomWorldManager(Node):
@@ -50,24 +54,7 @@ class RandomWorldManager(Node):
         self.add_on_set_parameters_callback(self._on_parameter_update)
         self._startup_timer = None
 
-        create_service_name = f'/world/{self._world_name}/create'
-        remove_service_name = f'/world/{self._world_name}/remove'
-        control_service_name = f'/world/{self._world_name}/control'
-        self._spawn_client = self.create_client(
-            SpawnEntity,
-            create_service_name,
-            callback_group=self._client_callback_group,
-        )
-        self._delete_client = self.create_client(
-            DeleteEntity,
-            remove_service_name,
-            callback_group=self._client_callback_group,
-        )
-        self._control_client = self.create_client(
-            ControlWorld,
-            control_service_name,
-            callback_group=self._client_callback_group,
-        )
+        self._scene = SceneClient(self, 'gz', callback_group=self._client_callback_group)
 
         self.create_service(
             Trigger,
@@ -159,52 +146,26 @@ class RandomWorldManager(Node):
         return int(self._seed_text)
 
     def _wait_for_gazebo_services(self, timeout_sec=10.0):
-        clients = (
-            (self._spawn_client, 'spawn'),
-            (self._delete_client, 'delete'),
-            (self._control_client, 'control'),
-        )
-        for client, label in clients:
-            if not client.wait_for_service(timeout_sec=timeout_sec):
-                raise RuntimeError(
-                    f'Gazebo {label} service is not available for world {self._world_name!r}.'
-                )
-
-    def _call_client(self, client, request, service_label, timeout_sec=10.0):
-        future = client.call_async(request)
         deadline = time.monotonic() + timeout_sec
-        while rclpy.ok() and not future.done():
-            if time.monotonic() > deadline:
+        while self._scene.entities() is None:
+            if not rclpy.ok() or time.monotonic() > deadline:
                 raise RuntimeError(
-                    f'Timed out waiting for Gazebo {service_label} service '
-                    f'after {timeout_sec:.1f}s.'
+                    f'Gazebo simulation_interfaces (/gzserver) not available for world {self._world_name!r}.'
                 )
-            time.sleep(0.01)
-        if not future.done() or future.result() is None:
-            raise RuntimeError(f'Call to Gazebo {service_label} service failed.')
-        return future.result()
+            time.sleep(0.5)
 
     def _set_paused(self, paused):
-        request = ControlWorld.Request()
-        request.world_control = WorldControl()
-        request.world_control.pause = bool(paused)
-        response = self._call_client(self._control_client, request, 'control')
-        if not response.success:
+        if not self._scene.set_paused(paused):
             raise RuntimeError(f'Gazebo rejected pause={paused} request.')
 
     def _delete_layout(self, layout_specs, ignore_missing=True):
         deleted_names = []
         failures = []
         for spec in layout_specs:
-            request = DeleteEntity.Request()
-            request.entity = Entity()
-            request.entity.name = spec['name']
-            request.entity.type = Entity.MODEL
-            response = self._call_client(self._delete_client, request, 'delete')
-            if response.success:
+            if self._scene.remove(spec['name']):
                 deleted_names.append(spec['name'])
-                continue
-            failures.append(spec['name'])
+            else:
+                failures.append(spec['name'])
 
         if failures and not ignore_missing:
             raise RuntimeError(f'Failed to delete entities: {", ".join(failures)}')
@@ -213,20 +174,9 @@ class RandomWorldManager(Node):
     def _spawn_layout(self, layout_specs):
         spawned_names = []
         for spec in layout_specs:
-            request = SpawnEntity.Request()
-            request.entity_factory.name = spec['name']
-            request.entity_factory.allow_renaming = False
-            request.entity_factory.sdf = build_spawn_sdf(
-                spec['uri'],
-                spec['name'],
-                self._models_root,
-                is_static=spec.get('static', True),
-            )
+            sdf = build_spawn_sdf(spec['uri'], spec['name'], self._models_root, is_static=spec.get('static', True))
             x, y, z, yaw = spec['pose']
-            request.entity_factory.pose = build_pose(x, y, z, yaw)
-            request.entity_factory.relative_to = 'world'
-            response = self._call_client(self._spawn_client, request, 'spawn')
-            if not response.success:
+            if not self._scene.spawn(spec['name'], '', from_pose(build_pose(x, y, z, yaw)), resource_string=sdf):
                 raise RuntimeError(f'Failed to spawn entity {spec["name"]!r}.')
             spawned_names.append(spec['name'])
         return spawned_names

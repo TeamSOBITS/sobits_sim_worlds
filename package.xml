@@ -18,8 +18,8 @@
   <exec_depend>rcl_interfaces</exec_depend>
   <exec_depend>rclpy</exec_depend>
   <exec_depend>ros_gz_bridge</exec_depend>
-  <exec_depend>ros_gz_interfaces</exec_depend>
   <exec_depend>ros_gz_sim</exec_depend>
+  <!-- sim_control.gz_native also needs python3-gz-transport13 and python3-gz-msgs10 (OSRF apt, no rosdep key) -->
   <exec_depend>gz_human_sim</exec_depend>
   <exec_depend>tmc_wrs_gz_worlds</exec_depend>
   <exec_depend>aws_small_house_world</exec_depend>
