@@ -1,0 +1,172 @@
+"""World layouts (ADR 0006): a world is a shell plus a YAML layout (stdlib + PyYAML, no ROS imports).
+
+The shell (worlds/shells/<shell>.world.xacro) holds what makes the building: walls, floor, doors, lights, the
+physics and plugins. config/worlds/<world>.yaml lists the models placed in it:
+
+  shell: rcw2026_arena        # worlds/shells/rcw2026_arena.world.xacro
+  closed: false               # optional default of the shell's `closed` xacro arg
+  extends: rcw2026_arena      # optional: start from another layout (its shell, closed and models)
+  remove: [bed_cushion]       # optional, with extends: drop these models of the parent
+  static:                     # furniture: part of the world when it loads, never moves
+    bedroom_bed: {uri: model://rcw26_bed, pose: {x: 1.174, y: 0.644, z: 0.0, yaw: 0.0}}
+  dynamic:                    # free bodies present at start (physics moves them)
+    bed_cushion: {uri: model://rcw26_cushion, pose: {x: 0.869, y: 0.656, z: 0.47, yaw: 1.0472}}
+
+A model of a child layout replaces the parent's model of the same name. Poses: x / y / z in metres, roll / pitch /
+yaw in radians (missing fields are 0), as in the scene files (ADR 0003).
+
+compose_sdf() gives the Gazebo world: the expanded shell with one <include> per model. The Isaac Sim and MuJoCo
+worlds are composed from the same layout (exported shell + exported models).
+"""
+import os
+import subprocess
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import yaml
+
+from sobits_sim_worlds.assets.layout import PKG
+
+LAYOUTS_DIR = PKG / 'config' / 'worlds'
+SHELLS_DIR = PKG / 'worlds' / 'shells'
+SHELL_EXT = '.world.xacro'
+POSE_FIELDS = ('x', 'y', 'z', 'roll', 'pitch', 'yaw')
+KINDS = ('static', 'dynamic')
+
+
+@dataclass
+class Layout:
+    name: str
+    path: Path
+    shell: str = ''
+    closed: object = None                          # None: the shell's default
+    models: list = field(default_factory=list)     # [{'name', 'uri', 'pose', 'static'}], in file order
+
+    @property
+    def static(self):
+        return [m for m in self.models if m['static']]
+
+    @property
+    def dynamic(self):
+        return [m for m in self.models if not m['static']]
+
+    def shell_path(self, shells_dir=None):
+        return Path(shells_dir or SHELLS_DIR) / (self.shell + SHELL_EXT)
+
+
+def resolve(world, layouts_dir=None):
+    """A layout name (config/worlds/<name>.yaml) or a file path -> Path."""
+    path = Path(os.path.expanduser(str(world)))
+    if path.suffix in ('.yaml', '.yml') and path.is_file():
+        return path
+    name = path.name[:-len('.yaml')] if path.name.endswith('.yaml') else path.name
+    found = Path(layouts_dir or LAYOUTS_DIR) / (name + '.yaml')
+    if not found.is_file():
+        raise FileNotFoundError('no world layout %r (not a file, not in %s)' % (str(world), found.parent))
+    return found
+
+
+def exists(world, layouts_dir=None):
+    try:
+        resolve(world, layouts_dir)
+        return True
+    except FileNotFoundError:
+        return False
+
+
+def names(layouts_dir=None):
+    d = Path(layouts_dir or LAYOUTS_DIR)
+    return sorted(p.stem for p in d.glob('*.yaml')) if d.is_dir() else []
+
+
+def pose(raw, where=''):
+    """A pose mapping with all six fields as floats."""
+    raw = raw or {}
+    unknown = set(raw) - set(POSE_FIELDS)
+    if unknown:
+        raise ValueError('%s: unknown pose fields %s' % (where, sorted(unknown)))
+    return {k: float(raw.get(k, 0.0)) for k in POSE_FIELDS}
+
+
+def _models(doc, where):
+    out = []
+    for kind in KINDS:
+        for name, e in (doc.get(kind) or {}).items():
+            e = e or {}
+            if not e.get('uri'):
+                raise ValueError('%s: %s model %r has no uri' % (where, kind, name))
+            out.append({'name': str(name), 'uri': str(e['uri']), 'pose': pose(e.get('pose'), '%s: %s' % (where, name)),
+                        'static': kind == 'static'})
+    seen = set()
+    for m in out:
+        if m['name'] in seen:
+            raise ValueError('%s: model %r is listed twice' % (where, m['name']))
+        seen.add(m['name'])
+    return out
+
+
+def load(world, layouts_dir=None, _seen=()):
+    """The Layout of a world, with `extends` resolved."""
+    path = resolve(world, layouts_dir)
+    if path in _seen:
+        raise ValueError('layout %s extends itself (%s)' % (path.stem, ' -> '.join(p.stem for p in _seen)))
+    doc = yaml.safe_load(path.read_text()) or {}
+    unknown = set(doc) - {'shell', 'closed', 'extends', 'remove'} - set(KINDS)
+    if unknown:
+        raise ValueError('%s: unknown keys %s' % (path.name, sorted(unknown)))
+    models = _models(doc, path.name)
+    if doc.get('extends'):
+        parent = load(doc['extends'], layouts_dir, _seen + (path,))
+        removed = set(doc.get('remove') or [])
+        missing = removed - {m['name'] for m in parent.models}
+        if missing:
+            raise ValueError('%s: remove names models %s that %s does not have'
+                             % (path.name, sorted(missing), parent.name))
+        own = {m['name'] for m in models}
+        models = [m for m in parent.models if m['name'] not in removed | own] + models
+        shell = doc.get('shell') or parent.shell
+        closed = doc['closed'] if 'closed' in doc else parent.closed
+    else:
+        if doc.get('remove'):
+            raise ValueError('%s: remove needs extends' % path.name)
+        shell, closed = doc.get('shell'), doc.get('closed')
+    if not shell:
+        raise ValueError('%s: no shell' % path.name)
+    return Layout(name=path.stem, path=path, shell=str(shell), closed=closed, models=models)
+
+
+def _num(v):
+    s = ('%.6f' % v).rstrip('0').rstrip('.')
+    return '0' if s in ('', '-0') else s
+
+
+def include_xml(model, indent='    '):
+    """The <include> of one layout model."""
+    p = model['pose']
+    i = indent + '  '
+    return (f"{indent}<include>\n{i}<name>{model['name']}</name>\n{i}<uri>{model['uri']}</uri>\n"
+            f"{i}<static>{1 if model['static'] else 0}</static>\n"
+            f"{i}<pose>{' '.join(_num(p[k]) for k in POSE_FIELDS)}</pose>\n{indent}</include>\n")
+
+
+def expand_shell(layout, closed=None, xacro_args=None, shells_dir=None):
+    """The shell SDF text (xacro run with closed and xacro_args)."""
+    args = dict(xacro_args or {})
+    closed = layout.closed if closed is None else closed
+    if closed is not None:
+        args['closed'] = str(closed).lower()
+    cmd = ['xacro', str(layout.shell_path(shells_dir))] + ['%s:=%s' % kv for kv in args.items()]
+    return subprocess.run(cmd, capture_output=True, text=True, check=True, timeout=120).stdout
+
+
+def compose_sdf(layout, closed=None, xacro_args=None, shells_dir=None):
+    """The Gazebo world SDF text: the expanded shell plus one <include> per model, before </world>."""
+    if not isinstance(layout, Layout):
+        layout = load(layout)
+    shell = expand_shell(layout, closed, xacro_args, shells_dir)
+    end = shell.rfind('</world>')
+    if end < 0:
+        raise ValueError('%s has no </world>' % layout.shell_path(shells_dir))
+    models = ''.join(include_xml(m) for m in layout.models)
+    note = '    <!-- models of config/worlds/%s.yaml (ADR 0006) -->\n' % layout.name
+    return shell[:end] + note + models + '  ' + shell[end:]
