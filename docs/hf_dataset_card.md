@@ -21,36 +21,47 @@ worlds live in the GitHub repository, and `scripts/download_models.py` puts the 
 
 ## Layout
 
+Worlds are **layouts** (ADR 0006 of sobits_sim_worlds): a shell (walls, floor, doors, lights, physics) plus a YAML of
+the furniture and objects placed in it. The dataset holds the shells, the layouts and the models; a world file is
+composed from them after download (`scripts/download_sim_assets.py` does it, see Download). Shells can be shared:
+`precomp2025_arena` and `rcjo2025_arena` both use `rcjo2025_arena_infra`.
+
 ```
-usd/<world>.usda                 13 world variants (<world>_closed = 2.5 m walls + roof + room lights)
-usd/materials/textures/          textures shared by the world stages (relative paths)
-usd/models/<model>/<model>.usda  45 standalone furniture / object models
-mjcf/<world>/<world>.xml         one MJCF per world, assets in mjcf/<world>/assets/
-mjcf/models/<model>/<model>.xml  standalone models
-sdf/<world>.sdf                  xacro-expanded SDF the exports were generated from
-usd/robots/<robot>/<robot>.usd   robot wrapper stage (+ <robot>/ package dir: payloads/, Textures/)
+layouts/<world>.yaml                       the models of a world (flat: name, uri, pose, static / dynamic) and its shell
+usd/shells/<shell>.usda                    shell stage (<shell>_closed = 2.5 m walls + roof + room lights)
+usd/shells/materials/textures/             textures of the shell stages (relative paths)
+usd/models/<model>/<model>.usda            standalone furniture / object models (the layouts place these)
+mjcf/shells/<shell>/<shell>.xml            shell MJCF, assets in mjcf/shells/<shell>/assets/
+mjcf/models/<model>/<model>.xml            standalone models
+sdf/shells/<shell>.sdf                     xacro-expanded shell SDF the exports were generated from
+sdf/empty.sdf, usd/empty.usda, mjcf/empty/ the empty world (no layout)
+usd/robots/<robot>/<robot>.usd             robot wrapper stage (+ <robot>/ package dir: payloads/, Textures/)
 usd/robots/<robot>/<robot>_ros2_control.yaml   controller_manager config of the USD's ROS2_Control graph
-mjcf/robots/<robot>/<robot>.xml  robot MJCF
-robots/<robot>.json              robot provenance (see Robots)
-models/<model>/                  public Gazebo models: model.sdf, model.config, meshes (sources, not generated)
-models_attribution.md            origin, author and licence of each of those models
-MANIFEST.json                    date, source commits (sobits_sim_worlds, gz-usd, gz-mujoco), counts, robots
+mjcf/robots/<robot>/<robot>.xml            robot MJCF
+robots/<robot>.json                        robot provenance (see Robots)
+models/<model>/                            public Gazebo models: model.sdf, model.config, meshes (sources)
+models_attribution.md                      origin, author and licence of each model, including the external ones
+                                           (aws-robomaker MIT-0, WRC and YCB CC-BY-4.0) whose USD / MJCF are here
+MANIFEST.json                              date, source commits (sobits_sim_worlds, gz-usd, gz-mujoco), counts, robots
 ```
 
-Worlds: `precomp2025_arena`, `rcjo2025_arena`, `rcjo2026_arena`, `rcw2026_arena`, `empty` (+ `_closed` variants
-except `empty`).
+Worlds: `precomp2025_arena`, `rcjo2025_arena`, `rcjo2026_arena`, `rcw2026_arena`, `pnp_challenge`, `doing_laundry`
+(+ `_closed` variants where the shell has one), `empty`. Releases up to v0.5.7 hold full world files
+(`usd/<world>.usda`, `mjcf/<world>/`, `sdf/<world>.sdf`) instead: pin such a revision for them.
 
 ## Download
 
 ```bash
-pip install huggingface_hub
-# everything
+# from a sobits_sim_worlds checkout: downloads the layouts, their shells and models, and composes the worlds into
+# export/usd/<world>.usda, export/mjcf/<world>/<world>.xml and export/sdf/<world>.sdf
+python3 scripts/download_sim_assets.py --formats usd,mjcf,sdf
+python3 scripts/download_sim_assets.py --worlds rcw2026_arena --formats usd --dest export   # one world
+# the raw files only (no composed worlds)
 hf download team-sobits/sobits_sim_assets --repo-type dataset --local-dir export
-# one world, one model, USD only (from a sobits_sim_worlds checkout)
-python3 scripts/download_sim_assets.py --worlds rcw2026_arena --models rcw26_shelf --formats usd --dest export
 ```
 
-Pin a version with `--revision v0.1.0`. Private repos need `hf auth login` or `HF_TOKEN`.
+Pin a version with `--revision <tag>`. Private repos need `hf auth login` or `HF_TOKEN`. The sobits_sim_worlds
+launches compose the worlds themselves when they start.
 
 ## Use in Isaac Sim
 
@@ -58,7 +69,7 @@ Pin a version with `--revision v0.1.0`. Private repos need `hf auth login` or `H
 from isaacsim import SimulationApp
 app = SimulationApp({"headless": True})
 import omni.usd
-omni.usd.get_context().open_stage("export/usd/rcw2026_arena.usda")   # has /<world>/physics
+omni.usd.get_context().open_stage("export/usd/rcw2026_arena.usda")   # composed; has /<world>/physics
 ```
 
 Each stage is Z-up, 1 m units, has a `defaultPrim` and a `UsdPhysicsScene`, so it can also be
@@ -73,7 +84,7 @@ IMU, Isaac Lab) is active. Keep it when you edit the worlds, or use CPU dynamics
 
 ```python
 import mujoco
-m = mujoco.MjModel.from_xml_path("export/mjcf/rcw2026_arena/rcw2026_arena.xml")
+m = mujoco.MjModel.from_xml_path("export/mjcf/rcw2026_arena/rcw2026_arena.xml")   # composed
 ```
 
 Files use quaternions (no `compiler eulerseq`), so they compose with robot MJCFs via `<include>`;
