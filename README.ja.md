@@ -376,7 +376,7 @@ placement_areas:
 
 ```sh
 $ ros2 launch sobits_sim_worlds random_world.launch.py \
-    base_world:=/home/rg-station-03/colcon_ws/src/sobits_sim_worlds/worlds/rcjo2025_arena.world.xacro \
+    base_world:=rcjo2025_arena \
     placement_config:=/home/rg-station-03/colcon_ws/src/sobits_sim_worlds/config/scenes/rcjo2025_arena.yaml \
     object_count:=20 \
     human_count:=2
