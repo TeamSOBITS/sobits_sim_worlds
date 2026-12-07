@@ -11,6 +11,8 @@ python, the IsaacLab venv and the sdf2mjcf venv alike. All paths are relative to
   mjcf/models/<model>/<model>.xml     single-model MJCF
   mjcf/robots/<robot>/<robot>.xml     robot MJCF
   robots/<robot>.json                 robot provenance
+  sdf|usd|mjcf/shells/...             world shells (shell_file; usd/shells/materials/ their textures, ADR 0006)
+  layouts/<world>.yaml                world layout, extends resolved (the worlds are composed from these)
   MANIFEST.json, README.md            dataset manifest and card
   simready/                           local cache of SimReady assets (importers.simready), never published
   toxsam/                             local cache of ToxSam models (importers.toxsam), never published
@@ -36,6 +38,10 @@ MODEL_REPOS = {'public': REPO_ID, 'private': PRIVATE_REPO_ID}
 MODEL_ATTRIBUTION = 'models_attribution.md'
 # Worlds published only to the private dataset (closed variants included): publish_sim_assets.py --private-worlds.
 PRIVATE_WORLDS = ('rcjo2026_data_collection', 'rcw2026_data_collection')
+# Worlds published to neither dataset: they place private models (the user, 2026-12-08).
+UNPUBLISHED_WORLDS = ('rcw2026_hri', 'restaurant')
+# World layouts in the export and the datasets, extends resolved (ADR 0006): layouts/<world>.yaml.
+LAYOUTS = 'layouts'
 # Local backups: never uploaded to either dataset.
 BACKUPS = ('*.bak*', 'bak_*/*', '*/bak_*/*')
 # SimReady cache (ADR 0004: fetched from nvidia/simready-assets on demand, never re-hosted): never uploaded.
@@ -62,6 +68,16 @@ def shell_dir(fmt, shell):
 def shell_file(fmt, shell):
     ext = {'usd': '.usda', 'mjcf': '.xml', 'sdf': '.sdf'}[fmt]
     return shell_dir(fmt, shell) / (shell + ext)
+
+
+def shell_patterns(fmt, shell):
+    """Dataset patterns of one exported shell in fmt (USD textures: publish_sim_assets.usd_shell_textures)."""
+    return {'usd': [shell_file('usd', shell).as_posix()], 'mjcf': ['%s/*' % shell_dir('mjcf', shell).as_posix()],
+            'sdf': [shell_file('sdf', shell).as_posix()]}[fmt]
+
+
+def layout_file(world):
+    return Path(LAYOUTS) / (world + '.yaml')
 
 
 def model_file(fmt, model):
