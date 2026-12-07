@@ -131,9 +131,9 @@ def common_arguments(sim, robot):
             description='No GUI (gz: headless rendering, mujoco: no Simulate window)'))
     if sim == 'gz':
         args.append(DeclareLaunchArgument(
-            'gz_server_node', default_value='true',
-            description='Run ros_gz_sim gzserver, which also serves simulation_interfaces under /gzserver '
-                        '(SceneClient, world_reset_node); false: plain gz sim'))
+            'paused', default_value='false',
+            description='Pause the simulation once gzserver answers (simulation_interfaces; '
+                        'sobits_sim_worlds sim_state.py play resumes it)'))
         args.append(DeclareLaunchArgument(
             'world_args', default_value='',
             description='More xacro args for the world, space separated name:=value '
@@ -413,8 +413,8 @@ def frozen_description(full_urdf, robot_description):
 
 
 def gz_minimal(robot):
-    """Gazebo: the world through world.launch.py (world resolution, xacro expansion, GZ_SIM_RESOURCE_PATH,
-    /world/<name>/* services), the /clock and /tf bridge, then robot.launch.py."""
+    """Gazebo: the world through world.launch.py (world resolution, xacro expansion, GZ_SIM_RESOURCE_PATH, ros_gz_sim
+    gzserver serving simulation_interfaces under /gzserver), the /clock and /tf bridge, then robot.launch.py."""
     def setup(context):
         world = arg(context, 'world_model')
         if world == 'empty' and hasattr(robot, 'EMPTY_WORLD'):
@@ -425,7 +425,7 @@ def gz_minimal(robot):
                 'world': world,
                 'closed': arg(context, 'world_closed'),
                 'headless': arg(context, 'headless'),
-                'server_node': arg(context, 'gz_server_node'),
+                'paused': arg(context, 'paused'),
                 'world_args': arg(context, 'world_args'),
             }),
             Node(package='ros_gz_bridge', executable='parameter_bridge', output='screen',

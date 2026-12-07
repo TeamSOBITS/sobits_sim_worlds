@@ -2,7 +2,7 @@
 """Spawn / move / replace / remove / reset two models in a running simulator through SceneClient (ADR 0002) and
 print a PASS / FAIL table; exits non-zero on a failure.
 
-  python3 scripts/scene_demo.py --sim gz --at -5 1.5        # Gazebo: world.launch.py server_node:=true
+  python3 scripts/scene_demo.py --sim gz --at -5 1.5        # Gazebo: world.launch.py (gzserver)
   python3 scripts/scene_demo.py --sim isaac --at -5 1.5     # Isaac Sim with simulation_interfaces (isaac_sim.sh)
   python3 scripts/scene_demo.py --sim mujoco --at -5 1.5    # mujoco_minimal sim_server:=true with A and B pooled:
       scene_objects:="demo_trash_box=trash_box demo_rcw26_cushion=rcw26_cushion" (entities are demo_<model>)

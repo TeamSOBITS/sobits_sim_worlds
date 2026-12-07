@@ -161,7 +161,7 @@ ros2 launch sobit_light_bringup sim_minimal.launch.py simulator:=gz     world_mo
 
 ### 固定Worldを起動
 
-[world.launch.py](launch/world.launch.py)を`world`引数付きで起動する：[このフォルダ](worlds/)のワールド名（例：`rcw2026_arena`），`wrs`，`small_house`，または絶対パス．xacroの展開，`GZ_SIM_RESOURCE_PATH`の設定（`~/.bashrc`の行は不要），`/world/<name>/{control,create,remove,set_pose}`サービスのbridgeを行う．
+[world.launch.py](launch/world.launch.py)を`world`引数付きで起動する：[このフォルダ](worlds/)のワールド名（例：`rcw2026_arena`），`wrs`，`small_house`，または絶対パス．xacroの展開，`GZ_SIM_RESOURCE_PATH`の設定（`~/.bashrc`の行は不要）を行い，ros_gz_simの`gzserver`でワールドを実行する．`gzserver`は[simulation_interfaces](https://github.com/ros-simulation/simulation_interfaces)を`/gzserver`以下で提供する（spawn，delete，エンティティ状態，一時停止，リセット；`sobits_sim_worlds.sim_control.SceneClient`を参照）．`headless:=true`でなければGUIは`gz sim -g`で接続する．`paused:=true`で起動後に一時停止する（再開は`ros2 run sobits_sim_worlds sim_state.py play`）．
 
 ```sh
 $ ros2 launch sobits_sim_worlds world.launch.py world:=rcw2026_arena closed:=true
@@ -188,6 +188,7 @@ SOBITSのロボット（sobit_home，sobit_light，sobit_pro）の`sim_minimal`�
 | `world_args` | （空） | Gazeboのみ：Worldへの追加xacro引数（`name:=value ...`） |
 | `robot_coords_x/y/z/Y` | `-6.0` / `1.5` / ロボット毎 / `0.0` | 出現位置 |
 | `headless` | `false` | Gazebo / MuJoCoをGUIなしで起動 |
+| `paused` | `false` | Gazeboのみ：gzserver起動後に一時停止 |
 | `asset_root`，`robot_usd`，`spawn_only`，`wait_timeout` | | Isaac / MuJoCoのアセットとランナー |
 | `enable_viz` | （空） | `rerun`，`rviz`，`foxglove` |
 | `enable_tf_prefix` | ロボット毎 | TFフレームに`<robot_name>/`を付ける |
@@ -322,7 +323,7 @@ $ ros2 param set /random_world_manager seed ""
 > `ros2 launch sobit_home_bringup gz_minimal.launch.py`と`ros2 launch sobits_sim_worlds random_world.launch.py`は，どちらもGazeboを起動するため，同じシミュレーションに対して同時に使わないこと．
 
 > [!NOTE]
-> ロボットのbringupは`world.launch.py`経由でワールドを読み込み，`/world/<world_name>/create`，`/remove`，`/control`のbridgeは既に含まれている．同じ機能を使うには，起動中のGazeboに対して`random_world_manager.py`を追加するだけでよい．
+> ロボットのbringupは`world.launch.py`経由でワールドを読み込み，その`gzserver`が`random_world_manager.py`の使うsimulation_interfacesのサービスを既に提供している．同じ機能を使うには，起動中のGazeboに対して`random_world_manager.py`を追加するだけでよい．
 
 <p align="right">(<a href="#readme-top">上に戻る</a>)</p>
 

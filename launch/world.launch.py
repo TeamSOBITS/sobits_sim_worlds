@@ -1,7 +1,12 @@
-"""Load a Gazebo world: resolve the file, expand xacro, run gz sim.
+"""Load a Gazebo world: resolve the file, expand xacro, run it in ros_gz_sim gzserver.
 
-Other packages should include this rather than re-deriving world paths and gz
-arguments (see sobit_home_bringup/launch/include/gz_minimal.launch.py, the Gazebo backend of sim_minimal.launch.py).
+gzserver also serves simulation_interfaces under /gzserver (spawn / delete / entity state / pause / reset; see
+sobits_sim_worlds.sim_control.SceneClient). The GUI attaches with gz sim -g unless headless. Gazebo's own
+gz-transport services (/world/<name>/create, remove, set_pose, control) stay available to gz tools; they are not
+bridged to ROS.
+
+Other packages should include this rather than re-deriving world paths
+(see sobit_home_bringup/launch/include/gz_minimal.launch.py, the Gazebo backend of sim_minimal.launch.py).
 """
 
 from launch import LaunchDescription
@@ -12,15 +17,13 @@ from launch.actions import OpaqueFunction
 from launch.actions import SetEnvironmentVariable
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
-from launch_ros.actions import Node
-from ament_index_python.packages import get_package_share_directory
+from ament_index_python.packages import get_package_prefix, get_package_share_directory
 import os
 
 from sobits_sim_worlds.launch_utils import (
     EXTERNAL_WORLDS,
     build_gz_resource_path,
     expand_world,
-    gz_world_name,
     is_true,
     known_worlds,
     parse_xacro_args,
@@ -62,35 +65,15 @@ def generate_launch_description():
             'headless',
             default_value='false',
             description=(
-                'Run Gazebo headless (--headless-rendering -s): server only, '
-                'no GUI window. Saves GPU memory when nothing needs to be '
-                'displayed.'
+                'No GUI: gz sim -g is not started. Sensors still render (headless when there is no display).'
             ),
         ),
         DeclareLaunchArgument(
-            'gz_args_extra',
-            default_value='-r -v 4',
-            description=(
-                'Extra gz sim flags, placed after the headless flags and '
-                'before the world path in gz_args.'
-            ),
-        ),
-        DeclareLaunchArgument(
-            'server_node',
+            'paused',
             default_value='false',
             description=(
-                'Run the server as ros_gz_sim gzserver (gz_server.launch.py) instead of gz sim: '
-                'it also serves simulation_interfaces (get/set_entity_state, spawn_entity, ...). '
-                'gz_args_extra is not used; the GUI attaches with gz sim -g unless headless.'
-            ),
-        ),
-        DeclareLaunchArgument(
-            'bridge_world_services',
-            default_value='true',
-            description=(
-                'Bridge /world/<name>/{control,create,remove,set_pose}. The '
-                'world name is read from the world file, so callers need not '
-                'resolve it themselves.'
+                'Pause the simulation once gzserver answers (simulation_interfaces set_simulation_state; '
+                'play with scripts/sim_state.py play). The first physics steps run before the pause.'
             ),
         ),
         SetEnvironmentVariable(
@@ -105,61 +88,26 @@ def generate_launch_description():
 def _launch_setup(context, *args, **kwargs):
     world = LaunchConfiguration('world').perform(context)
     closed = LaunchConfiguration('closed').perform(context)
-    headless = LaunchConfiguration('headless').perform(context)
-    gz_args_extra = LaunchConfiguration('gz_args_extra').perform(context)
-    bridge_services = LaunchConfiguration(
-        'bridge_world_services').perform(context)
-
+    headless = is_true(LaunchConfiguration('headless').perform(context))
+    paused = is_true(LaunchConfiguration('paused').perform(context))
     closed = 'true' if is_true(closed) else 'false'
 
     world_file = resolve_world_path(world)
-    # Read the name from the original file: it is a literal, so expansion
-    # cannot change it, and the original exists even if expansion fell back.
-    world_name = gz_world_name(world_file)
-
     # Expand xacro so macro-generated models actually spawn. No-op for plain
     # .sdf/.world; falls back to world_file if xacro is unavailable.
     xacro_args = {'closed': closed,
                   **parse_xacro_args(LaunchConfiguration('world_args').perform(context))}
     world_file = expand_world(world_file, xacro_args)
 
-    # --headless-rendering needs -s (server only) alongside it, and both must
-    # precede the world path.
-    headless_flags = '--headless-rendering -s' if is_true(headless) else ''
-
-    gz_args = ' '.join(
-        part for part in (headless_flags, gz_args_extra, world_file) if part)
-
-    if is_true(LaunchConfiguration('server_node').perform(context)):
-        actions = [IncludeLaunchDescription(
-            PythonLaunchDescriptionSource([os.path.join(
-                get_package_share_directory('ros_gz_sim'), 'launch', 'gz_server.launch.py')]),
-            launch_arguments=[('world_sdf_file', world_file)],
-        )]
-        if not is_true(headless):
-            actions.append(ExecuteProcess(cmd=['gz', 'sim', '-g'], output='screen'))
-    else:
-        actions = [
-            IncludeLaunchDescription(
-                PythonLaunchDescriptionSource([os.path.join(
-                    get_package_share_directory('ros_gz_sim'),
-                    'launch', 'gz_sim.launch.py')]),
-                launch_arguments=[('gz_args', gz_args)],
-            )
-        ]
-
-    if is_true(bridge_services):
-        actions.append(Node(
-            package='ros_gz_bridge',
-            executable='parameter_bridge',
-            name='world_services_bridge',
-            output='screen',
-            arguments=[
-                f'/world/{world_name}/control@ros_gz_interfaces/srv/ControlWorld',
-                f'/world/{world_name}/create@ros_gz_interfaces/srv/SpawnEntity',
-                f'/world/{world_name}/remove@ros_gz_interfaces/srv/DeleteEntity',
-                f'/world/{world_name}/set_pose@ros_gz_interfaces/srv/SetEntityPose',
-            ],
-        ))
-
+    # gzserver has no --headless-rendering: without a display, Ogre2 falls back to headless (EGL) by itself.
+    actions = [IncludeLaunchDescription(
+        PythonLaunchDescriptionSource([os.path.join(
+            get_package_share_directory('ros_gz_sim'), 'launch', 'gz_server.launch.py')]),
+        launch_arguments=[('world_sdf_file', world_file)],
+    )]
+    if not headless:
+        actions.append(ExecuteProcess(cmd=['gz', 'sim', '-g'], output='screen'))
+    if paused:
+        script = os.path.join(get_package_prefix('sobits_sim_worlds'), 'lib', 'sobits_sim_worlds', 'sim_state.py')
+        actions.append(ExecuteProcess(cmd=[script, 'pause', '--sim', 'gz'], output='screen'))
     return actions

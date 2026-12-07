@@ -162,7 +162,7 @@ First prepare the following environment, then proceed to the installation step.
 
 ### Launch a Fixed World
 
-Launch [world.launch.py](launch/world.launch.py) with the `world` argument: a world name from [this folder](worlds/) (e.g. `rcw2026_arena`), `wrs`, `small_house`, or an absolute path. It expands xacro, sets `GZ_SIM_RESOURCE_PATH` (no `~/.bashrc` line needed) and bridges the `/world/<name>/{control,create,remove,set_pose}` services.
+Launch [world.launch.py](launch/world.launch.py) with the `world` argument: a world name from [this folder](worlds/) (e.g. `rcw2026_arena`), `wrs`, `small_house`, or an absolute path. It expands xacro, sets `GZ_SIM_RESOURCE_PATH` (no `~/.bashrc` line needed) and runs the world in ros_gz_sim `gzserver`, which serves [simulation_interfaces](https://github.com/ros-simulation/simulation_interfaces) under `/gzserver` (spawn, delete, entity state, pause, reset; see `sobits_sim_worlds.sim_control.SceneClient`). The GUI attaches with `gz sim -g` unless `headless:=true`; `paused:=true` pauses the world once it is up (`ros2 run sobits_sim_worlds sim_state.py play` resumes it).
 
 ```sh
 $ ros2 launch sobits_sim_worlds world.launch.py world:=rcw2026_arena closed:=true
@@ -189,6 +189,7 @@ The SOBITS robots (sobit_home, sobit_light, sobit_pro) build their `sim_minimal`
 | `world_args` | (empty) | Gazebo only: more xacro args for the world (`name:=value ...`) |
 | `robot_coords_x/y/z/Y` | `-6.0` / `1.5` / robot / `0.0` | Spawn pose |
 | `headless` | `false` | Gazebo / MuJoCo without GUI |
+| `paused` | `false` | Gazebo only: pause once gzserver is up |
 | `asset_root`, `robot_usd`, `spawn_only`, `wait_timeout` | | Isaac / MuJoCo assets and runner |
 | `enable_viz` | (empty) | `rerun`, `rviz` or `foxglove` |
 | `enable_tf_prefix` | robot | Prefix TF frames with `<robot_name>/` |
@@ -323,7 +324,7 @@ Main runtime parameters:
 > `ros2 launch sobit_home_bringup gz_minimal.launch.py` and `ros2 launch sobits_sim_worlds random_world.launch.py` both start Gazebo, so do not use them on the same simulation at the same time.
 
 > [!NOTE]
-> The robot bringups load their world through `world.launch.py`, which already bridges `/world/<world_name>/create`, `/remove` and `/control`; to use the same feature there, only `random_world_manager.py` needs to be added against the running Gazebo.
+> The robot bringups load their world through `world.launch.py`, whose `gzserver` already serves the simulation_interfaces services `random_world_manager.py` uses; to use the same feature there, only `random_world_manager.py` needs to be added against the running Gazebo.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
