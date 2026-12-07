@@ -190,11 +190,13 @@ def expand_shell(layout, closed=None, xacro_args=None, shells_dir=None):
     return subprocess.run(cmd, capture_output=True, text=True, check=True, timeout=120).stdout
 
 
-def compose_sdf(layout, closed=None, xacro_args=None, shells_dir=None):
-    """The Gazebo world SDF text: the expanded shell plus one <include> per model, before </world>."""
+def compose_sdf(layout, closed=None, xacro_args=None, shells_dir=None, shell=None):
+    """The Gazebo world SDF text: the expanded shell plus one <include> per model, before </world>.
+    shell: the expanded shell's text (an exported sdf/shells/<shell>.sdf) instead of expanding the xacro."""
     if not isinstance(layout, Layout):
         layout = load(layout)
-    shell = expand_shell(layout, closed, xacro_args, shells_dir)
+    if shell is None:
+        shell = expand_shell(layout, closed, xacro_args, shells_dir)
     end = shell.rfind('</world>')
     if end < 0:
         raise ValueError('%s has no </world>' % layout.shell_path(shells_dir))

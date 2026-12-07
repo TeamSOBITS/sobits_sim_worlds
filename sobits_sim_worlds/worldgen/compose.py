@@ -5,7 +5,8 @@
 
 The root holds the exported shells (<fmt>/shells/, assets.layout.shell_file) and models (<fmt>/models/); the world is
 written where a full world export was (assets.layout.world_file), so everything that reads the export keeps working.
-SDF needs no export: the shell xacro is expanded from the package (layout.compose_sdf).
+SDF needs no export: the shell xacro is expanded from the package (layout.compose_sdf), or with sdf_export the
+exported shell under root is used (a download without ROS / xacro).
 """
 import os
 from pathlib import Path
@@ -19,9 +20,9 @@ def shell_path(fmt, lay, closed, root):
     return Path(root) / assets.shell_file(fmt, layout.variant(lay, closed)[2])
 
 
-def world(fmt, lay, closed=False, root=None, xacro_args=None, out=None):
+def world(fmt, lay, closed=False, root=None, xacro_args=None, out=None, sdf_export=False):
     """Write the composed world of fmt ('sdf', 'usd' or 'mjcf'); returns its path (default: assets.world_file
-    under root). Raises FileNotFoundError when the shell of usd / mjcf was not exported under root."""
+    under root). Raises FileNotFoundError when the shell of usd / mjcf (or sdf with sdf_export) is not under root."""
     if not isinstance(lay, layout.Layout):
         lay = layout.load(lay)
     closed, tag, _ = layout.variant(lay, closed)
@@ -32,13 +33,15 @@ def world(fmt, lay, closed=False, root=None, xacro_args=None, out=None):
     # workers) compose the same world at once, and a reader must never see a half-written file
     tmp = out.with_name('.%s.%d.tmp%s' % (out.stem, os.getpid(), out.suffix))
     try:
-        if fmt == 'sdf':
-            tmp.write_text(layout.compose_sdf(lay, closed, xacro_args))
-        else:
-            shell = shell_path(fmt, lay, closed, root)
+        shell = shell_path(fmt, lay, closed, root)
+        if fmt != 'sdf' or sdf_export:
             if not shell.is_file():
                 raise FileNotFoundError('shell of world %s not exported: %s (export_sim_formats.py --worlds %s, or '
                                         'download_sim_assets)' % (tag, shell, lay.name))
+        if fmt == 'sdf':
+            text = shell.read_text() if sdf_export else None
+            tmp.write_text(layout.compose_sdf(lay, closed, xacro_args, shell=text))
+        else:
             models_dir = root / fmt / 'models'
             if fmt == 'usd':
                 from sobits_sim_worlds.worldgen import usd_world

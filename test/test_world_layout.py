@@ -274,6 +274,12 @@ def test_compose_world_from_root(tmp_path):
     assert names == {'wall', 'c'}
     assert not [p for p in out.parent.iterdir() if p.name.startswith('.')]  # no temp file left
     assert compose.model_uris([lay]) == ['chair'] and compose.missing_models('usd', ['chair'], root) == ['chair']
+    with pytest.raises(FileNotFoundError, match='not exported'):  # sdf from the export (a download): its shell
+        compose.world('sdf', lay, False, root, sdf_export=True)
+    write(root / 'sdf' / 'shells', 'rcw2026_arena.sdf', '<sdf version="1.10"><world name="s"/>\n</world></sdf>'
+          .replace('/>\n</world>', '>\n</world>'))
+    world = ET.parse(compose.world('sdf', lay, False, root, sdf_export=True)).getroot().find('world')
+    assert [i.findtext('uri') for i in world.findall('include')] == ['model://chair']
 
 
 @pytest.mark.skipif(shutil.which('xacro') is None, reason='needs xacro')
