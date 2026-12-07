@@ -5,7 +5,8 @@ Expands each world xacro to SDF, then runs sdf2usd / sdf2mjcf as
 subprocesses (binaries from env SDF2USD_BIN / SDF2MJCF_BIN). If env
 USD_PATH is set, $USD_PATH/lib is prepended to LD_LIBRARY_PATH for sdf2usd
 (e.g. USD_PATH=/opt/openusd-25.05). sdf2mjcf gets --use-quat,
---plane-as-box and --convex-decomposition (CoACD) unless disabled.
+--plane-as-box and --convex-decomposition (CoACD) unless disabled, and
+--max-hull-vertices 64 (export.MJCF_MAX_HULL_VERTICES).
 
 Usage:
   USD_PATH=/opt/openusd-25.05 \\
@@ -31,6 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the sobits_sim_w
 from sobits_sim_worlds.assets import fuel, layout, sdf_models  # noqa: E402
 from sobits_sim_worlds.launch_utils import expand_world, known_worlds, resolve_world_path, world_stem  # noqa: E402
 from sobits_sim_worlds.assets.sdf_models import model_roots, resolve_uri  # noqa: E402
+from sobits_sim_worlds.export import MJCF_MAX_HULL_VERTICES  # noqa: E402
 
 PKG = layout.PKG
 FORMATS = layout.CONVERTED
@@ -108,6 +110,8 @@ def converter_cmd(fmt, paths, src, dst, args):
             cmd += ['--coacd-threshold', str(args.coacd_threshold)]
         if args.mesh_inertia_shell:
             cmd.append('--mesh-inertia-shell')
+        if args.max_hull_vertices:
+            cmd += ['--max-hull-vertices', str(args.max_hull_vertices)]
     for p in paths:
         cmd += ['--model-path', str(p)]
     return cmd + [str(src), str(dst)]
@@ -269,6 +273,8 @@ def parse_args(argv):
                     'sdf2mjcf')
     ap.add_argument('--coacd-threshold', type=float, metavar='F',
                     help='forward --coacd-threshold F to sdf2mjcf')
+    ap.add_argument('--max-hull-vertices', type=int, default=MJCF_MAX_HULL_VERTICES, metavar='N',
+                    help='forward --max-hull-vertices N to sdf2mjcf (default %(default)s; 0: no limit)')
     ap.add_argument('--out', type=Path, default=layout.EXPORT_DIR)
     ap.add_argument('--dry-run', action='store_true',
                     help='print converter commands; only expand xacro')

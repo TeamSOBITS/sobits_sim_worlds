@@ -35,6 +35,7 @@ import numpy as np
 
 from sobits_sim_worlds.assets import mass_properties as mp
 from sobits_sim_worlds.assets.model_inertia import inertial_xml
+from sobits_sim_worlds.export import MJCF_MAX_HULL_VERTICES
 from sobits_sim_worlds.importers import toxsam
 
 INDEX_REPO = 'ToxSam/open-source-3D-assets'
@@ -324,7 +325,8 @@ def convert_mjcf(out, name):
     convex already, so its convex decomposition keeps one hull per part."""
     xml = out / (name + '.xml')
     shutil.rmtree(out / 'assets', ignore_errors=True)
-    _run([_tool('SDF2MJCF_BIN', 'sdf2mjcf'), '--use-quat', '--convex-decomposition', 'model.sdf', xml.name], out)
+    _run([_tool('SDF2MJCF_BIN', 'sdf2mjcf'), '--use-quat', '--convex-decomposition', '--max-hull-vertices',
+          str(MJCF_MAX_HULL_VERTICES), 'model.sdf', xml.name], out)
     return xml
 
 

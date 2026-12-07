@@ -23,6 +23,7 @@ from pxr import Gf, Sdf, Usd, UsdGeom, UsdPhysics
 
 from sobits_sim_worlds.importers import simready
 from sobits_sim_worlds.assets import mass_properties
+from sobits_sim_worlds.export import MJCF_MAX_HULL_VERTICES
 from sobits_sim_worlds.importers import simready_inertia as inertia
 from sobits_sim_worlds.importers.sim_checks import check_mjcf, check_sdf
 
@@ -228,7 +229,7 @@ def convert_mjcf(out, asset, sdf_path, threshold=COACD_THRESHOLD):
     xml = out / (asset + '.xml')
     shutil.rmtree(out / 'assets', ignore_errors=True)
     _run([_tool('SDF2MJCF_BIN', 'sdf2mjcf'), '--use-quat', '--convex-decomposition', '--coacd-threshold',
-          str(threshold), sdf_path.name, xml.name], out)
+          str(threshold), '--max-hull-vertices', str(MJCF_MAX_HULL_VERTICES), sdf_path.name, xml.name], out)
     return xml
 
 
