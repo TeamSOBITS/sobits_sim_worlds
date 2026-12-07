@@ -562,6 +562,34 @@ python3 scripts/download_sim_assets.py --formats usd,mjcf --robots sobit_home
 | IsaacLab venv | `postprocess_usd.py`，`validate_usd.py`，`import_robot_assets.py`（およびurdf2usd_rosのIsaacランナー） | `pxr`（Isaac Sim 6.1）．任意で`newton`，`warp-lang` |
 | MuJoCoを入れた任意のvenv | `validate_mjcf.py` | `mujoco`，`numpy`，`imageio` |
 | 変換器 | `export_sim_formats.py` | `sdf2usd`（gz-usd，`SDF2USD_BIN`），`sdf2mjcf`（CoACD付きgz-mujoco，`SDF2MJCF_BIN`） |
+| SimReady venv | `import_simready.py`（初回使用時に`SceneClient` / `mujoco.scene`からも実行） | `usd-core`，`trimesh`，`scipy`，`coacd`，`mujoco`，`huggingface_hub`．`SOBITS_SIMREADY_PYTHON`（既定`~/venvs/simready/bin/python`） |
+
+## NVIDIA SimReadyアセット
+
+[nvidia/simready-assets](https://huggingface.co/datasets/nvidia/simready-assets)（CC-BY-4.0）の家庭用品は，
+シーンや`SceneClient.spawn`のuriに`simready://<asset>`（別リビジョンは`simready://<asset>@<revision>`）と書けば
+3つのシミュレータすべてで使える（[ADR 0004](docs/adr/0004-simready-assets.md)）．初回使用時に固定リビジョンで
+`export/simready/`（`SOBITS_SIMREADY_ROOT`）にダウンロード・変換され，このディレクトリは公開されない．
+
+| シミュレータ | ファイル | 方法 |
+| ------------- | ------------- | ------------- |
+| Isaac Sim | `<asset>/<asset>.usda` | PhysXバリアントを有効にしてパッケージを参照 |
+| MuJoCo | `<asset>/<asset>.xml` | 自由剛体1つ．`scene_objects:="mug=simready://dishware_mug_a01"`でプールに追加 |
+| Gazebo | `<asset>/model.sdf` | リンク1つ．ファイルからスポーン |
+
+アセットの姿勢はどのシミュレータでも剛体フレーム（アセットによっては底面から数cm上：`<asset>/simready.json`の
+`body_offset`）．MuJoCo・Gazeboの衝突形状は凸包，凹形状（カップ，ボウル，トレイ）はCoACD分解．質量と摩擦はパッケージの値．
+
+```sh
+# 変換用venv（ROSコンテナ内で1回）
+$ python3 -m venv ~/venvs/simready && ~/venvs/simready/bin/pip install usd-core trimesh scipy coacd mujoco huggingface_hub
+# 事前取得（任意．オフライン環境向け）
+$ ~/venvs/simready/bin/python scripts/import_simready.py dishware_mug_a01 kitchenware_tray_a01
+```
+
+`config/scenes/simready_demo.yaml`は`rcw2026_arena`のランドリーデスクに5つを置く．シーンで使うアセットには
+`config/simready_assets.yaml`にクレジットが必要（`check_model_assets.py`が確認）．変換できないシミュレータがある
+アセットは`simulators`を減らして載せる（理由は`simready.json`）．
 
 ## Isaac Sim
 

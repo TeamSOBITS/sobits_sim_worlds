@@ -575,6 +575,36 @@ The export tools are not needed to run the worlds and use three Python environme
 | IsaacLab venv | `postprocess_usd.py`, `validate_usd.py`, `import_robot_assets.py` (and the urdf2usd_ros Isaac runner) | `pxr` (Isaac Sim 6.1); optional `newton`, `warp-lang` |
 | any venv with MuJoCo | `validate_mjcf.py` | `mujoco`, `numpy`, `imageio` |
 | converters | `export_sim_formats.py` | `sdf2usd` (gz-usd, `SDF2USD_BIN`), `sdf2mjcf` (gz-mujoco with CoACD, `SDF2MJCF_BIN`) |
+| SimReady venv | `import_simready.py` (also run by `SceneClient` / `mujoco.scene` on first use) | `usd-core`, `trimesh`, `scipy`, `coacd`, `mujoco`, `huggingface_hub`; `SOBITS_SIMREADY_PYTHON` (default `~/venvs/simready/bin/python`) |
+
+## NVIDIA SimReady Assets
+
+Household props from [nvidia/simready-assets](https://huggingface.co/datasets/nvidia/simready-assets) (CC-BY-4.0)
+can be used in all three simulators by naming them `simready://<asset>` (`simready://<asset>@<revision>` pins
+another dataset revision) wherever a scene or a `SceneClient.spawn` takes a uri
+([ADR 0004](docs/adr/0004-simready-assets.md)). An asset is downloaded on first use at the pinned revision into
+`export/simready/` (`SOBITS_SIMREADY_ROOT`), which is never published, and converted there:
+
+| Simulator | File | How |
+| ------------- | ------------- | ------------- |
+| Isaac Sim | `<asset>/<asset>.usda` | references the package with its PhysX variant enabled |
+| MuJoCo | `<asset>/<asset>.xml` | one free body; pooled with `scene_objects:="mug=simready://dishware_mug_a01"` |
+| Gazebo | `<asset>/model.sdf` | one link; spawned from the file |
+
+An asset's pose is its rigid body frame in every simulator (SimReady puts that body a few cm above the asset's
+bottom for some assets: see `body_offset` in `<asset>/simready.json`). Colliders for MuJoCo and Gazebo are the convex
+hull, or a CoACD decomposition for concave assets (cups, bowls, trays). Mass and friction come from the package.
+
+```sh
+# one-time importer venv (in the ROS container)
+$ python3 -m venv ~/venvs/simready && ~/venvs/simready/bin/pip install usd-core trimesh scipy coacd mujoco huggingface_hub
+# pre-fetch (optional; offline machines)
+$ ~/venvs/simready/bin/python scripts/import_simready.py dishware_mug_a01 kitchenware_tray_a01
+```
+
+`config/scenes/simready_demo.yaml` puts five of them on the laundry desk of `rcw2026_arena`. Every asset a scene
+uses needs a credit entry in `config/simready_assets.yaml` (`check_model_assets.py` checks it); an asset that does
+not convert for a simulator is listed there with fewer `simulators` (`simready.json` says why).
 
 ## Isaac Sim
 

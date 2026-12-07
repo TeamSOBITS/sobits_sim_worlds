@@ -14,3 +14,7 @@ imageio
 # Use the IsaacLab venv (Isaac Sim 6.1); do not add usd-core there, it shadows Isaac's pxr.
 # Outside it, `pip install usd-core` provides pxr for postprocess/validate.
 # Optional: newton + warp-lang (validate_usd.py Newton load check), defusedxml (import_robot_assets.py).
+
+# import_simready.py (SimReady assets, ADR 0004): its own venv, ~/venvs/simready (usd-core must not go into the IsaacLab
+# venv). SceneClient / mujoco.scene call it through SOBITS_SIMREADY_PYTHON.
+# usd-core trimesh scipy coacd mujoco huggingface_hub
