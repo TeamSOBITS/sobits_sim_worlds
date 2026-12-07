@@ -1,0 +1,70 @@
+# ADR 0003: one scene spec, and the reset randomizer as a library
+
+Status: accepted (2026-12-07), project `sim-worlds` milestone M3
+
+## Context
+
+Two scene descriptions exist today:
+
+- `sobits_vla_tools/sobits_vla_common/config/world_reset_*.yaml` (7 files): ROS parameter files of `world_reset_node`.
+  Besides the robot part (joint reset pose, wheel straightening, topics) they hold the scene: presets, each with
+  `models` / `pool` / `pool_count`, every model with `pose`, `randomize` [lo, hi] offsets, a clearance `radius` and an
+  optional `uri`. Parameters are flat (`world_reset.<preset>.<model>.pose.x`) because ROS parameters cannot hold a
+  list of dicts. `WorldResetter` (`sobits_vla_common/world_reset.py`) samples a preset; `deploy_node` parses the same
+  YAML for its lift / fall baselines.
+- `config/placement/*.yaml` here: `placement_areas` (furniture surfaces) for `worldgen.placement`, the random YCB
+  layout written into a world before launch (`generate_worlds.py`, `random_world.launch.py`).
+
+`world_reset_node` does two jobs: the robot side (joint trajectories to a reset pose, wheel straightening,
+`sobits_interfaces/VlaResetWorld`, vla parameter schema) and the scene (sample a preset, place it through
+`SceneClient`, ADR 0002).
+
+## Decision (user, 2026-12-07)
+
+1. **Library only.** This package gets the scene side as a library; `world_reset_node` stays in `sobits_vla_common`
+   with the robot side and the service, and calls the library in-process. No new node, no service hop, no
+   `sobits_interfaces` dependency here.
+2. **New scene files, no old-format fallback.** A scene is a plain YAML file in `config/scenes/<name>.yaml`:
+
+   ```yaml
+   world: rcw2026_arena            # Gazebo world name (informational for other simulators)
+   active_preset: pickup_block     # preset of a reset that names none (else 'default')
+   presets:
+     pickup_block:
+       models:                     # placed every reset, in this order
+         sobit_home: {pose: {x: -3.5, y: 4.35, z: 0.0, yaw: 1.5708}}
+         pear:
+           uri: model://ycb_016_pear   # spawned on first use, removed when another preset runs
+           radius: 0.0499              # clearance for overlap rejection (0 = never blocks)
+           pose: {x: -3.0, y: 4.35, z: 0.7337}          # x, y, z required; roll / pitch / yaw default 0
+           randomize: {x: [-0.05, 0.05], yaw: [-3.1416, 3.1416]}   # uniform offsets per reset
+       pool: {apple: {...}, pear: {...}}   # candidates, same blocks as models
+       pool_count: [3, 4]                  # [lo, hi] drawn from pool per reset
+   placement_areas: [...]          # optional: worldgen.placement surfaces (config/placement moves here)
+   ```
+
+   `world_reset_*.yaml` keeps the robot part and names its scene with `world_reset.scene: <name | path>`
+   (a name is looked up in this package's `config/scenes/`). The 7 configs are converted with their comments, and
+   `config/placement/*.yaml` moves to `config/scenes/` unchanged (`placement_areas` was already its only key).
+   A relative `uri` (`_staging_cup_plate/cup.usda`) is resolved against the asset root (`SOBITS_SIM_ASSET_ROOT` or
+   `export/`), so scene files carry no machine paths.
+
+## Modules
+
+```text
+sobits_sim_worlds/
+  scene/spec.py            load(name | path) -> Scene: world, active_preset, presets (resetter dicts), placement_areas;
+                           model_pose(preset, model) for baselines; no ROS imports
+  randomization/resetter.py  WorldResetter, ResetResult (from sobits_vla_common.world_reset, behaviour unchanged)
+  randomization/scene_reset.py  SceneResetter: WorldResetter placing through SceneClient (spawn a uri model once,
+                           teleport afterwards, remove = delete or park)
+```
+
+## Consequences
+
+- Equivalence: the moved `WorldResetter` on the converted scene files must reproduce `test/reset_baseline/data`
+  (20 seeded resets per preset, recorded from sobits_vla_tools 99d4070) call for call; a test checks it.
+- `sobits_vla_tools` (branch, option A of the plan): `world_reset_node` reads `world_reset.scene`, `world_reset.py`
+  and its test move here, `deploy_node` reads baselines through `scene.spec`. Running evals pin their own checkouts.
+- Placement areas and presets share a file format but stay separate samplers; merging them (presets that draw from
+  areas) is left for when a task needs it.
