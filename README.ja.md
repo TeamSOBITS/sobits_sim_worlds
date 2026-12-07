@@ -338,7 +338,7 @@ $ ros2 param set /random_world_manager seed ""
 
 ### 配置エリアYAMLを作成
 
-配置エリアは[config/placement](config/placement/)以下のYAMLで指定する．
+配置エリアは[config/scenes](config/scenes/)以下のシーンファイルの`placement_areas`で指定する（リセット用プリセットと同じシーン仕様，ADR 0003）．
 
 例:
 
@@ -377,7 +377,7 @@ placement_areas:
 ```sh
 $ ros2 launch sobits_sim_worlds random_world.launch.py \
     base_world:=/home/rg-station-03/colcon_ws/src/sobits_sim_worlds/worlds/rcjo2025_arena.world.xacro \
-    placement_config:=/home/rg-station-03/colcon_ws/src/sobits_sim_worlds/config/placement/rcjo2025_arena.yaml \
+    placement_config:=/home/rg-station-03/colcon_ws/src/sobits_sim_worlds/config/scenes/rcjo2025_arena.yaml \
     object_count:=20 \
     human_count:=2
 ```

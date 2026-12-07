@@ -89,3 +89,9 @@ def test_scene_resetter(tmp_path):
                             ('set_pose', 'robot'), ('set_pose', 'box'),
                             ('remove', 'box'), ('set_pose', 'robot'),
                             ('set_pose', 'robot'), ('spawn', 'box', 'model://box')]
+
+
+def test_placement_scenes():
+    """worldgen placement files are scenes too (placement_areas only)."""
+    scene = spec.load('rcjo2025_arena')
+    assert scene.placement_areas and scene.presets == {}

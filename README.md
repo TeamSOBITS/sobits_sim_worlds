@@ -339,7 +339,7 @@ How to create a new world.
 
 ### Create a Placement-Area YAML
 
-Placement areas are specified in YAML files under [config/placement](config/placement/).
+Placement areas are the `placement_areas` of a scene file under [config/scenes](config/scenes/) (one scene spec with the reset presets, ADR 0003).
 
 Example:
 
@@ -378,7 +378,7 @@ Launch with the YAML you created.
 ```sh
 $ ros2 launch sobits_sim_worlds random_world.launch.py \
     base_world:=/home/rg-station-03/colcon_ws/src/sobits_sim_worlds/worlds/rcjo2025_arena.world.xacro \
-    placement_config:=/home/rg-station-03/colcon_ws/src/sobits_sim_worlds/config/placement/rcjo2025_arena.yaml \
+    placement_config:=/home/rg-station-03/colcon_ws/src/sobits_sim_worlds/config/scenes/rcjo2025_arena.yaml \
     object_count:=20 \
     human_count:=2
 ```

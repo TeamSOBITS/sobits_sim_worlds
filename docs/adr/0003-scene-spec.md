@@ -46,7 +46,7 @@ Two scene descriptions exist today:
 
    `world_reset_*.yaml` keeps the robot part and names its scene with `world_reset.scene: <name | path>`
    (a name is looked up in this package's `config/scenes/`). The 7 configs are converted with their comments, and
-   `config/placement/*.yaml` moves to `config/scenes/` unchanged (`placement_areas` was already its only key).
+   `config/placement/*.yaml` moved to `config/scenes/` unchanged (`placement_areas` was already its only key).
    A relative `uri` (`_staging_cup_plate/cup.usda`) is resolved against the asset root (`SOBITS_SIM_ASSET_ROOT` or
    `export/`), so scene files carry no machine paths.
 

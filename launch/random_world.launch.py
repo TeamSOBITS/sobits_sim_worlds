@@ -48,10 +48,10 @@ def generate_launch_description():
         default_value=PathJoinSubstitution([
             get_package_share_directory('sobits_sim_worlds'),
             'config',
-            'placement',
+            'scenes',
             'rcjo2025_arena.yaml',
         ]),
-        description='YAML file describing placement areas.',
+        description='Scene YAML with placement_areas (config/scenes, ADR 0003).',
     )
 
     models_root_arg = DeclareLaunchArgument(
