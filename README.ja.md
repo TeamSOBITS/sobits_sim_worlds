@@ -581,7 +581,10 @@ python3 scripts/download_sim_assets.py --formats usd,mjcf --robots sobit_home
 | MuJoCo | `<asset>/<asset>.xml` | 自由剛体1つ．`model.sdf`から`sdf2mjcf`で変換．`scene_objects:="mug=simready://dishware_mug_a01"`でプールに追加 |
 
 アセットの姿勢はどのシミュレータでも剛体フレーム（アセットによっては底面から数cm上：`<asset>/simready.json`の
-`body_offset`）．質量・慣性・摩擦はパッケージの値（Isaac Simが読む値と同じ）．Gazeboは凸分解の衝突形状
+`body_offset`）．質量と摩擦はパッケージの値．重心と慣性は衝突形状から求めた値と照合し，`config/simready_assets.yaml`
+で固定した値（`inertia:`），またはパッケージの値が物理的にありえない・大きく外れる場合は衝突形状の値を3つの
+シミュレータすべてに使う（マグ・ボウル・マスタードボトルはありえない値を持つ．照合結果は`simready.json`の
+`inertia`）．Gazeboは凸分解の衝突形状
 （`physics:approximation`），MuJoCoは`sdf2mjcf --convex-decomposition`のCoACD凸包．`usd2sdf`は剛体修正入りのgz-usd
 （ブランチ`feat/usd2sdf-rigid-bodies`）が必要．変換器がない・失敗した場合，そのシミュレータでは失敗として記録する．
 

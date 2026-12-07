@@ -596,8 +596,10 @@ another dataset revision) wherever a scene or a `SceneClient.spawn` takes a uri
 | MuJoCo | `<asset>/<asset>.xml` | one free body, converted from `model.sdf` by `sdf2mjcf`; pooled with `scene_objects:="mug=simready://dishware_mug_a01"` |
 
 An asset's pose is its rigid body frame in every simulator (SimReady puts that body a few cm above the asset's
-bottom for some assets: see `body_offset` in `<asset>/simready.json`). Mass, inertia and friction come from the
-package (as Isaac Sim reads them); Gazebo builds convex-decomposition colliders (`physics:approximation`), MuJoCo
+bottom for some assets: see `body_offset` in `<asset>/simready.json`). Mass and friction come from the package.
+Its centre of mass and inertia are checked against the collider: a value pinned in `config/simready_assets.yaml`
+(`inertia:`), or the collider's when the package's is impossible or far off, goes to all three simulators (the mug,
+bowl and mustard bottle author impossible values; `inertia` in `simready.json` shows the check). Gazebo builds convex-decomposition colliders (`physics:approximation`), MuJoCo
 gets CoACD hulls from `sdf2mjcf --convex-decomposition`. `usd2sdf` needs gz-usd with the rigid body fixes (branch
 `feat/usd2sdf-rigid-bodies`); a missing or failing converter marks the asset failed for that simulator.
 

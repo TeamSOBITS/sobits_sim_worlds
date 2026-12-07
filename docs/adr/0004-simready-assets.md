@@ -70,10 +70,12 @@ scenes use (asset, revision, title, changes); `check_model_assets.py` checks eve
   resolved (absolute) asset paths and embedded in the COLLADA meshes, faceVarying / indexed `st` and normals, and the
   whole mesh as the collision of a mesh with GeomSubsets. Gazebo and MuJoCo files now come from usd2sdf and
   sdf2mjcf; the builtin writers are gone.
-- SimReady packages author mass properties on the collider, and Isaac uses them as they are; some disagree with the
-  mesh (mug: diagonal inertia about 20x that of its mesh at its 0.1 kg; bowl about 2.4x; mustard bottle: the
-  smallest moment about y, not its long z axis). Gazebo and MuJoCo now use the same authored values, so the three
-  simulators agree; correcting them would be a per-asset override.
+- SimReady packages author mass properties on the collider, and Isaac uses them as they are; some are wrong. In
+  Isaac Sim 6.1, with the authored inertia removed so PhysX computes it from the collider at the package mass: mug
+  about 20x PhysX's and above m r_max^2 (impossible for a 0.1 kg mug of its size), bowl 2.4x with Izz above
+  m r_max^2, mustard bottle with its long axis on y and its centre of mass 2 cm high; can 1.2x and tray within 10%
+  (plausible). Released 25 degrees tilted, the mug rocks for over 2 s with the package's values and settles in
+  0.25 s with PhysX's.
 - Gazebo (dartsim) ignores a mesh whose normal count differs from its vertex count, and gzserver crashed when every
   collider of a model was ignored: the OBJs carry per-vertex normals.
 - SimReady meshes are often open at seams (not watertight), so concavity is judged against a filled voxel volume:
@@ -88,8 +90,16 @@ scenes use (asset, revision, title, changes); `check_model_assets.py` checks eve
 
 - The first spawn of an asset downloads it (a few MB to tens of MB; textures dominate). Offline machines pre-fetch
   with `import_simready.py <asset>...`.
-- Mass, center of mass and inertia come from the package (`physics:mass` etc. on the colliders); friction from its
-  `PhysicsMaterialAPI` (dynamic friction as ODE mu); restitution is not carried to SDF / MJCF.
+- Mass comes from the package (`physics:mass` on the colliders); friction from its `PhysicsMaterialAPI` (dynamic
+  friction as ODE mu); restitution is not carried to SDF / MJCF.
+- Centre of mass and inertia: the importer checks the package's against the collider's at the package mass
+  (`importers/simready_inertia.py`; a closed mesh exactly, an open one as its convex hull, which matches PhysX for the
+  five demo assets) and rejects values beyond m r_max^2, breaking the triangle inequality, more than 1.5x off on a
+  body axis or with the centre of mass 10% of the extent away. A value pinned in `config/simready_assets.yaml`
+  (`inertia:`; mug, bowl and mustard bottle carry PhysX's) wins; otherwise a rejected package value is replaced by
+  the collider's. Every asset fetched on demand is checked, and `simready.json` records the package's, the
+  collider's, the problems and which one is used. All three simulators get the same values (Isaac: MassAPI on the
+  rigid body in the wrapper; Gazebo: the link inertial; MuJoCo: from the SDF).
 - Colliders: Gazebo decomposes the mesh itself (`<mesh optimization="convex_decomposition">`, from PhysX's `sdf`
   approximation); MuJoCo gets CoACD hulls from sdf2mjcf, since a single convex hull fills cups, bowls and trays.
 - The importer needs the converters: gz-usd usd2sdf with the fixes above (a stock build gives the empty static model
