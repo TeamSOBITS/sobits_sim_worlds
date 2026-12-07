@@ -553,7 +553,8 @@ python3 scripts/download_sim_assets.py --formats usd,mjcf --robots sobit_home
 ```
 
 **Known limitations**
-- MuJoCo: collision meshes are split into convex parts with CoACD (default; `--no-convex-decomposition` gives single hulls, `--coacd-threshold F` tunes it); plugins
+- MuJoCo: collision meshes are split into convex parts with CoACD (default; `--no-convex-decomposition` gives single hulls, `--coacd-threshold F` tunes it), and every
+  collision hull keeps at most 64 vertices (`--max-hull-vertices N`, 0 for no limit; larger hulls let objects sink into them in MuJoCo); plugins
   are dropped, so doors (`JointPositionController`) are not driven; only diffuse textures
   are exported.
 - Isaac Sim: lights are scaled x1000 / x30000 to match Gazebo brightness; metalness 0.5

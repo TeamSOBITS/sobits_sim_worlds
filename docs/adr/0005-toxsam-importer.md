@@ -88,6 +88,14 @@ uploads `toxsam/`, and the models are not in `models/` or `config/model_assets.y
   and a thin plate falls through. The desk's top hull (302 vertices from the world export) adds to it: with
   multiccd on, capping the desk hulls at 32 vertices puts the book 1.6 mm and the mug 0.4 mm from the desk top.
   Changing either changes robot and eval physics, so it is left to a separate decision.
+- Follow-up (user's decision, the same day), applied to every MuJoCo export, not only the desk:
+  - urdf2usd_ros no longer writes `multiccd="disable"` into the robot MJCFs (MuJoCo's default, as the YUBI build
+    already had).
+  - multiccd alone left the book 10 mm in the desk, and more `ccd_iterations` changed nothing. The hull size is the
+    cause. gz-mujoco sdf2mjcf got `--max-hull-vertices`, and every world, model, SimReady and ToxSam MJCF is now
+    exported with `maxhullvert="64"` on its collision meshes (`export.MJCF_MAX_HULL_VERTICES`, PhysX's default
+    hull limit, so Isaac Sim and MuJoCo use hulls of the same size). On the desk, 128 still left the book 9 mm low;
+    64 puts every model within 0.5 mm of the top.
 - CoACD pads each part by about 1 mm, so the collision reaches about 1 mm below the mesh bottom. Thin walls
   (the bin's) become thicker in the collision (3x the mesh volume), but the inside stays open.
 

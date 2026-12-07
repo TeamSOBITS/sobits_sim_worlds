@@ -541,7 +541,8 @@ python3 scripts/download_sim_assets.py --formats usd,mjcf --robots sobit_home
 ```
 
 **既知の制限**
-- MuJoCo：衝突メッシュはCoACDで凸分解される（既定．`--no-convex-decomposition`で単一凸包，`--coacd-threshold F`で調整）．プラグインは
+- MuJoCo：衝突メッシュはCoACDで凸分解される（既定．`--no-convex-decomposition`で単一凸包，`--coacd-threshold F`で調整）．各凸包は最大64頂点
+  （`--max-hull-vertices N`，0で無制限．頂点の多い凸包にはMuJoCoで物体が沈み込む）．プラグインは
   破棄されるためドア（`JointPositionController`）は駆動されない．テクスチャは拡散色のみ．
 - Isaac Sim：Gazebo相当の明るさにするためライトを×1000／×30000にスケールする．
   metalness 0.5は未設定として扱う．
