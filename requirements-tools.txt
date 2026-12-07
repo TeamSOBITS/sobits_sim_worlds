@@ -20,6 +20,9 @@ imageio
 # USD_PATH) and gz-mujoco sdf2mjcf (SDF2MJCF_BIN) for the Gazebo / MuJoCo files.
 # usd-core numpy scipy mujoco huggingface_hub
 
+# import_toxsam.py (ToxSam models, ADR 0005): the same venv works; it needs trimesh and coacd (convex collision parts).
+# numpy scipy trimesh coacd
+
 # check_model_assets.py / fix_model_inertia.py read mesh collisions of models/ with trimesh (pycollada for .dae)
 # and need scipy for convex hulls; without trimesh only box / cylinder / sphere collisions are checked.
 # trimesh pycollada scipy
