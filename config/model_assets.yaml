@@ -38,6 +38,7 @@ book_shelf:
   license: BSD-3-Clause
   visibility: public
   confirmed: true
+  changes: inertial (centre of mass, inertia) computed from the collision geometry at the model's mass on 2026-12-07 (scripts/fix_model_inertia.py), it had a mass without <inertia> (sdformat assumed 1 kg m^2 per axis)
   note: lab member; not a copy of tmc_wrs_gz / AWS models; licence = package licence
 
 chair:
@@ -46,6 +47,7 @@ chair:
   license: BSD-3-Clause
   visibility: public
   confirmed: true
+  changes: inertial (centre of mass, inertia) computed from the collision geometry at the model's mass on 2026-12-07 (scripts/fix_model_inertia.py), it had a mass without <inertia> (sdformat assumed 1 kg m^2 per axis)
   note: lab member; not a copy of tmc_wrs_gz / AWS models; licence = package licence
 
 chair_gray:
@@ -54,6 +56,7 @@ chair_gray:
   license: unknown
   visibility: private
   confirmed: true
+  changes: inertial (centre of mass, inertia) computed from the collision geometry at the model's mass on 2026-12-07 (scripts/fix_model_inertia.py), it had no inertial (mass 1 kg as chair)
   note: generated with Codex 3D; private until the generator's terms are checked
 
 dining_table:
@@ -62,6 +65,7 @@ dining_table:
   license: BSD-3-Clause
   visibility: public
   confirmed: true
+  changes: inertial (centre of mass, inertia) computed from the collision geometry at the model's mass on 2026-12-07 (scripts/fix_model_inertia.py), it had a mass without <inertia> (sdformat assumed 1 kg m^2 per axis)
   note: lab member; not a copy of tmc_wrs_gz / AWS models; licence = package licence
 
 dishwasher:
@@ -94,6 +98,7 @@ kachaka_shelf:
   license: BSD-3-Clause
   visibility: public
   confirmed: true
+  changes: inertial (centre of mass, inertia) computed from the collision geometry at the model's mass on 2026-12-07 (scripts/fix_model_inertia.py), it had a mass without <inertia> (sdformat assumed 1 kg m^2 per axis)
   note: lab made; licence = package licence
 
 laundry_basket:
@@ -102,6 +107,7 @@ laundry_basket:
   license: BSD-3-Clause
   visibility: public
   confirmed: true
+  changes: inertial (centre of mass, inertia) computed from the collision geometry at the model's mass on 2026-12-07 (scripts/fix_model_inertia.py), its centre of mass was at the link origin (the bottom of the object)
   note: licence = package licence (BSD-3-Clause)
 
 owada_left_hand_raising:
@@ -110,6 +116,7 @@ owada_left_hand_raising:
   license: unknown
   visibility: private
   confirmed: true
+  changes: made static on 2026-12-07, it had no inertial (sdformat gave it 1 kg and 1 kg m^2 per axis)
   note: "3D scan of a real person (likeness): never public"
 
 owada_right_hand_raising:
@@ -118,6 +125,7 @@ owada_right_hand_raising:
   license: unknown
   visibility: private
   confirmed: true
+  changes: made static on 2026-12-07, it had no inertial (sdformat gave it 1 kg and 1 kg m^2 per axis)
   note: "3D scan of a real person (likeness): never public"
 
 owada_sitting:
@@ -126,6 +134,7 @@ owada_sitting:
   license: unknown
   visibility: private
   confirmed: true
+  changes: made static on 2026-12-07, it had no inertial (sdformat gave it 1 kg and 1 kg m^2 per axis)
   note: "3D scan of a real person (likeness): never public"
 
 owada_sitting_2:
@@ -134,6 +143,7 @@ owada_sitting_2:
   license: unknown
   visibility: private
   confirmed: true
+  changes: made static on 2026-12-07, it had no inertial (sdformat gave it 1 kg and 1 kg m^2 per axis)
   note: "3D scan of a real person (likeness): never public"
 
 owada_standing:
@@ -142,6 +152,7 @@ owada_standing:
   license: unknown
   visibility: private
   confirmed: true
+  changes: made static on 2026-12-07, it had no inertial (sdformat gave it 1 kg and 1 kg m^2 per axis)
   note: "3D scan of a real person (likeness): never public"
 
 owada_standing_2:
@@ -150,6 +161,7 @@ owada_standing_2:
   license: unknown
   visibility: private
   confirmed: true
+  changes: made static on 2026-12-07, it had no inertial (sdformat gave it 1 kg and 1 kg m^2 per axis)
   note: "3D scan of a real person (likeness): never public"
 
 person_sitting:
@@ -158,6 +170,7 @@ person_sitting:
   license: unknown
   visibility: private
   confirmed: true
+  changes: made static on 2026-12-07, it had no inertial (sdformat gave it 1 kg and 1 kg m^2 per axis)
   note: possibly a scan of a real person, so private (team-sobits/sobits_sim_assets_private)
 
 pile_of_clothes:
@@ -246,6 +259,7 @@ rcw26_laundry_basket:
   license: BSD-3-Clause
   visibility: public
   confirmed: true
+  changes: inertial (centre of mass, inertia) computed from the collision geometry at the model's mass on 2026-12-07 (scripts/fix_model_inertia.py), its centre of mass was at the link origin (the bottom of the object)
   note: licence = package licence (BSD-3-Clause)
 
 rcw26_laundry_desk:
@@ -350,6 +364,7 @@ rcw26_washing_machine:
   license: BSD-3-Clause
   visibility: public
   confirmed: true
+  changes: inertial (centre of mass, inertia) computed from the collision geometry at the model's mass on 2026-12-07 (scripts/fix_model_inertia.py), its centre of mass was at the link origin (the bottom of the object)
   note: licence = package licence (BSD-3-Clause)
 
 rcw26_washing_machine_open:
@@ -358,6 +373,7 @@ rcw26_washing_machine_open:
   license: BSD-3-Clause
   visibility: public
   confirmed: true
+  changes: inertial (centre of mass, inertia) computed from the collision geometry at the model's mass on 2026-12-07 (scripts/fix_model_inertia.py), its centre of mass was at the link origin (the bottom of the object)
   note: licence = package licence (BSD-3-Clause)
 
 shelf:
@@ -366,6 +382,7 @@ shelf:
   license: BSD-3-Clause
   visibility: public
   confirmed: true
+  changes: inertial (centre of mass, inertia) computed from the collision geometry at the model's mass on 2026-12-07 (scripts/fix_model_inertia.py), it had a mass without <inertia> (sdformat assumed 1 kg m^2 per axis)
   note: lab member; not a copy of tmc_wrs_gz / AWS models; licence = package licence
 
 sitting_arisumi:
@@ -374,6 +391,7 @@ sitting_arisumi:
   license: unknown
   visibility: private
   confirmed: true
+  changes: made static on 2026-12-07, it had no inertial (sdformat gave it 1 kg and 1 kg m^2 per axis)
   note: "3D scan of a real person (likeness): never public"
 
 sitting_man_young:
@@ -382,6 +400,7 @@ sitting_man_young:
   license: unknown
   visibility: private
   confirmed: true
+  changes: made static on 2026-12-07, it had no inertial (sdformat gave it 1 kg and 1 kg m^2 per axis)
   note: generated with Codex 3D; private until the generator's terms are checked
 
 sitting_woman:
@@ -400,7 +419,7 @@ sofa_2_seats:
   url: "https://sketchfab.com/3d-models/elm-low-poly-sofa-f36f413e0ab04b9aabee09eea288002d"
   visibility: public
   confirmed: true
-  changes: packaged as a Gazebo model (model.sdf, collision)
+  changes: packaged as a Gazebo model (model.sdf, collision); made static on 2026-12-07, it had no inertial (sdformat gave it 1 kg and 1 kg m^2 per axis)
 
 sofa_corner:
   source: sketchfab
@@ -410,7 +429,7 @@ sofa_corner:
   url: "https://sketchfab.com/3d-models/low-poly-3d-model-corner-sofa-001dba71396547cab0ef746adeca3721"
   visibility: public
   confirmed: true
-  changes: packaged as a Gazebo model (model.sdf, collision)
+  changes: packaged as a Gazebo model (model.sdf, collision); made static on 2026-12-07, it had no inertial (sdformat gave it 1 kg and 1 kg m^2 per axis)
 
 sofa_leather:
   source: sketchfab
@@ -420,7 +439,7 @@ sofa_leather:
   url: "https://sketchfab.com/3d-models/low-poly-old-sofa-with-bake-normal-0dbc5483a7884e17bfc086886c676006"
   visibility: public
   confirmed: true
-  changes: packaged as a Gazebo model (model.sdf, collision)
+  changes: packaged as a Gazebo model (model.sdf, collision); made static on 2026-12-07, it had no inertial (sdformat gave it 1 kg and 1 kg m^2 per axis)
 
 standing_man_casual:
   source: own
@@ -428,6 +447,7 @@ standing_man_casual:
   license: unknown
   visibility: private
   confirmed: true
+  changes: made static on 2026-12-07, it had no inertial (sdformat gave it 1 kg and 1 kg m^2 per axis)
   note: generated with Codex 3D; private until the generator's terms are checked
 
 t-shirt_black:
@@ -468,6 +488,7 @@ trash_box:
   license: BSD-3-Clause
   visibility: public
   confirmed: true
+  changes: inertial (centre of mass, inertia) computed from the collision geometry at the model's mass on 2026-12-07 (scripts/fix_model_inertia.py), it had a mass without <inertia> (sdformat assumed 1 kg m^2 per axis)
   note: lab member; not a copy of tmc_wrs_gz / AWS models; licence = package licence
 
 uema_sitting:
@@ -476,6 +497,7 @@ uema_sitting:
   license: unknown
   visibility: private
   confirmed: true
+  changes: made static on 2026-12-07, it had no inertial (sdformat gave it 1 kg and 1 kg m^2 per axis)
   note: "3D scan of a real person (likeness): never public"
 
 uema_standing:
@@ -484,6 +506,7 @@ uema_standing:
   license: unknown
   visibility: private
   confirmed: true
+  changes: made static on 2026-12-07, it had no inertial (sdformat gave it 1 kg and 1 kg m^2 per axis)
   note: "3D scan of a real person (likeness): never public"
 
 washing_machine:
@@ -492,4 +515,5 @@ washing_machine:
   license: BSD-3-Clause
   visibility: public
   confirmed: true
+  changes: inertial (centre of mass, inertia) computed from the collision geometry at the model's mass on 2026-12-07 (scripts/fix_model_inertia.py), its centre of mass was at the link origin (the bottom of the object)
   note: licence = package licence (BSD-3-Clause)
