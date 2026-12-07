@@ -1,0 +1,91 @@
+"""scene.spec (ADR 0003): loading a scene file into WorldResetter's scene dict, uris, model poses.
+
+  python3 -m pytest test/test_scene_spec.py
+"""
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from sobits_sim_worlds.scene import spec  # noqa: E402
+
+
+def test_load(tmp_path):
+    f = tmp_path / 'demo.yaml'
+    f.write_text('''
+world: arena
+presets:
+  default:
+    models:
+      robot: {pose: {x: 1, y: 2, z: 0, yaw: 1.5}}
+      box: {uri: model://box, radius: 0.1, pose: {x: 0, y: 0, z: 0.4}, randomize: {x: [-1, 1], bad: [0, 1]}}
+      no_pose: {pose: {x: 1}}
+    pool: {cup: {uri: cups/cup.usda, pose: {x: 2, y: 0, z: 0}}}
+    pool_count: [0, 1]
+    reference: {logger_only: {pose: {x: 0, y: 0, z: 0.7}}}
+placement_areas: [{name: table}]
+''')
+    scene = spec.load(f)
+    assert spec.resolve(str(f)) == f and scene.world == 'arena' and scene.active_preset == ''
+    d = scene.presets['default']
+    assert [e['name'] for e in d['models']] == ['robot', 'box'] and d['pool_count'] == [0, 1]
+    assert d['models'][0] == {'name': 'robot', 'radius': 0.0,
+                              'pose': {'x': 1.0, 'y': 2.0, 'z': 0.0, 'roll': 0.0, 'pitch': 0.0, 'yaw': 1.5}}
+    assert d['models'][1]['randomize'] == {'x': [-1, 1]}
+    assert scene.uris() == {'box': 'model://box', 'cup': 'cups/cup.usda'}
+    assert scene.model_pose('default', 'cup')['x'] == 2.0 and scene.model_pose('default', 'logger_only')['z'] == 0.7
+    assert scene.model_pose('default', 'nothing') is None and scene.placement_areas == [{'name': 'table'}]
+    with pytest.raises(FileNotFoundError):
+        spec.resolve('no_such_scene')
+
+
+class FakeClient:
+    def __init__(self):
+        self.calls, self.registered = [], {}
+
+    def register(self, name, uri):
+        self.registered[name] = uri
+
+    def spawn(self, name, uri, pose):
+        self.calls.append(('spawn', name, uri))
+        return True
+
+    def set_pose(self, name, pose):
+        self.calls.append(('set_pose', name))
+        return True
+
+    def remove(self, name):
+        self.calls.append(('remove', name))
+        return True
+
+
+class Node:
+    def get_logger(self):
+        return type('L', (), {'warning': lambda self, m: None})()
+
+
+SCENE = """
+active_preset: a
+presets:
+  a: {models: {robot: {pose: {x: 0, y: 0, z: 0}}, box: {uri: model://box, pose: {x: 1, y: 0, z: 0}}}}
+  b: {models: {robot: {pose: {x: 2, y: 0, z: 0}}}}
+"""
+
+
+def test_scene_resetter(tmp_path):
+    """A uri model is spawned once, then teleported; switching preset removes it, and the next use spawns again."""
+    pytest.importorskip('simulation_interfaces')
+    from sobits_sim_worlds.randomization.scene_reset import SceneResetter
+    f = tmp_path / 's.yaml'
+    f.write_text(SCENE)
+    client = FakeClient()
+    r = SceneResetter(Node(), 'gz', spec.load(f), client=client)
+    assert client.registered == {'box': 'model://box'} and r.effective_preset() == 'a'
+    assert r.reset().success and r.reset('a').success and r.reset('b').success and r.reset('a').success
+    assert client.calls == [('set_pose', 'robot'), ('spawn', 'box', 'model://box'),
+                            ('set_pose', 'robot'), ('set_pose', 'box'),
+                            ('remove', 'box'), ('set_pose', 'robot'),
+                            ('set_pose', 'robot'), ('spawn', 'box', 'model://box')]

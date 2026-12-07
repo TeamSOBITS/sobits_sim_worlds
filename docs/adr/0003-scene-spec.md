@@ -40,6 +40,7 @@ Two scene descriptions exist today:
            randomize: {x: [-0.05, 0.05], yaw: [-3.1416, 3.1416]}   # uniform offsets per reset
        pool: {apple: {...}, pear: {...}}   # candidates, same blocks as models
        pool_count: [3, 4]                  # [lo, hi] drawn from pool per reset
+       reference: {sobit_home: {pose: {...}}}   # pose known, never placed (deploy_node's lift / fall baseline)
    placement_areas: [...]          # optional: worldgen.placement surfaces (config/placement moves here)
    ```
 
