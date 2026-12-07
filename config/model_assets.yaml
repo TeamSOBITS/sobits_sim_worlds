@@ -517,3 +517,58 @@ washing_machine:
   confirmed: true
   changes: inertial (centre of mass, inertia) computed from the collision geometry at the model's mass on 2026-12-07 (scripts/fix_model_inertia.py), its centre of mass was at the link origin (the bottom of the object)
   note: licence = package licence (BSD-3-Clause)
+
+toxsam_coffee_mug:
+  source: toxsam
+  author: Polygonal Mind
+  license: CC0-1.0
+  url: "https://github.com/ToxSam/cc0-models-Polygonal-Mind/blob/56db2d4088512531a070d0bf3eb9d284d077528d/projects/avatar-show/CoffeeMug.glb"
+  title: "CoffeeMug (avatar-show collection)"
+  visibility: public
+  confirmed: false
+  changes: "glb unchanged (scaled 1.216, turned Z-up, origin at the bottom centre in model.sdf); collision: CoACD threshold 0.05 (16 parts, at most 64 vertices each); mass 0.3 kg, inertia from the collision"
+  note: "ToxSam avatar-show-006; Category Tableware, Type Mug, Function Beverage, Setting Studio, Element Office"
+
+toxsam_jar:
+  source: toxsam
+  author: Polygonal Mind
+  license: CC0-1.0
+  url: "https://github.com/ToxSam/cc0-models-Polygonal-Mind/blob/56db2d4088512531a070d0bf3eb9d284d077528d/projects/avatar-show/Jar.glb"
+  title: "Jar (avatar-show collection)"
+  visibility: public
+  confirmed: false
+  changes: "glb unchanged (scaled 0.3925, turned Z-up, origin at the bottom centre in model.sdf); collision: CoACD threshold 0.05 (16 parts, at most 64 vertices each); mass 0.35 kg, inertia from the collision"
+  note: "ToxSam avatar-show-010; Category Tableware, Type Container, Function Storage, Setting Studio, Element Decoration"
+
+toxsam_book:
+  source: toxsam
+  author: Polygonal Mind
+  license: CC0-1.0
+  url: "https://github.com/ToxSam/cc0-models-Polygonal-Mind/blob/56db2d4088512531a070d0bf3eb9d284d077528d/projects/avatar-show/Book.glb"
+  title: "Book (avatar-show collection)"
+  visibility: public
+  confirmed: false
+  changes: "glb unchanged (scaled 0.698, turned Z-up, origin at the bottom centre in model.sdf); collision: CoACD threshold 0.05 (2 parts, at most 64 vertices each); mass 0.4 kg, inertia from the collision"
+  note: "ToxSam avatar-show-003; Category Office, Type Book, Function Reading, Setting Studio, Element Stationery"
+
+toxsam_paper_ball:
+  source: toxsam
+  author: Polygonal Mind
+  license: CC0-1.0
+  url: "https://github.com/ToxSam/cc0-models-Polygonal-Mind/blob/56db2d4088512531a070d0bf3eb9d284d077528d/projects/avatar-show/Paper_Ball.glb"
+  title: "Paper_Ball (avatar-show collection)"
+  visibility: public
+  confirmed: false
+  changes: "glb unchanged (scaled 0.5496, turned Z-up, origin at the bottom centre in model.sdf); collision: CoACD threshold 0.05 (16 parts, at most 64 vertices each); mass 0.01 kg, inertia from the collision"
+  note: "ToxSam avatar-show-019; Category Office, Type Paper, Function Waste, Setting Studio, Element Clutter"
+
+toxsam_desk_bin:
+  source: toxsam
+  author: Polygonal Mind
+  license: CC0-1.0
+  url: "https://github.com/ToxSam/cc0-models-Polygonal-Mind/blob/56db2d4088512531a070d0bf3eb9d284d077528d/projects/avatar-show/desk_bin.glb"
+  title: "desk_bin (avatar-show collection)"
+  visibility: public
+  confirmed: false
+  changes: "glb unchanged (scaled 0.3881, turned Z-up, origin at the bottom centre in model.sdf); collision: CoACD threshold 0.05 (16 parts, at most 64 vertices each); mass 0.6 kg, inertia from the collision"
+  note: "ToxSam avatar-show-048; Category Office, Type Bin, Function Waste Container, Setting Studio, Element Storage"
