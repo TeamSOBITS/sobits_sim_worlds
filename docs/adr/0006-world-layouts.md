@@ -1,6 +1,7 @@
 # ADR 0006: Worlds as a shell plus a YAML layout
 
-Status: proposed (2026-12-07), project `sim-worlds` milestone M6. Decisions 1-3 by the user, 2026-12-07.
+Status: accepted (2026-12-08), project `sim-worlds` milestone M6. Decisions 1-3 by the user, 2026-12-07; the full
+world xacros were removed once every world was converted and checked (2026-12-08).
 
 ## Context
 
@@ -25,9 +26,17 @@ Runtime objects already come from YAML (`config/scenes/*.yaml`, ADR 0003) and ar
    - Gazebo: the expanded shell SDF plus one `<include>` per model (`layout.compose_sdf`).
    - Isaac Sim: a small layer that sublayers the exported shell USD and references each model's exported USD at
      its pose (`worldgen/usd_world.py`). A static model placed from a dynamic model's USD gets its
-     RigidBodyAPI / MassAPI deleted, as sdf2usd exports a static include.
+     RigidBodyAPI / MassAPI deleted and its mesh colliders made triangle meshes (approximation none), as sdf2usd
+     exports a static include; a static model placed dynamic gets a rigid body with its SDF link's mass properties
+     and convex-decomposition colliders.
    - MuJoCo: the exported shell MJCF plus each model's exported MJCF at its pose, fixed bodies for static models
-     and free bodies for dynamic ones; names prefixed `<entity>/`, assets shared per model (`mujoco/world.py`).
+     and free bodies for dynamic ones (a static model placed dynamic gets a free joint); names prefixed
+     `<entity>/`, assets shared per model (`mujoco/world.py`). A model's own top-level `<pose>`, which sdf2mjcf bakes
+     in, is replaced by the layout pose, as an SDF include does.
+   - The launches compose: `world.launch.py` (Gazebo) and `sim_launch.world_asset` (MuJoCo, Isaac: from the asset
+     root's `<fmt>/shells/` and `<fmt>/models/`, `worldgen/compose.py`), so a layout edit needs no re-export.
+     `export_sim_formats.py` writes the shells, the models the layouts place, and the composed worlds where full
+     worlds were. A layout's own `closed:` wins over the launch's `world_closed`.
 3. **Hugging Face holds shells, models and layouts.** The datasets hold the exported shells (SDF, USD, MJCF), the
    models (as today) and the layout YAMLs; no composed worlds. `download_sim_assets.py` composes the worlds after a
    download, so local users keep the same `export/` paths. Removing the full worlds from the datasets is a
@@ -53,6 +62,17 @@ Runtime objects already come from YAML (`config/scenes/*.yaml`, ADR 0003) and ar
 - Across the 11 world xacros, 10 placements use a dynamic model as static furniture (aws SofaB, chair_gray) and
   none the other way round.
 
+## Findings (all worlds, 2026-12-08)
+
+- All 11 world xacros were split; composed, each matches its xacro for both `closed` values in SDF, MJCF and USD.
+  Shells keep Fuel models (no `model://` export), the rcw2026_hri person macro and rcjo2025_arena's arm chair (an
+  apple's pose is relative to it).
+- `pick_and_place_challenge` was identical to `pnp_challenge` and was removed (the user kept `pnp_challenge`).
+- `rcw2026_arena_can` / `_closed_can` are local layouts (`extends: rcw2026_arena`, kept untracked): the YCB tomato
+  can and a free kitchen trash bin. The bin's model is static, 3 kg; the hand-made MJCF had made it 20 kg. The can
+  keeps the export's friction clamp (mu 1; its SDF has 2). Settled in MuJoCo, Isaac and Gazebo within 3 mm.
+- Composing at launch takes under 0.1 s per world; the composed file is written atomically (parallel launches).
+
 ## Consequences
 
 - A furniture change is a YAML edit; a variant is a few lines with `extends`. The building is written once.
@@ -60,4 +80,5 @@ Runtime objects already come from YAML (`config/scenes/*.yaml`, ADR 0003) and ar
   only usable after composing it (the download script does this).
 - Model names become USD prim names (`#` becomes `_`, as sdf2usd does) and MuJoCo name prefixes; two layout models
   must not map to the same prim name.
-- A dynamic layout model needs a model whose USD has a rigid body; the USD composer refuses otherwise.
+- A static model placed dynamic needs a diagonal inertia in its SDF (the USD composer says so otherwise).
+- A symlink install keeps links to deleted world files; `known_worlds` skips them.
