@@ -1,0 +1,544 @@
+<?xml version="1.0" ?>
+<!--
+  ════════════════════════════════════════════════════════════════════════════
+  RoboCup @Home 2026 — Doing Laundry arena (floor-plan replica)
+  ════════════════════════════════════════════════════════════════════════════
+  Self-contained world: walls are built INLINE here (no rcjo2025_frame mesh).
+  Furniture uses the workspace's LOCAL model:// directories (resolved via
+  GZ_SIM_RESOURCE_PATH -> sobits_sim_worlds/models + tmc_wrs_gz_worlds/models).
+
+  GEOMETRY
+    - Outer footprint: 9.0 x 9.0 m. Walls 0.15 thick => centre-lines at +/-4.425
+      (= 4.5 - 0.075), INNER faces at +/-4.35, internal span 8.70 m.
+    - Origin (0,0,0) = exact centre where the cross-shaped interior walls meet.
+    - Wall height = 1.25 m, thickness = 0.15 m.
+    - Centre of each wall slab sits at z = 1.25/2 = 0.625.
+
+    Quadrant map (matches field_pic.jpg):
+        +Y (top)
+          ┌──────────┬──────────┐
+          │ KITCHEN  │ BEDROOM  │
+          │  (-2,+2) │  (+2,+2) │
+   -X ────┼──────────┼──────────┼──── +X
+          │ DINING   │ LIVING   │
+          │  (-2,-2) │  (+2,-2) │
+          └──────────┴──────────┘
+        -Y (bottom)
+
+    Y-span resized: top wall +Y shifted +0.5 (inner face +4.85), bottom -Y shifted
+    -1.0 (inner face -5.35). Internal span now 9.0 (X) x 10.20 (Y) m.
+
+    Interior walls: TWO walls that CROSS through the origin (no central gap).
+    Door openings (0.95 m wide) — NO physical door models; openings only:
+      - 2 exterior openings on the LEFT (-X) outer wall: y = -2.175, +2.175
+      - 4 interior openings, one per cross arm, centred on the room entrances
+        the user set in the live sim:
+          +Y arm y=3.98375 | -Y arm y=-3.032 | +X arm x=3.19 | -X arm x=-1.591
+
+  All poses are roll/pitch/yaw in radians. Adjust coordinates freely below.
+  ════════════════════════════════════════════════════════════════════════════
+-->
+<!-- Shell of rcw2026_arena (ADR 0006): walls, floor, doors, lights. The furniture and objects are in config/worlds/rcw2026_arena.yaml. -->
+<sdf version="1.10" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <world name='rcw2026_arena'>
+
+    <!-- closed:=true -> 2.5 m walls + solid ceiling + per-room lights (the
+         ceiling has collision, so it blocks upward LiDAR/depth rays). -->
+    <xacro:arg name="closed" default="false"/>
+    <xacro:property name="closed" value="$(arg closed)"/>
+    <xacro:property name="wall_h"  value="${2.5 if closed else 1.25}"/>
+    <xacro:property name="wall_cz" value="${wall_h/2.0}"/>
+    <!-- One colour for all structure (walls, ceiling, transoms, door frames);
+         matches the rcjo2025_frame macro so both arenas share a wall grey. -->
+    <xacro:property name="struct_c" value="0.75 0.75 0.75 1"/>
+
+    <!-- ───────────────────────── Plugins (modern GZ) ───────────────────────── -->
+    <plugin filename="gz-sim-physics-system"          name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system"    name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <plugin filename="gz-sim-sensors-system"          name="gz::sim::systems::Sensors"/>
+
+    <scene>
+      <ambient>0.3 0.3 0.3 1</ambient>
+      <background>0.8 0.85 0.9 1</background>
+      <grid>false</grid>
+    </scene>
+
+    <physics name="4ms" type="ignored">
+      <max_step_size>0.004</max_step_size>
+      <real_time_update_rate>250</real_time_update_rate>
+      <real_time_factor>1.0</real_time_factor>
+    </physics>
+
+    <gravity>0 0 -9.8</gravity>
+
+    <!-- ───────────────────────── Lighting ───────────────────────── -->
+    <light type="directional" name="sun">
+      <cast_shadows>true</cast_shadows>
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.8 0.8 0.8 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <attenuation>
+        <range>1000</range>
+        <constant>0.9</constant>
+        <linear>0.01</linear>
+        <quadratic>0.001</quadratic>
+      </attenuation>
+      <direction>-0.5 0.1 -0.9</direction>
+    </light>
+
+    <!-- ───────────────────────── Ground plane ─────────────────────────
+         Wood/parquet floor reusing tmc_wrs_gz_worlds' wrc_ground_plane — a
+         proven textured floor (photo wood texture via PBR albedo_map, with a
+         <diffuse> term so it renders correctly). Resolved via
+         GZ_SIM_RESOURCE_PATH. Each plane is 10x10 m; tiled 2x2 at (+/-5,+/-5)
+         (same layout as rcjo2026_arena) for a continuous 20x20 m floor that
+         covers the 9x9 arena AND the outside-door staging area where the robot
+         starts (~x=-5.8), incl. floor behind the entrance/exit doors. -->
+    <include>
+      <name>floor_plane_fl</name>
+      <uri>model://wrc_ground_plane</uri>
+      <static>1</static>
+      <pose>5 5 0 0 0 0</pose>
+    </include>
+    <include>
+      <name>floor_plane_fr</name>
+      <uri>model://wrc_ground_plane</uri>
+      <static>1</static>
+      <pose>5 -5 0 0 0 0</pose>
+    </include>
+    <include>
+      <name>floor_plane_bl</name>
+      <uri>model://wrc_ground_plane</uri>
+      <static>1</static>
+      <pose>-5 5 0 0 0 0</pose>
+    </include>
+    <include>
+      <name>floor_plane_br</name>
+      <uri>model://wrc_ground_plane</uri>
+      <static>1</static>
+      <pose>-5 -5 0 0 0 0</pose>
+    </include>
+
+    <!-- ════════════════════════════════════════════════════════════════════ -->
+    <!-- STRUCTURE: OUTER WALLS                                                  -->
+    <!--                                                                        -->
+    <!-- Square perimeter, 9.0 m outer. Walls 0.15 thick => centre-lines at     -->
+    <!-- +/-4.425, INNER faces at +/-4.35 (internal span 8.70 m). Wall slab     -->
+    <!-- centre z = 0.625 (height 1.25). One inline static model "arena_walls"  -->
+    <!-- holds every wall segment as a separate link.                           -->
+    <!--                                                                        -->
+    <!-- Outer wall full length on each side = 9.0 - 0.15 = 8.85 (so corners    -->
+    <!-- mitre cleanly: long walls 9.0, short walls 8.70; here top/bottom span  -->
+    <!-- the full 9.0 and left/right fill the 8.70 gap between them).           -->
+    <!-- ════════════════════════════════════════════════════════════════════ -->
+    <xacro:property name="wt" value="0.15"/>    <!-- wall thickness -->
+    <xacro:property name="wh" value="1.25"/>    <!-- wall height -->
+
+    <model name="arena_walls">
+      <static>true</static>
+
+      <!-- Y-span RESIZED: top (+Y) shifted +0.5 (inner face +4.85), bottom (-Y)
+           shifted -1.0 (inner face -5.35). New internal Y span = 10.20 m,
+           centred at y=-0.25. Doors kept at their absolute y (-2.175/+2.175). -->
+
+      <!-- ── TOP wall (+Y), full span, no opening — shifted +0.5 ── -->
+      <link name="wall_top">
+        <pose>0 4.925 ${wall_cz} 0 0 0</pose>
+        <collision name="c"><geometry><box><size>9.00 0.15 ${wall_h}</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>9.00 0.15 ${wall_h}</size></box></geometry>
+          <material><ambient>${struct_c}</ambient><diffuse>${struct_c}</diffuse><specular>0.2 0.2 0.2 1.0</specular></material>
+        </visual>
+      </link>
+
+      <!-- ── BOTTOM wall (-Y), full span, no opening — shifted -1.0 ── -->
+      <link name="wall_bottom">
+        <pose>0 -5.425 ${wall_cz} 0 0 0</pose>
+        <collision name="c"><geometry><box><size>9.00 0.15 ${wall_h}</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>9.00 0.15 ${wall_h}</size></box></geometry>
+          <material><ambient>${struct_c}</ambient><diffuse>${struct_c}</diffuse><specular>0.2 0.2 0.2 1.0</specular></material>
+        </visual>
+      </link>
+
+      <!-- ── RIGHT wall (+X), lengthened to 10.20 m, centre y=-0.25 ── -->
+      <link name="wall_right">
+        <pose>4.425 -0.25 ${wall_cz} 0 0 0</pose>
+        <collision name="c"><geometry><box><size>0.15 10.20 ${wall_h}</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.15 10.20 ${wall_h}</size></box></geometry>
+          <material><ambient>${struct_c}</ambient><diffuse>${struct_c}</diffuse><specular>0.2 0.2 0.2 1.0</specular></material>
+        </visual>
+      </link>
+
+      <!-- ── LEFT wall (-X): 3 segments leaving TWO 0.95 m door openings ──
+           Internal span on Y now -5.35..+4.85 (10.20 m). Two openings centred
+           at y = -2.175 and y = +2.175, each 0.95 m wide (unchanged):
+             opening A: y in [-2.650, -1.700]
+             opening B: y in [+1.700, +2.650]
+           => three solid segments:
+             seg_bottom: y in [-5.35, -2.650] -> len 2.700, centre y=-4.000
+             seg_mid   : y in [-1.700, +1.700]-> len 3.400, centre y= 0.000
+             seg_top   : y in [+2.650, +4.85] -> len 2.200, centre y= 3.750 -->
+      <!-- Recut for the MOVED exterior door frame ext_upper (y=3.1208).
+           Openings: ext_lower y=-2.175, ext_upper y=3.1208 (each 0.95 wide).
+             bottom: y[-5.35,-2.650] len 2.700 c -4.0000
+             mid   : y[-1.700,2.646] len 4.346 c  0.4729
+             top   : y[3.596,4.850]  len 1.254 c  4.2229 -->
+      <link name="wall_left_bottom">
+        <pose>-4.425 -4.0000 ${wall_cz} 0 0 0</pose>
+        <collision name="c"><geometry><box><size>0.15 2.7000 ${wall_h}</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.15 2.7000 ${wall_h}</size></box></geometry>
+          <material><ambient>${struct_c}</ambient><diffuse>${struct_c}</diffuse><specular>0.2 0.2 0.2 1.0</specular></material>
+        </visual>
+      </link>
+      <link name="wall_left_mid">
+        <pose>-4.425 0.4729 ${wall_cz} 0 0 0</pose>
+        <collision name="c"><geometry><box><size>0.15 4.3458 ${wall_h}</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.15 4.3458 ${wall_h}</size></box></geometry>
+          <material><ambient>${struct_c}</ambient><diffuse>${struct_c}</diffuse><specular>0.2 0.2 0.2 1.0</specular></material>
+        </visual>
+      </link>
+      <link name="wall_left_top">
+        <pose>-4.425 4.2229 ${wall_cz} 0 0 0</pose>
+        <collision name="c"><geometry><box><size>0.15 1.2542 ${wall_h}</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.15 1.2542 ${wall_h}</size></box></geometry>
+          <material><ambient>${struct_c}</ambient><diffuse>${struct_c}</diffuse><specular>0.2 0.2 0.2 1.0</specular></material>
+        </visual>
+      </link>
+
+      <!-- ════════════════════════════════════════════════════════════════ -->
+      <!-- STRUCTURE: INNER CROSSING WALLS                                    -->
+      <!--                                                                   -->
+      <!-- TWO full-length interior walls that CROSS through the origin (no   -->
+      <!-- central nav-gap), splitting the arena into 4 rooms. The ONLY       -->
+      <!-- interior openings are four 0.95 m doorways (one per arm), centred  -->
+      <!-- on the room-entrance locations the user placed in the live sim:    -->
+      <!--                                                                   -->
+      <!--   +Y arm  doorway centre y = 3.45                                  -->
+      <!--   -Y arm  doorway centre y = 2.41                                  -->
+      <!--   +X arm  doorway centre x = 3.19                                  -->
+      <!--   -X arm  doorway centre x = 2.41                                  -->
+      <!--                                                                   -->
+      <!-- The VERTICAL wall (x=0) runs continuously through the centre; the  -->
+      <!-- HORIZONTAL wall (y=0) is two arms that butt into it at x=+/-0.075. -->
+      <!-- ════════════════════════════════════════════════════════════════ -->
+
+      <!-- ── VERTICAL wall (along Y at x=0), continuous through centre ──
+           Doorways on +Y arm (y=3.45) and -Y arm (y=2.41) => 3 segments:
+             bottom: y[-4.350,-2.885] len 1.465 centre -3.6175
+             mid   : y[-1.935,+2.975] len 4.910 centre +0.5200  (spans crossing)
+             top   : y[+3.925,+4.350] len 0.425 centre +4.1375 -->
+      <!-- Recut for the MOVED interior doorways (from live sim):
+           +Y doorway y=3.9838, -Y doorway y=-2.9616 (each 0.95 wide).
+           Vertical wall spans y[-5.35, +4.85].
+             bottom: y[-5.35,-3.437] len 1.913 centre -4.3933
+             mid   : y[-2.487,3.509] len 5.995 centre  0.5111 (spans crossing)
+             top   : y[4.459,4.85]   len 0.391 centre  4.6544 -->
+      <link name="inner_vert_bottom">
+        <pose>0 -4.3933 ${wall_cz} 0 0 0</pose>
+        <collision name="c"><geometry><box><size>0.15 1.9134 ${wall_h}</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.15 1.9134 ${wall_h}</size></box></geometry>
+          <material><ambient>${struct_c}</ambient><diffuse>${struct_c}</diffuse><specular>0.2 0.2 0.2 1.0</specular></material>
+        </visual>
+      </link>
+      <link name="inner_vert_mid">
+        <pose>0 0.5111 ${wall_cz} 0 0 0</pose>
+        <collision name="c"><geometry><box><size>0.15 5.9954 ${wall_h}</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.15 5.9954 ${wall_h}</size></box></geometry>
+          <material><ambient>${struct_c}</ambient><diffuse>${struct_c}</diffuse><specular>0.2 0.2 0.2 1.0</specular></material>
+        </visual>
+      </link>
+      <link name="inner_vert_top">
+        <pose>0 4.6544 ${wall_cz} 0 0 0</pose>
+        <collision name="c"><geometry><box><size>0.15 0.3912 ${wall_h}</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.15 0.3912 ${wall_h}</size></box></geometry>
+          <material><ambient>${struct_c}</ambient><diffuse>${struct_c}</diffuse><specular>0.2 0.2 0.2 1.0</specular></material>
+        </visual>
+      </link>
+
+      <!-- ── HORIZONTAL wall (along X at y=0), two arms butting the vertical
+           wall at x=+/-0.075. Doorways on +X arm (x=3.19) and -X arm (x=2.41).
+             right_inner : x[+0.075,+2.715] len 2.640 centre +1.3950
+             right_outer : x[+3.665,+4.350] len 0.685 centre +4.0075
+             left_inner  : x[-1.935,-0.075] len 1.860 centre -1.0050
+             left_outer  : x[-4.350,-2.885] len 1.465 centre -3.6175 -->
+      <link name="inner_horiz_right_inner">
+        <pose>1.3950 0 ${wall_cz} 0 0 0</pose>
+        <collision name="c"><geometry><box><size>2.640 0.15 ${wall_h}</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>2.640 0.15 ${wall_h}</size></box></geometry>
+          <material><ambient>${struct_c}</ambient><diffuse>${struct_c}</diffuse><specular>0.2 0.2 0.2 1.0</specular></material>
+        </visual>
+      </link>
+      <link name="inner_horiz_right_outer">
+        <pose>4.0075 0 ${wall_cz} 0 0 0</pose>
+        <collision name="c"><geometry><box><size>0.685 0.15 ${wall_h}</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.685 0.15 ${wall_h}</size></box></geometry>
+          <material><ambient>${struct_c}</ambient><diffuse>${struct_c}</diffuse><specular>0.2 0.2 0.2 1.0</specular></material>
+        </visual>
+      </link>
+      <!-- -X arm doorway MOVED to x=-1.591 (was -2.41); gap [-2.066,-1.116] -->
+      <link name="inner_horiz_left_inner">
+        <pose>-0.5955 0 ${wall_cz} 0 0 0</pose>
+        <collision name="c"><geometry><box><size>1.041 0.15 ${wall_h}</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>1.041 0.15 ${wall_h}</size></box></geometry>
+          <material><ambient>${struct_c}</ambient><diffuse>${struct_c}</diffuse><specular>0.2 0.2 0.2 1.0</specular></material>
+        </visual>
+      </link>
+      <link name="inner_horiz_left_outer">
+        <pose>-3.2080 0 ${wall_cz} 0 0 0</pose>
+        <collision name="c"><geometry><box><size>2.284 0.15 ${wall_h}</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>2.284 0.15 ${wall_h}</size></box></geometry>
+          <material><ambient>${struct_c}</ambient><diffuse>${struct_c}</diffuse><specular>0.2 0.2 0.2 1.0</specular></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ════════════════════════════════════════════════════════════════════ -->
+    <!-- DOOR FRAMES (casing) — 6 INDEPENDENT models, one per room entrance     -->
+    <!--                                                                        -->
+    <!-- Each opening keeps its 0.95 m clear width. The casing adds two side    -->
+    <!-- JAMBS (0.05 m posts flanking the gap, flush to the wall edges) and a   -->
+    <!-- HEADER lintel across the top. Frame total height = 2.0 m (the casing   -->
+    <!-- rises above the 1.25 m walls, so the doorways read as 2 m portals).    -->
+    <!-- Frame depth = 0.15 m = wall thickness, so jambs sit in-plane with the  -->
+    <!-- wall. Clear opening between jamb inner faces stays exactly 0.95 m.      -->
+    <!--                                                                        -->
+    <!--   jamb post  : 0.05 cross-section, 2.0 tall, centre z=1.0             -->
+    <!--   jambs sit BETWEEN the wall ends: outer face flush at +/-0.475       -->
+    <!--   (jamb centre +/-0.45); clear opening between jambs = 0.85 m.         -->
+    <!--   header     : 0.10 tall, spans 0.95 (the doorway gap), centre z=1.95  -->
+    <!--                                                                        -->
+    <!-- Openings (opening axis = direction the gap runs):                      -->
+    <!--   ext_lower   (-4.425, -2.175)  along Y                                -->
+    <!--   ext_upper   (-4.425, +2.175)  along Y                                -->
+    <!--   int_vpos    ( 0.000, +3.450)  along Y                                -->
+    <!--   int_vneg    ( 0.000, -2.3843) along Y  (moved to -Y side in GUI)     -->
+    <!--   int_hpos    (+3.190,  0.000)  along X                                -->
+    <!--   int_hneg    (-1.591,   0.000) along X  (entrance moved in GUI)       -->
+    <!-- ════════════════════════════════════════════════════════════════════ -->
+    <!-- 2.0 m in both modes: a portal above 1.25 m walls, a normal doorway
+         inside 2.5 m ones. -->
+    <xacro:property name="dfh" value="2.0"/>     <!-- door frame height -->
+    <xacro:property name="dfd" value="0.15"/>    <!-- frame depth = wall thickness -->
+    <xacro:property name="jt"  value="0.05"/>    <!-- jamb post cross-section -->
+    <xacro:property name="hh"  value="0.10"/>    <!-- header lintel height -->
+
+    <!-- Each frame is its OWN independent static <model>, so it can be moved or
+         deleted individually in the GUI. The model is posed at the doorway
+         centre (cx,cy); its 3 links (2 jambs + header) are posed RELATIVE to
+         that origin, so dragging the model moves the whole casing together. -->
+
+    <!-- REQUIRES XACRO EXPANSION: gz sim skips <xacro:*> silently, so these
+         macros spawn nothing. Load via sobits_sim_worlds/world.launch.py. -->
+
+    <!-- Frame whose opening runs along Y (jambs offset in Y; frame faces +/-X). -->
+    <xacro:macro name="frame_y" params="name cx cy">
+      <model name="door_frame_${name}">
+        <static>true</static>
+        <pose>${cx} ${cy} 0 0 0 0</pose>
+        <link name="jamb_a">
+          <pose>0 0.45 ${dfh/2} 0 0 0</pose>
+          <collision name="c"><geometry><box><size>${dfd} ${jt} ${dfh}</size></box></geometry></collision>
+          <visual name="v"><geometry><box><size>${dfd} ${jt} ${dfh}</size></box></geometry>
+            <material><ambient>${struct_c}</ambient><diffuse>${struct_c}</diffuse><specular>0.2 0.2 0.2 1.0</specular></material>
+          </visual>
+        </link>
+        <link name="jamb_b">
+          <pose>0 -0.45 ${dfh/2} 0 0 0</pose>
+          <collision name="c"><geometry><box><size>${dfd} ${jt} ${dfh}</size></box></geometry></collision>
+          <visual name="v"><geometry><box><size>${dfd} ${jt} ${dfh}</size></box></geometry>
+            <material><ambient>${struct_c}</ambient><diffuse>${struct_c}</diffuse><specular>0.2 0.2 0.2 1.0</specular></material>
+          </visual>
+        </link>
+        <link name="header">
+          <pose>0 0 ${dfh - hh/2} 0 0 0</pose>
+          <collision name="c"><geometry><box><size>${dfd} 0.95 ${hh}</size></box></geometry></collision>
+          <visual name="v"><geometry><box><size>${dfd} 0.95 ${hh}</size></box></geometry>
+            <material><ambient>${struct_c}</ambient><diffuse>${struct_c}</diffuse><specular>0.2 0.2 0.2 1.0</specular></material>
+          </visual>
+        </link>
+      </model>
+    </xacro:macro>
+
+    <!-- Frame whose opening runs along X (jambs offset in X; frame faces +/-Y). -->
+    <xacro:macro name="frame_x" params="name cx cy">
+      <model name="door_frame_${name}">
+        <static>true</static>
+        <pose>${cx} ${cy} 0 0 0 0</pose>
+        <link name="jamb_a">
+          <pose>0.45 0 ${dfh/2} 0 0 0</pose>
+          <collision name="c"><geometry><box><size>${jt} ${dfd} ${dfh}</size></box></geometry></collision>
+          <visual name="v"><geometry><box><size>${jt} ${dfd} ${dfh}</size></box></geometry>
+            <material><ambient>${struct_c}</ambient><diffuse>${struct_c}</diffuse><specular>0.2 0.2 0.2 1.0</specular></material>
+          </visual>
+        </link>
+        <link name="jamb_b">
+          <pose>-0.45 0 ${dfh/2} 0 0 0</pose>
+          <collision name="c"><geometry><box><size>${jt} ${dfd} ${dfh}</size></box></geometry></collision>
+          <visual name="v"><geometry><box><size>${jt} ${dfd} ${dfh}</size></box></geometry>
+            <material><ambient>${struct_c}</ambient><diffuse>${struct_c}</diffuse><specular>0.2 0.2 0.2 1.0</specular></material>
+          </visual>
+        </link>
+        <link name="header">
+          <pose>0 0 ${dfh - hh/2} 0 0 0</pose>
+          <collision name="c"><geometry><box><size>0.95 ${dfd} ${hh}</size></box></geometry></collision>
+          <visual name="v"><geometry><box><size>0.95 ${dfd} ${hh}</size></box></geometry>
+            <material><ambient>${struct_c}</ambient><diffuse>${struct_c}</diffuse><specular>0.2 0.2 0.2 1.0</specular></material>
+          </visual>
+        </link>
+      </model>
+    </xacro:macro>
+
+    <!-- 6 independent door-frame models, one per room entrance -->
+    <!-- Exterior left-wall doorways -->
+    <xacro:frame_y name="ext_lower" cx="-4.425" cy="-2.175"/>
+    <xacro:frame_y name="ext_upper" cx="-4.425" cy="3.1208"/>
+    <!-- Interior vertical-wall doorways -->
+    <xacro:frame_y name="int_vpos"  cx="0.0"    cy="3.98375"/>
+    <xacro:frame_y name="int_vneg"  cx="0.0"    cy="-2.9616"/>
+    <!-- Interior horizontal-wall doorways -->
+    <xacro:frame_x name="int_hpos"  cx="3.19"   cy="0.0"/>
+    <xacro:frame_x name="int_hneg"  cx="-1.591" cy="0.0"/>
+
+    <!-- ARENA DOORS: hinged, closed at start. The model origin is the HINGE
+         EDGE, so each pose sits on a jamb, not the opening centre. -->
+    <!-- x=-4.320, NOT the wall centreline: the wall slab spans x -4.500..-4.350,
+         and a panel inside it jams against the wall instead of swinging. This
+         puts the 0.06-deep panel just clear on the arena face. -->
+    <!-- Both yaw=+1.5708 so both swing INWARD (+X). The panel extends -X from
+         its hinge (knob at the free edge), which sets both the jamb and yaw.
+           gz topic -t /model/arena_door_lower/joint/hinge/0/cmd_pos \
+                    -m gz.msgs.Double -p 'data: 1.5708'   (0.0 to close) -->
+    <include>
+      <name>arena_door_lower</name>
+      <uri>model://rcw26_door</uri>
+      <pose>-4.320 -1.7000 0.0 0.0 0.0 1.5708</pose>
+    </include>
+    <include>
+      <name>arena_door_upper</name>
+      <uri>model://rcw26_door</uri>
+      <pose>-4.320 3.5958 0.0 0.0 0.0 1.5708</pose>
+    </include>
+
+    <!-- ════════════════════════════════════════════════════════════════════ -->
+    <!-- INTERIOR DOORS REMOVED.                                                 -->
+    <!--                                                                        -->
+    <!-- The door_open models (2 exterior + 4 interior) were only used to mark  -->
+    <!-- where each room entrance is. Their live positions in the GUI were read -->
+    <!-- back and baked into the wall openings above:                           -->
+    <!--   exterior left wall : openings at y = -2.175 and y = +2.175           -->
+    <!--   +Y cross arm       : doorway centre y = 3.45                         -->
+    <!--   -Y cross arm       : doorway centre y = 2.41                         -->
+    <!--   +X cross arm       : doorway centre x = 3.19                         -->
+    <!--   -X cross arm       : doorway centre x = 2.41                         -->
+    <!-- All openings are 0.95 m wide. No physical doors remain.                -->
+    <!-- ════════════════════════════════════════════════════════════════════ -->
+
+    <!-- ════════════════════════════════════════════════════════════════════ -->
+    <!-- ADDED FIXTURES (positions are placeholders — user will adjust)         -->
+    <!-- ════════════════════════════════════════════════════════════════════ -->
+
+    <!-- ════════════════════════════════════════════════════════════════════ -->
+    <!-- ADDED DECOR (placeholder poses — user will adjust)                     -->
+    <!-- ════════════════════════════════════════════════════════════════════ -->
+
+    <!-- ════════════════════════════════════════════════════════════════════ -->
+    <!-- CLOSED ENVIRONMENT: CEILING + PER-ROOM LIGHTING                        -->
+    <!--                                                                        -->
+    <!-- Only emitted when closed:=true. Walls are ${wall_h} = 2.5 m here.      -->
+    <!--                                                                        -->
+    <!-- Arena footprint from the outer walls:                                  -->
+    <!--   X: -4.5 .. +4.5   (wall centre-lines +/-4.425, half-thickness 0.075) -->
+    <!--   Y: -5.5 .. +5.0   (bottom wall y=-5.425, top wall y=+4.925)          -->
+    <!-- => 9.0 x 10.5 m slab centred at (0, -0.25).                            -->
+    <!--                                                                        -->
+    <!-- The ceiling sits ON the wall tops: slab is 0.1 thick, so its centre is -->
+    <!-- at wall_h + 0.05 and its underside is flush at wall_h exactly.         -->
+    <!--                                                                        -->
+    <!-- Lights are one per room, at the centroid of each quadrant, hung 0.15 m -->
+    <!-- below the ceiling. cast_shadows is false on all of them: four (five,   -->
+    <!-- with the hallway) shadow-casting point lights is a heavy render cost   -->
+    <!-- and they stack shadow acne where their cones overlap.                  -->
+    <!-- ════════════════════════════════════════════════════════════════════ -->
+    <xacro:if value="${closed}">
+
+      <xacro:property name="ceil_t"  value="0.10"/>
+      <xacro:property name="ceil_cz" value="${wall_h + ceil_t/2.0}"/>
+      <xacro:property name="lamp_z"  value="${wall_h - 0.15}"/>
+
+      <model name="arena_ceiling">
+        <static>true</static>
+        <link name="ceiling">
+          <pose>0 -0.25 ${ceil_cz} 0 0 0</pose>
+          <collision name="c"><geometry><box><size>9.00 10.50 ${ceil_t}</size></box></geometry></collision>
+          <visual name="v"><geometry><box><size>9.00 10.50 ${ceil_t}</size></box></geometry>
+            <material><ambient>${struct_c}</ambient><diffuse>${struct_c}</diffuse><specular>0.2 0.2 0.2 1.0</specular></material>
+          </visual>
+        </link>
+      </model>
+
+      <!-- One light per quadrant centroid, plus a fifth over the centre
+           crossing, which the cross walls screen from all four. -->
+      <xacro:macro name="room_light" params="name x y">
+        <light type="point" name="room_light_${name}">
+          <pose>${x} ${y} ${lamp_z} 0 0 0</pose>
+          <cast_shadows>false</cast_shadows>
+          <diffuse>0.75 0.74 0.70 1.0</diffuse>
+          <specular>0.15 0.15 0.15 1.0</specular>
+          <attenuation>
+            <range>10.0</range>
+            <constant>0.35</constant>
+            <linear>0.08</linear>
+            <quadratic>0.008</quadratic>
+          </attenuation>
+        </light>
+      </xacro:macro>
+
+      <xacro:room_light name="kitchen" x="-2.2" y="2.4"/>
+      <xacro:room_light name="bedroom" x="2.2"  y="2.4"/>
+      <xacro:room_light name="dining"  x="-2.2" y="-2.7"/>
+      <xacro:room_light name="living"  x="2.2"  y="-2.7"/>
+      <xacro:room_light name="centre"  x="0.0"  y="-0.25"/>
+
+      <!-- Fills frame-top (2.0) to wall-top, closing the 0.95 x 0.5 hole each
+           doorway leaves. Centres must track the xacro:frame_* calls. -->
+      <xacro:property name="tr_h"  value="${wall_h - dfh}"/>
+      <xacro:property name="tr_cz" value="${dfh + tr_h/2.0}"/>
+
+      <!-- Opening runs along Y (in the -X outer wall and the x=0 cross wall):
+           span 0.95 in Y, wall thickness in X. -->
+      <xacro:macro name="transom_y" params="name cx cy">
+        <link name="transom_${name}">
+          <pose>${cx} ${cy} ${tr_cz} 0 0 0</pose>
+          <collision name="c"><geometry><box><size>0.15 0.95 ${tr_h}</size></box></geometry></collision>
+          <visual name="v"><geometry><box><size>0.15 0.95 ${tr_h}</size></box></geometry>
+            <material><ambient>${struct_c}</ambient><diffuse>${struct_c}</diffuse><specular>0.2 0.2 0.2 1.0</specular></material>
+          </visual>
+        </link>
+      </xacro:macro>
+
+      <!-- Opening runs along X (the y=0 cross wall): span 0.95 in X. -->
+      <xacro:macro name="transom_x" params="name cx cy">
+        <link name="transom_${name}">
+          <pose>${cx} ${cy} ${tr_cz} 0 0 0</pose>
+          <collision name="c"><geometry><box><size>0.95 0.15 ${tr_h}</size></box></geometry></collision>
+          <visual name="v"><geometry><box><size>0.95 0.15 ${tr_h}</size></box></geometry>
+            <material><ambient>${struct_c}</ambient><diffuse>${struct_c}</diffuse><specular>0.2 0.2 0.2 1.0</specular></material>
+          </visual>
+        </link>
+      </xacro:macro>
+
+      <model name="arena_transoms">
+        <static>true</static>
+        <xacro:transom_y name="ext_lower" cx="-4.425" cy="-2.175"/>
+        <xacro:transom_y name="ext_upper" cx="-4.425" cy="3.1208"/>
+        <xacro:transom_y name="int_vpos"  cx="0.0"    cy="3.98375"/>
+        <xacro:transom_y name="int_vneg"  cx="0.0"    cy="-2.9616"/>
+        <xacro:transom_x name="int_hpos"  cx="3.19"   cy="0.0"/>
+        <xacro:transom_x name="int_hneg"  cx="-1.591" cy="0.0"/>
+      </model>
+
+    </xacro:if>
+
+  </world>
+</sdf>
