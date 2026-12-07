@@ -15,7 +15,7 @@ from simulation_interfaces.msg import Result, SpawnResult
 from simulation_interfaces.srv import (DeleteEntity, GetEntities, GetEntityState, ResetSimulation, SetEntityState,
                                        SpawnEntity)
 
-from sobits_sim_worlds.sim_control import profiles
+from sobits_sim_worlds.sim_control import gz_native, profiles
 
 
 def to_pose(pose):
@@ -43,6 +43,7 @@ class SceneClient:
         self._uris = {}       # name -> uri of everything this client spawned
         self._bodies = {}     # name -> rigid child prim moved instead of the root (Isaac)
         self._parked = {}     # name -> park slot (profiles that park on remove)
+        self._gz_world = None  # world of the native set_pose (gz)
 
     # ------------------------------------------------------------------ plumbing
     def _client(self, srv_type, name):
@@ -99,6 +100,8 @@ class SceneClient:
         return self._set_state(name, pose, robot if via_robot else 'set_entity_state', missing_ok)
 
     def _set_state(self, name, pose, service, missing_ok=False):
+        if self.profile.native_set_pose:
+            return self._set_native(name, pose, missing_ok)
         req = SetEntityState.Request(entity=self._entity(name))
         req.state.header.frame_id = 'world'
         req.state.pose = to_pose(pose)
@@ -120,6 +123,21 @@ class SceneClient:
         body = self.profile.moved_body(uri, self.asset_root)
         if body:
             self._bodies[name] = body
+
+    def _set_native(self, name, pose, missing_ok):
+        try:
+            self._gz_world = self._gz_world or gz_native.world()
+            ok = gz_native.set_pose(self._entity(name), pose, self._gz_world)
+        except RuntimeError as e:
+            self.node.get_logger().error('set_pose %r: %s' % (name, e))
+            return False
+        if ok:
+            self._parked.pop(name, None)
+            return True
+        if missing_ok and name not in (self.entities() or (name,)):
+            return True
+        self.node.get_logger().error('/world/%s/set_pose %r failed' % (self._gz_world, name))
+        return False
 
     def spawn(self, name, uri, pose):
         """Spawn the model, or teleport it when the name is already taken (also a parked entity)."""

@@ -22,6 +22,8 @@ def test_profiles():
     assert (gz.entity('box'), isaac.entity('box'), isaac.entity('box', 'link')) == ('box', '/box', '/box/link')
     assert isaac.park_on_remove and not gz.park_on_remove and not mj.park_on_remove
     assert gz.taken_by_failure and not isaac.taken_by_failure
+    assert gz.native_set_pose and not isaac.native_set_pose and not mj.native_set_pose
+    assert profiles.profile('gz', prefix='/sim').native_set_pose
     with pytest.raises(ValueError, match='unknown simulator'):
         profiles.profile('webots')
 
@@ -97,28 +99,50 @@ def msgs():
                            GetEntities=GetEntities, SetEntityState=SetEntityState, SpawnEntity=SpawnEntity)
 
 
-def client_for(sim, msgs):
-    from sobits_sim_worlds.sim_control.scene_client import SceneClient
+MOVE = {'gz': 'gz_set_pose', 'isaac': 'set_entity_state', 'mujoco': 'set_entity_state'}
+
+
+class FakeGzNative:
+    """sim_control.gz_native against the fake simulator: Gazebo's /world/<world>/set_pose."""
+
+    def __init__(self, fake, msgs):
+        self.fake, self.m = fake, msgs
+
+    def world(self):
+        return 'arena'
+
+    def set_pose(self, name, pose, world_name=None):
+        from sobits_sim_worlds.sim_control.scene_client import to_pose
+        self.fake.calls.append('gz_set_pose')
+        if name not in self.fake.entities:
+            return False
+        self.fake.entities[name] = to_pose(pose)
+        return True
+
+
+def client_for(sim, msgs, monkeypatch):
+    from sobits_sim_worlds.sim_control import scene_client
     fake = FakeSim(sim, msgs)
-    client = SceneClient(Node(), sim, asset_root='/nonexistent')
+    monkeypatch.setattr(scene_client, 'gz_native', FakeGzNative(fake, msgs))
+    client = scene_client.SceneClient(Node(), sim, asset_root='/nonexistent')
     client._call = fake
     client._client = lambda *a: type('C', (), {'wait_for_service': lambda self, timeout_sec: False})()
     return client, fake
 
 
 @pytest.mark.parametrize('sim', ['gz', 'isaac', 'mujoco'])
-def test_spawn_twice_teleports(sim, msgs):
-    client, fake = client_for(sim, msgs)
+def test_spawn_twice_teleports(sim, msgs, monkeypatch):
+    client, fake = client_for(sim, msgs, monkeypatch)
     assert client.spawn('box', 'model://trash_box', (1, 0, 0))
     assert client.spawn('box', 'model://trash_box', (2, 0, 0))
     entity = '/box' if sim == 'isaac' else 'box'
     assert list(fake.entities) == [entity] and fake.entities[entity].position.x == 2.0
-    assert fake.calls[-1] == 'set_entity_state'
+    assert fake.calls[-1] == MOVE[sim]
 
 
 @pytest.mark.parametrize('sim', ['gz', 'isaac', 'mujoco'])
-def test_remove(sim, msgs):
-    client, fake = client_for(sim, msgs)
+def test_remove(sim, msgs, monkeypatch):
+    client, fake = client_for(sim, msgs, monkeypatch)
     client.spawn('box', 'model://trash_box', (1, 0, 0))
     assert client.remove('box')
     if sim == 'isaac':  # parked, not deleted; the next spawn teleports it back without a spawn call
@@ -132,10 +156,10 @@ def test_remove(sim, msgs):
 
 
 @pytest.mark.parametrize('sim', ['gz', 'isaac', 'mujoco'])
-def test_registered_model_moves_as_an_object(sim, msgs):
-    """A model left by an earlier run: registered, then moved through set_entity_state (never the robot service)."""
-    client, fake = client_for(sim, msgs)
+def test_registered_model_moves_as_an_object(sim, msgs, monkeypatch):
+    """A model left by an earlier run: registered, then moved as an object (never through the robot service)."""
+    client, fake = client_for(sim, msgs, monkeypatch)
     fake.entities['/box' if sim == 'isaac' else 'box'] = None
     client.register('box', 'model://trash_box')
-    assert client.set_pose('box', (1, 0, 0)) and fake.calls[-1] == 'set_entity_state'
+    assert client.set_pose('box', (1, 0, 0)) and fake.calls[-1] == MOVE[sim]
     assert client.remove('gone_box') and client.remove('box')

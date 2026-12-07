@@ -37,7 +37,10 @@ same requests differently:
    where the server parks. A later spawn of the same name teleports it back. This is D11 (show / hide = spawn /
    delete) with "park" where a simulator cannot delete safely.
 3. A taken name is detected per profile: `NAME_NOT_UNIQUE`, or (Gazebo) a failed spawn of a name `get_entities`
-   lists. The Gazebo service prefix `/gzserver` comes from `world.launch.py server_node:=true`.
+   lists. The Gazebo service prefix `/gzserver` comes from `world.launch.py`, which runs only gzserver (2026-12-07).
+   Gazebo moves go through Gazebo's own `/world/<world>/set_pose` (`sim_control.gz_native`, gz-transport, no ROS
+   bridge): gzserver's `set_entity_state` leaves a persistent velocity command on the model, so a teleported object
+   stops falling and a robot's wheels slip.
 4. MuJoCo gets a tracked, generic server, `sobits_sim_worlds.mujoco.sim_server` (from `sim_shim.py`). Entities are
    the free-joint bodies of the scene MJCF, read from the file at start; nothing is hard-coded. Objects that can be
    spawned are a pool compiled into the scene by `mujoco.scene` (`objects={entity: model}`): each is a free body named

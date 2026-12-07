@@ -1,7 +1,8 @@
 """How each simulator answers simulation_interfaces (ADR 0002): one SimProfile per simulator, no ROS imports.
 
-  gz      ros_gz_sim gzserver (world.launch.py server_node:=true) under /gzserver; entities are model names;
-          model://<m> is spawned as is; a taken name fails with RESULT_OPERATION_FAILED; remove deletes.
+  gz      ros_gz_sim gzserver (world.launch.py) under /gzserver; entities are model names; model://<m> is spawned
+          as is; a taken name fails with RESULT_OPERATION_FAILED; remove deletes; moves go through Gazebo's own
+          /world/<world>/set_pose (sim_control.gz_native: gzserver's set_entity_state leaves a velocity command).
   isaac   isaacsim.ros2.sim_control at the root; entities are prim paths "/<name>", moved through the model's rigid
           child prim; model://<m> becomes <asset_root>/usd/models/<m>/<m>.usda; remove parks (deleting a physics prim
           while playing breaks ros2_control and sensor views); robots move through /isaac_sim/set_robot_state.
@@ -10,7 +11,7 @@
 """
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Optional
 
@@ -55,6 +56,7 @@ class SimProfile:
     park_on_remove: bool          # remove teleports to a park slot instead of DeleteEntity
     taken_by_failure: bool        # a taken name answers RESULT_OPERATION_FAILED (check get_entities)
     robot_state_service: Optional[str] = None   # robots teleport through this SetEntityState service
+    native_set_pose: bool = False   # gz: moves through /world/<world>/set_pose (gz_native), not set_entity_state
 
     def service(self, name):
         return '%s/%s' % (self.prefix.rstrip('/'), name.lstrip('/'))
@@ -81,7 +83,8 @@ class SimProfile:
 
 
 PROFILES = {
-    'gz': SimProfile('gz', '/gzserver', path_names=False, park_on_remove=False, taken_by_failure=True),
+    'gz': SimProfile('gz', '/gzserver', path_names=False, park_on_remove=False, taken_by_failure=True,
+                     native_set_pose=True),
     'isaac': SimProfile('isaac', '', path_names=True, park_on_remove=True, taken_by_failure=False,
                         robot_state_service='/isaac_sim/set_robot_state'),
     'mujoco': SimProfile('mujoco', '', path_names=False, park_on_remove=False, taken_by_failure=False),
@@ -96,4 +99,4 @@ def profile(sim, prefix=None):
         raise ValueError('unknown simulator %r (one of %s)' % (sim, ', '.join(PROFILES))) from None
     if prefix is None:
         return p
-    return SimProfile(p.name, prefix, p.path_names, p.park_on_remove, p.taken_by_failure, p.robot_state_service)
+    return replace(p, prefix=prefix)
