@@ -38,6 +38,8 @@ from sobits_sim_worlds.mujoco import plugins as _mujoco_plugins
 from sobits_sim_worlds.mujoco import scene as _mujoco_scene
 from sobits_sim_worlds.launch_utils import is_true  # noqa: F401  (bringups use sim_launch.is_true)
 from sobits_sim_worlds.assets import layout
+from sobits_sim_worlds.worldgen import compose
+from sobits_sim_worlds.worldgen import layout as world_layout
 
 SIMULATORS = ('gz', 'isaac', 'mujoco')
 VIEWERS = ('rerun', 'rviz', 'foxglove')
@@ -451,11 +453,25 @@ def asset_root(context, fmt):
 
 
 def world_asset(context, root, fmt):
-    """Path of world_model (+ _closed with world_closed) in root, or world_model if absolute."""
+    """Path of world_model (+ _closed with world_closed) in root, or world_model if absolute. A world layout
+    (config/worlds, ADR 0006) is composed now from root's exported shell and models, so a layout edit needs no
+    re-export; root without the shell (an export of full worlds) keeps its world file."""
     world = arg(context, 'world_model')
     if os.path.isabs(world):
         return world
-    name = world + ('_closed' if is_true(arg(context, 'world_closed')) else '')
+    closed = is_true(arg(context, 'world_closed'))
+    if world_layout.exists(world):
+        lay = world_layout.load(world)
+        if compose.shell_path(fmt, lay, closed, root).is_file():
+            return str(compose.world(fmt, lay, closed, root))
+        world = world_layout.variant(lay, closed)[1]
+        closed = False
+        if not os.path.isfile(os.path.join(root, layout.world_file(fmt, world))):
+            raise RuntimeError(f"world '{arg(context, 'world_model')}': neither its shell "
+                               f"({compose.shell_path(fmt, lay, is_true(arg(context, 'world_closed')), root)}) "
+                               f"nor a full world export under '{root}'. Run export_sim_formats.py or "
+                               'download_sim_assets.')
+    name = world + ('_closed' if closed else '')
     return os.path.join(root, layout.world_file(fmt, name))
 
 
