@@ -563,10 +563,13 @@ python3 scripts/download_sim_assets.py --formats usd,mjcf --robots sobit_home
 `WARNING: <model> link <link>: mass without <inertia>; identity tensor assumed` for every
 non-static link that has a `<mass>` but no `<inertia>` (sdformat then uses 1 kg m^2 per
 axis, which is unrealistic in Gazebo, Isaac and MuJoCo alike), and a similar warning for
-links without any `<inertial>`. Currently affected: `book_shelf`, `chair`,
-`wrc_long_table`, `wrc_tall_table` (mass without inertia), `rcw26_door` (`door_link`;
-`hinge_link` has no inertial) and `floor_plane`. Fix by authoring an `<inertia>` block in the
-model's `model.sdf`.
+links without any `<inertial>`. `scripts/check_model_assets.py` fails on such a link in
+`models/` (and on an inertia no body can have), and warns when an inertia or centre of mass is
+far from the link's collision geometry; static models and links fixed to the world are skipped.
+Fix with `scripts/fix_model_inertia.py <model>... --backup <dir outside models/>`, which writes
+the centre of mass and inertia of the collisions at the link's mass into `model.sdf` (or
+`--static`), then note it under `changes` in `config/model_assets.yaml` and republish.
+Mesh collisions are read with `trimesh` (`pycollada` for `.dae`), e.g. from the SimReady venv.
 
 ### Tool environments
 

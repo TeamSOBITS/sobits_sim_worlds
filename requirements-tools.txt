@@ -19,3 +19,7 @@ imageio
 # venv). SceneClient / mujoco.scene call it through SOBITS_SIMREADY_PYTHON. It runs gz-usd usd2sdf (USD2SDF_BIN,
 # USD_PATH) and gz-mujoco sdf2mjcf (SDF2MJCF_BIN) for the Gazebo / MuJoCo files.
 # usd-core numpy scipy mujoco huggingface_hub
+
+# check_model_assets.py / fix_model_inertia.py read mesh collisions of models/ with trimesh (pycollada for .dae)
+# and need scipy for convex hulls; without trimesh only box / cylinder / sphere collisions are checked.
+# trimesh pycollada scipy

@@ -549,10 +549,13 @@ python3 scripts/download_sim_assets.py --formats usd,mjcf --robots sobit_home
 **慣性の警告** 変換前に，`<mass>`があるのに`<inertia>`がない非静的リンクごとに
 `WARNING: <model> link <link>: mass without <inertia>; identity tensor assumed`を表示する
 （sdformatは各軸1 kg m^2の単位テンソルを使うため，Gazebo・Isaac・MuJoCoいずれでも非現実的な
-挙動になる）．`<inertial>`自体がないリンクにも同様に警告する．現在の該当モデルは
-`book_shelf`，`chair`，`wrc_long_table`，`wrc_tall_table`（慣性なし），
-`rcw26_door`（`door_link`．`hinge_link`は`<inertial>`なし），`floor_plane`．対処は
-各モデルの`model.sdf`に`<inertia>`を記述すること．
+挙動になる）．`<inertial>`自体がないリンクにも同様に警告する．`scripts/check_model_assets.py`は
+`models/`のそのようなリンク（と物理的にありえない慣性）をエラーにし，慣性や重心が衝突形状から大きく
+外れる場合は警告する（静的モデルとworldに固定されたリンクは対象外）．対処は
+`scripts/fix_model_inertia.py <model>... --backup <models/外のディレクトリ>`で，リンクの質量で
+衝突形状から求めた重心と慣性を`model.sdf`に書く（または`--static`）．その後
+`config/model_assets.yaml`の`changes`に記録して再公開する．メッシュの衝突形状は`trimesh`
+（`.dae`は`pycollada`）で読む（例：SimReady venv）．
 
 ### ツールの実行環境
 
