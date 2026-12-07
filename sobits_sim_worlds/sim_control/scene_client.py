@@ -113,12 +113,17 @@ class SceneClient:
         self._parked.pop(name, None)
         return True
 
-    def spawn(self, name, uri, pose):
-        """Spawn the model, or teleport it when the name is already taken (also a parked entity)."""
+    def register(self, name, uri):
+        """Note a model this client manages, spawned now or by an earlier run: its moves address its rigid body
+        (Isaac) and never the robot state service, and removing it when absent succeeds."""
         self._uris[name] = uri
         body = self.profile.moved_body(uri, self.asset_root)
         if body:
             self._bodies[name] = body
+
+    def spawn(self, name, uri, pose):
+        """Spawn the model, or teleport it when the name is already taken (also a parked entity)."""
+        self.register(name, uri)
         if name in self._parked:
             return self.set_pose(name, pose)
         req = SpawnEntity.Request(name=name, allow_renaming=False,

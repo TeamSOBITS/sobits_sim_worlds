@@ -129,3 +129,13 @@ def test_remove(sim, msgs):
     else:
         assert fake.entities == {}
     assert client.remove('never_spawned')
+
+
+@pytest.mark.parametrize('sim', ['gz', 'isaac', 'mujoco'])
+def test_registered_model_moves_as_an_object(sim, msgs):
+    """A model left by an earlier run: registered, then moved through set_entity_state (never the robot service)."""
+    client, fake = client_for(sim, msgs)
+    fake.entities['/box' if sim == 'isaac' else 'box'] = None
+    client.register('box', 'model://trash_box')
+    assert client.set_pose('box', (1, 0, 0)) and fake.calls[-1] == 'set_entity_state'
+    assert client.remove('gone_box') and client.remove('box')
