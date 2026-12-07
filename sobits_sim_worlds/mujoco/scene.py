@@ -19,6 +19,7 @@ import os
 import sys
 import xml.etree.ElementTree as ET
 
+from sobits_sim_worlds.importers import simready
 from sobits_sim_worlds.sim_control.profiles import park_pose
 
 ROBOT_FIRST = ("option", "visual", "equality", "actuator")  # one source: the robot (keyframe: build())
@@ -160,6 +161,14 @@ def pool_models_dir(world_path):
     return os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(world_path))), "models")
 
 
+def model_file(model, models_dir):
+    """MJCF of a pool model: <models_dir>/<m>/<m>.xml, or a simready://<asset> uri (fetched and converted on first
+    use into the asset root that holds models_dir, ADR 0004)."""
+    if simready.is_simready(model):
+        return str(simready.ensure(model, "mujoco", os.path.dirname(os.path.dirname(os.path.abspath(models_dir)))))
+    return os.path.join(models_dir, model, model + ".xml")
+
+
 def add_pool(scene, objects, models_dir):
     """Append the pool objects {entity: model} to the scene (bodies at the end of the worldbody, after the world's,
     so their joints come last in qpos); returns the pool bodies."""
@@ -168,7 +177,7 @@ def add_pool(scene, objects, models_dir):
     for slot, (entity, model) in enumerate(objects.items()):
         if entity in taken:
             raise SystemExit(f"error: pool entity {entity!r} is already a body of the scene")
-        body, assets, classes, line = pool_object(os.path.join(models_dir, model, model + ".xml"), entity, slot)
+        body, assets, classes, line = pool_object(model_file(model, models_dir), entity, slot)
         if classes:
             _section(scene, "default", ("asset", "worldbody")).extend(classes)
         if assets:
@@ -263,10 +272,14 @@ def main():
 
 
 def parse_objects(specs):
-    """["e=m", "e2=m2 e3=m3"] (space or comma separated too) -> {entity: model}; a bare "m" is entity m."""
+    """["e=m", "e2=m2 e3=m3"] (space or comma separated too) -> {entity: model}; a bare "m" is entity m, a bare
+    simready://<asset> is entity <asset>."""
     out = {}
     for spec in specs:
         for item in spec.replace(",", " ").split():
+            if simready.is_simready(item):
+                out[simready.parse_uri(item)[0]] = item
+                continue
             entity, _, model = item.partition("=")
             out[entity] = model or entity
     return out

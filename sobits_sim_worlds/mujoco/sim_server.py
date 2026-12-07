@@ -7,8 +7,8 @@ Entities come from the scene MJCF (mujoco.entities): the robot, the world's free
                         plugin with these bodies, mujoco.plugins); pool objects: the model pose, as Gazebo reports it
   set_entity_state      free bodies -> <ns>/controller_manager/set_free_joint_state (pose, zero twist);
                         robot: RESULT_FEATURE_UNSUPPORTED (fixed base)
-  spawn_entity          a parked free body named `name` (a pool object's uri model://<m> must match its model):
-                        teleported in;
+  spawn_entity          a parked free body named `name` (a pool object's uri model://<m> or simready://<m> must
+                        match its model): teleported in;
                         allow_renaming: the first parked pool object of model <m>; a present name: NAME_NOT_UNIQUE
   delete_entity         parks the body in its slot (sim_control.profiles.park_pose)
   reset_simulation      <ns>/controller_manager/reset_world to the keyframe (default home): pool objects parked again
@@ -41,7 +41,7 @@ from simulation_interfaces.srv import (DeleteEntity, GetEntities, GetEntityState
 from trajectory_msgs.msg import JointTrajectory
 
 from sobits_sim_worlds.mujoco import entities as E
-from sobits_sim_worlds.sim_control.profiles import model_name
+from sobits_sim_worlds.sim_control.profiles import pool_model
 from sobits_sim_worlds.sim_control.scene_client import from_pose, to_pose
 
 YUBI_GROUPS = ('arm_left', 'arm_right', 'hand_left', 'hand_right', 'head', 'body')
@@ -156,7 +156,7 @@ class SimServer(Node):
         return _result(res, Result.RESULT_OK if ok else Result.RESULT_OPERATION_FAILED, msg)
 
     def spawn(self, req, res):
-        name, model = entity_name(req.name), model_name(req.uri)
+        name, model = entity_name(req.name), pool_model(req.uri)
         res.entity_name = name
         with self.lock:
             taken = name == self.scene.robot or name in self.present

@@ -1,5 +1,5 @@
-"""SimReady assets on demand (ADR 0004): simready:// uris, the cache layout, ensure(). Standard library only; the
-builder (pxr) is exercised by scripts/import_simready.py.
+"""SimReady assets on demand (ADR 0004): simready:// uris, the cache layout, ensure() and how the simulator profiles
+and the MuJoCo pool resolve them. Standard library only; the builder (pxr) is exercised by scripts/import_simready.py.
 
   python3 -m pytest test/test_simready.py
 """
@@ -14,6 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from sobits_sim_worlds.importers import simready as S  # noqa: E402
+from sobits_sim_worlds.mujoco import scene  # noqa: E402
+from sobits_sim_worlds.sim_control import profiles  # noqa: E402
 
 REV = 'a' * 40
 
@@ -83,3 +85,32 @@ def test_python_selection(monkeypatch):
     assert S.python() == str(Path.home() / 'venv' / 'bin' / 'python')
     monkeypatch.delenv('SOBITS_SIMREADY_PYTHON')
     assert S.python() in (str(Path.home() / 'venvs' / 'simready' / 'bin' / 'python'), sys.executable)
+
+
+def test_profiles_resolve_simready(tmp_path, monkeypatch):
+    monkeypatch.delenv('SOBITS_SIMREADY_ROOT', raising=False)
+    got = []
+
+    def ensure(uri, sim, root):
+        got.append((uri, sim, root))
+        return tmp_path / sim
+    monkeypatch.setattr(S, 'ensure', ensure)
+    monkeypatch.setattr(S, 'rigid_body', lambda path: 'asset/Geometry/obj')
+    uri = 'simready://mug'
+    assert profiles.profile('isaac').resolve_uri(uri, tmp_path) == str(tmp_path / 'isaac')
+    assert profiles.profile('gz').resolve_uri(uri, tmp_path) == str(tmp_path / 'gz')
+    assert profiles.profile('mujoco').resolve_uri(uri, tmp_path) == uri  # the scene pools it; spawn teleports
+    assert profiles.profile('isaac').moved_body(uri, tmp_path) == 'asset/Geometry/obj'
+    assert profiles.profile('gz').moved_body(uri, tmp_path) is None
+    assert got == [(uri, 'isaac', tmp_path), (uri, 'gz', tmp_path), (uri, 'isaac', tmp_path)]
+    assert profiles.pool_model(uri) == 'mug' and profiles.pool_model('model://cup') == 'cup'
+    assert profiles.pool_model('/abs/x.usda') is None
+
+
+def test_mujoco_pool_simready(tmp_path, monkeypatch):
+    models = tmp_path / 'mjcf' / 'models'
+    monkeypatch.setattr(S, 'ensure', lambda uri, sim, root: Path(root) / 'simready' / sim / uri[len(S.SCHEME):])
+    assert scene.model_file('simready://mug', str(models)) == str(tmp_path / 'simready' / 'mujoco' / 'mug')
+    assert scene.model_file('cup', str(models)) == str(models / 'cup' / 'cup.xml')
+    assert scene.parse_objects(['simready://mug a=simready://tray@' + REV, 'b=cup']) == {
+        'mug': 'simready://mug', 'a': 'simready://tray@' + REV, 'b': 'cup'}
