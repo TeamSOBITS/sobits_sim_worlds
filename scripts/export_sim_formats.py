@@ -4,12 +4,12 @@
 Expands each world xacro to SDF, then runs sdf2usd / sdf2mjcf as
 subprocesses (binaries from env SDF2USD_BIN / SDF2MJCF_BIN). If env
 USD_PATH is set, $USD_PATH/lib is prepended to LD_LIBRARY_PATH for sdf2usd
-(e.g. USD_PATH=/opt/openusd-24.08). sdf2mjcf gets --use-quat,
+(e.g. USD_PATH=/opt/openusd-25.05). sdf2mjcf gets --use-quat,
 --plane-as-box and --convex-decomposition (CoACD) unless disabled.
 
 Usage:
-  USD_PATH=/opt/openusd-24.08 \\
-  SDF2USD_BIN=<colcon_ws>/src/gz-usd/build/bin/sdf2usd \\
+  USD_PATH=/opt/openusd-25.05 \\
+  SDF2USD_BIN=<colcon_ws>/src/gz-usd/build-2505/bin/sdf2usd \\
   SDF2MJCF_BIN=~/venvs/sdf2mjcf/bin/sdf2mjcf \\
   python3 scripts/export_sim_formats.py --closed both --models --out export
 
@@ -289,8 +289,30 @@ def parse_args(argv):
     return args
 
 
+def stale_binary(binary):
+    """Warning text when a converter binary is older than the last commit touching its repository's sources (the
+    publisher records the repository HEAD, not the binary: a stale build/ once exported restitution 1 everywhere)."""
+    path = shutil.which(binary) or binary
+    try:
+        built = Path(path).resolve().stat().st_mtime
+    except OSError:
+        return None
+    repo = next((d for d in Path(path).resolve().parents if (d / '.git').exists()), None)
+    if repo is None:
+        return None
+    last = layout.git(repo, 'log', '-1', '--format=%ct', '--', 'src', 'include', 'CMakeLists.txt')
+    if last and float(last) > built:
+        return ('WARNING: %s was built before the last source commit of %s (%s); rebuild it or point the env var at '
+                'a current build' % (path, repo.name, layout.git(repo, 'log', '-1', '--format=%h %s', '--', 'src')))
+    return None
+
+
 def main(argv=None):
     args = parse_args(argv)
+    for var, default in (('SDF2USD_BIN', 'sdf2usd'), ('SDF2MJCF_BIN', 'sdf2mjcf')):
+        warning = stale_binary(os.environ.get(var, default))
+        if warning:
+            print(warning, file=sys.stderr)
     out = args.out.resolve()
     paths = model_roots()
     env = dict(os.environ)

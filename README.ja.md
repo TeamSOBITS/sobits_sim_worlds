@@ -453,10 +453,13 @@ WorldファイルはXacro（`.world.xacro`）として[worlds/](worlds/)に，�
 実行する．失敗しても処理は継続し，最後にサマリ表を表示する．失敗があれば終了コードは非ゼロ．
 
 ```bash
-USD_PATH=/opt/openusd-24.08 SDF2USD_BIN=<path>/gz-usd/build/bin/sdf2usd \
+USD_PATH=/opt/openusd-25.05 SDF2USD_BIN=<path>/gz-usd/build-2505/bin/sdf2usd \
 SDF2MJCF_BIN=~/venvs/sdf2mjcf/bin/sdf2mjcf \
 python3 scripts/export_sim_formats.py --closed both --models --out export
 ```
+
+変換器のバイナリがそのリポジトリの最新ソースコミットより古いと警告を出す．古いgz-usdビルドは物理マテリアルを
+摩擦1・反発係数1で書き出す（Isaac Simで物体が跳ね続ける）．現行版はSDFのODE `mu`（上限0.5）と`<bounce>`を使う．
 
 `--dry-run`ではxacro展開と変換コマンドの表示のみ行う（詳細は`--help`）．対象は次で絞れる．
 

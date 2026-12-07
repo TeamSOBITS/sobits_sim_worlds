@@ -459,10 +459,14 @@ paths. Failures do not stop the run; a summary table is printed and the exit cod
 if any target failed.
 
 ```bash
-USD_PATH=/opt/openusd-24.08 SDF2USD_BIN=<path>/gz-usd/build/bin/sdf2usd \
+USD_PATH=/opt/openusd-25.05 SDF2USD_BIN=<path>/gz-usd/build-2505/bin/sdf2usd \
 SDF2MJCF_BIN=~/venvs/sdf2mjcf/bin/sdf2mjcf \
 python3 scripts/export_sim_formats.py --closed both --models --out export
 ```
+
+The driver warns when a converter binary is older than the last source commit of its repository: a stale gz-usd
+build writes friction 1 / restitution 1 physics materials (bouncing objects in Isaac Sim) instead of the SDF's ODE
+`mu` (clamped to 0.5) and `<bounce>`.
 
 Use `--dry-run` to only expand the xacro and print the converter commands (`--help` lists
 everything). Narrow the export with:
