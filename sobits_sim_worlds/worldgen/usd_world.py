@@ -5,8 +5,8 @@
 The layer sublayers the shell (walls, floor, doors, lights, physics scene) and adds one Xform per layout model that
 references the model's exported USD (<models_dir>/<m>/<m>.usda, or a simready:// / toxsam:// uri built on first
 use) at the layout pose, written the way gz-usd sdf2usd writes an <include> (translate + rotateXYZ in degrees, the
-SDF name in customData). A static model placed from a dynamic model's USD gets its RigidBodyAPI / MassAPI deleted,
-as sdf2usd exports a static include. Paths are relative to the output file.
+SDF name in customData). A static model placed from a dynamic model's USD gets its RigidBodyAPI / MassAPI deleted
+and its mesh colliders made triangle meshes, as sdf2usd exports a static include. Paths are relative to the output file.
 """
 import math
 import os
@@ -34,21 +34,31 @@ def model_usd(uri, models_dir):
     return os.path.join(os.path.abspath(models_dir), m, m + '.usda')
 
 
-def rigid_body_prims(usd_path):
-    """Relative paths (below the default prim) of the prims of a model USD that apply PhysicsRigidBodyAPI.
+def physics_prims(usd_path):
+    """(rigid bodies, convex mesh colliders) of a model USD: relative prim paths below the default prim.
 
-    A text scan of the exported .usda (gz-usd writes one Xform per link, the API on the link)."""
-    text = open(usd_path).read()
-    stack, out = [], []
-    for line in text.splitlines():
+    A text scan of the exported .usda: gz-usd writes one Xform per link with PhysicsRigidBodyAPI in its metadata, and
+    physics:approximation "convexDecomposition" on the mesh colliders of rigid bodies (sdf_parser/Collision.cc)."""
+    stack, rigid, convex = [], [], []
+    for line in open(usd_path).read().splitlines():
         m = re.match(r'(\s*)(?:def|over)\s+(?:\w+\s+)?"([^"]+)"', line)
         if m:
-            depth = len(m.group(1)) // 4
-            del stack[depth:]
+            del stack[len(m.group(1)) // 4:]
             stack.append(m.group(2))
-        elif 'PhysicsRigidBodyAPI' in line and 'apiSchemas' in line and len(stack) > 1:
-            out.append('/'.join(stack[1:]))
-    return out
+            continue
+        owner = '/'.join(stack[1:(len(line) - len(line.lstrip())) // 4])  # metadata and attributes: one level in
+        if not owner:
+            continue
+        if 'PhysicsRigidBodyAPI' in line and 'apiSchemas' in line:
+            rigid.append(owner)
+        elif re.search(r'physics:approximation\s*=\s*"convexDecomposition"', line):
+            convex.append(owner)
+    return rigid, convex
+
+
+def rigid_body_prims(usd_path):
+    """Relative paths (below the default prim) of the prims of a model USD that apply PhysicsRigidBodyAPI."""
+    return physics_prims(usd_path)[0]
 
 
 def default_prim(usd_path):
@@ -66,20 +76,46 @@ def _f(v):
     return '0' if s in ('-0', '0') else s
 
 
-def _over_tree(path, body, indent):
-    """Nested `over` prims for a relative prim path, with body inside the innermost."""
-    parts = path.split('/')
+def _over_tree(overrides, indent):
+    """Nested `over` prims for {relative prim path: (metadata lines, attribute lines)}, shared prefixes merged."""
+    tree = {}
+    for path, spec in overrides.items():
+        node = tree
+        for part in path.split('/'):
+            node = node.setdefault(part, {})
+        node[None] = spec
     lines = []
-    for i, p in enumerate(parts):
-        lines.append('%s%sover "%s"' % (indent, '    ' * i, p))
-        lines.append('%s%s{' % (indent, '    ' * i))
-    lines += ['%s%s%s' % (indent, '    ' * len(parts), b) for b in body]
-    for i in reversed(range(len(parts))):
-        lines.append('%s%s}' % (indent, '    ' * i))
+
+    def emit(node, pad):
+        for name, child in node.items():
+            if name is None:
+                continue
+            meta, attrs = child.get(None, ((), ()))
+            if meta:
+                lines.extend(['%sover "%s" (' % (pad, name)] + ['%s    %s' % (pad, x) for x in meta] + ['%s)' % pad])
+            else:
+                lines.append('%sover "%s"' % (pad, name))
+            lines.append('%s{' % pad)
+            lines.extend('%s    %s' % (pad, x) for x in attrs)
+            emit(child, pad + '    ')
+            lines.append('%s}' % pad)
+    emit(tree, indent)
     return lines
 
 
-def model_prim(m, ref, own_rigid):
+def static_overrides(rigid, convex):
+    """Overrides that make a dynamic model's USD static, as sdf2usd exports a static include: no rigid body or mass,
+    and triangle-mesh colliders (approximation none) instead of convex decompositions."""
+    out = {}
+    for path in rigid:
+        out[path] = (['delete apiSchemas = [%s]' % ', '.join('"%s"' % s for s in STATIC_DELETES)], [])
+    for path in convex:
+        meta = out.get(path, ([], []))[0]
+        out[path] = (meta, ['uniform token physics:approximation = "none"'])
+    return out
+
+
+def model_prim(m, ref, overrides):
     """USD lines of one layout model."""
     p = m['pose']
     rot = tuple(math.degrees(p[k]) for k in ('roll', 'pitch', 'yaw'))
@@ -95,11 +131,9 @@ def model_prim(m, ref, own_rigid):
              '        float3 xformOp:rotateXYZ = (%s)' % ', '.join(_f(v) for v in rot),
              '        double3 xformOp:translate = (%s)' % ', '.join(_f(p[k]) for k in ('x', 'y', 'z')),
              '        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]']
-    if m['static']:
-        for path in own_rigid:
-            lines.append('')
-            lines += _over_tree(path, ['delete apiSchemas = [%s]' % ', '.join('"%s"' % s for s in STATIC_DELETES)],
-                                '        ')
+    if overrides:
+        lines.append('')
+        lines += _over_tree(overrides, '        ')
     lines.append('    }')
     return lines
 
@@ -131,11 +165,10 @@ def compose(lay, shell_path, out_path, models_dir=None, world_prim=None):
             raise ValueError('two layout models map to the prim name %r' % prim)
         names.add(prim)
         usd = model_usd(m['uri'], models_dir)
-        own_rigid = rigid_body_prims(usd)
-        if not m['static'] and not own_rigid:
+        rigid, convex = physics_prims(usd)
+        if not m['static'] and not rigid:
             raise ValueError('dynamic layout model %r: %s has no rigid body (a static model)' % (m['name'], usd))
-        own_rigid = own_rigid if m['static'] else []
-        lines += model_prim(m, rel(usd), own_rigid) + ['']
+        lines += model_prim(m, rel(usd), static_overrides(rigid, convex) if m['static'] else {}) + ['']
     lines.append('}')
     os.makedirs(out_dir, exist_ok=True)
     with open(out_path, 'w') as f:

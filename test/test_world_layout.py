@@ -137,6 +137,12 @@ def Xform "sofa"
         prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]
     )
     {
+        def Mesh "collision" (
+            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysicsMeshCollisionAPI"]
+        )
+        {
+            uniform token physics:approximation = "convexDecomposition"
+        }
     }
 }
 """)
@@ -151,6 +157,18 @@ def Xform "sofa"
     assert 'prepend references = @models/sofa/sofa.usda@' in text
     assert 'xformOp:rotateXYZ = (0, 0, 180)' in text and 'xformOp:translate = (1, 0, 0)' in text
     assert text.count('delete apiSchemas') == 1  # the static placement only
+    assert text.count('physics:approximation = "none"') == 1  # a triangle mesh, as sdf2usd exports static meshes
+    try:
+        from pxr import Usd, UsdPhysics
+    except ImportError:
+        Usd = None
+    if Usd is not None:  # the layer parses and the static placement loses its rigid body
+        stage = Usd.Stage.Open(str(out))
+        assert not stage.GetPrimAtPath('/w/room_sofa/link').HasAPI(UsdPhysics.RigidBodyAPI)
+        assert stage.GetPrimAtPath('/w/sofa_free/link').HasAPI(UsdPhysics.RigidBodyAPI)
+        approx = {n: stage.GetPrimAtPath('/w/%s/link/collision' % n).GetAttribute('physics:approximation').Get()
+                  for n in ('room_sofa', 'sofa_free')}
+        assert approx == {'room_sofa': 'none', 'sofa_free': 'convexDecomposition'}
     lay.models = [{'name': 'x', 'uri': 'model://sofa', 'pose': pose, 'static': False}]
     static_sofa = '#usda 1.0\n(\n    defaultPrim = "sofa"\n)\n\ndef Xform "sofa"\n{\n}\n'
     write(tmp_path / 'usd' / 'models' / 'sofa', 'sofa.usda', static_sofa)
