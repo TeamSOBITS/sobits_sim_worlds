@@ -140,13 +140,14 @@ class SceneClient:
         self.node.get_logger().error('/world/%s/set_pose %r failed' % (self._gz_world, name))
         return False
 
-    def spawn(self, name, uri, pose):
-        """Spawn the model, or teleport it when the name is already taken (also a parked entity)."""
+    def spawn(self, name, uri, pose, resource_string=''):
+        """Spawn the model (from uri, or from resource_string, e.g. an SDF document, when given), or teleport it
+        when the name is already taken (also a parked entity)."""
         self.register(name, uri)
         if name in self._parked:
             return self.set_pose(name, pose)
-        req = SpawnEntity.Request(name=name, allow_renaming=False,
-                                  uri=self.profile.resolve_uri(uri, self.asset_root))
+        req = SpawnEntity.Request(name=name, allow_renaming=False, resource_string=resource_string,
+                                  uri='' if resource_string else self.profile.resolve_uri(uri, self.asset_root))
         req.initial_pose.header.frame_id = 'world'
         req.initial_pose.pose = to_pose(pose)
         res = self._call(SpawnEntity, 'spawn_entity', req)

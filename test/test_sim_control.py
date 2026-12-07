@@ -173,3 +173,12 @@ def test_set_paused(msgs, monkeypatch):
     client, fake = client_for('gz', msgs, monkeypatch)
     assert client.set_paused(True) and fake.state == SimulationState.STATE_PAUSED
     assert client.set_paused(False) and fake.state == SimulationState.STATE_PLAYING
+
+
+def test_gz_spawn_from_string(msgs, monkeypatch):
+    client, fake = client_for('gz', msgs, monkeypatch)
+    sent = []
+    inner = client._call
+    client._call = lambda t, n, req, timeout_s=None: (sent.append(req), inner(t, n, req, timeout_s))[1]
+    assert client.spawn('box', '', (0, 0, 0), resource_string='<sdf version="1.10"/>')
+    assert sent[0].resource_string.startswith('<sdf') and sent[0].uri == ''
