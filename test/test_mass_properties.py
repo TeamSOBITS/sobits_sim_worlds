@@ -53,9 +53,9 @@ def test_check_rejects_impossible_and_swapped_inertia():
     assert si.check(close, comp, points) == []
     huge = si.MassProperties(1.0, comp.com, comp.inertia * 20)
     problems = si.check(huge, comp, points)
-    assert any('exceeds m r_max^2' in p for p in problems) and any('x the collider' in p for p in problems)
+    assert any('exceeds m r_max^2' in p for p in problems) and any('x the geometry' in p for p in problems)
     swapped = si.MassProperties(1.0, comp.com, np.diag(np.diag(comp.inertia)[[2, 1, 0]]))
-    assert any('x the collider' in p for p in si.check(swapped, comp, points))
+    assert any('x the geometry' in p for p in si.check(swapped, comp, points))
     moved = si.MassProperties(1.0, comp.com + [0, 0, 0.1], comp.inertia)
     assert any('com' in p for p in si.check(moved, comp, points))
     bad = si.MassProperties(1.0, comp.com, np.diag([0.01, 0.01, 0.05]))

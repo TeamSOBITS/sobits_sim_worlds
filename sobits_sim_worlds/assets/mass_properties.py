@@ -130,31 +130,47 @@ def volume(tri):
     return abs(np.einsum('ij,ij->i', p0, np.cross(p1, p2)).sum() / 6)
 
 
-def check(pkg, comp, points=None):
-    """Reasons the authored mass properties (pkg) cannot be right or are off from the geometric ones (comp); []
-    when they pass. points: the geometry's vertices in the body frame (for the m r_max^2 bound and the extent)."""
+def impossible(props, points=None):
+    """Reasons no rigid body can have these mass properties ([] when none): not positive definite, principal
+    moments breaking the triangle inequality, or a moment above m r_max^2 about an axis through the com (points:
+    the body's vertices in its frame)."""
     reasons = []
-    if pkg is None or comp is None:
-        return reasons
-    w = np.linalg.eigvalsh(pkg.inertia)
+    w = np.linalg.eigvalsh(props.inertia)
+    if w[0] <= 0:
+        return ['inertia not positive definite (principal moments %s)' % ', '.join('%.3g' % v for v in w)]
     if w[0] + w[1] < w[2] * (1 - 1e-3):
         reasons.append('principal moments %s break the triangle inequality' % ', '.join('%.3g' % v for v in w))
-    pts = points
-    if pts is not None:
-        rel = pts - pkg.com
+    if points is not None:
+        rel = points - props.com
         for ax, name in enumerate('xyz'):
             other = [k for k in range(3) if k != ax]
-            bound = pkg.mass * (rel[:, other] ** 2).sum(1).max()
-            if pkg.inertia[ax, ax] > bound * (1 + 1e-3):
-                reasons.append('I%s%s %.3g exceeds m r_max^2 = %.3g' % (name, name, pkg.inertia[ax, ax], bound))
-        extent = (pts.max(0) - pts.min(0)).max()
+            bound = props.mass * (rel[:, other] ** 2).sum(1).max()
+            if props.inertia[ax, ax] > bound * (1 + 1e-3):
+                reasons.append('I%s%s %.3g exceeds m r_max^2 = %.3g' % (name, name, props.inertia[ax, ax], bound))
+    return reasons
+
+
+def deviations(pkg, comp, points=None):
+    """Ways the authored mass properties (pkg) are off from the geometric ones (comp) ([] when within TOLERANCE
+    per body axis and a com within COM_TOLERANCE of the extent)."""
+    reasons = []
+    if points is not None:
+        extent = (points.max(0) - points.min(0)).max()
         off = np.linalg.norm(pkg.com - comp.com)
         if off > COM_TOLERANCE * extent:
             reasons.append('com %.3f m from the geometric one (%.0f%% of the extent)' % (off, 100 * off / extent))
     ratio = np.diag(pkg.inertia) / np.diag(comp.inertia)
     if (ratio > TOLERANCE).any() or (ratio < 1 / TOLERANCE).any():
-        reasons.append('Ixx Iyy Izz %s x the collider\'s' % ' '.join('%.2g' % r for r in ratio))
+        reasons.append('Ixx Iyy Izz %s x the geometry\'s' % ' '.join('%.2g' % r for r in ratio))
     return reasons
+
+
+def check(pkg, comp, points=None):
+    """Reasons the authored mass properties (pkg) cannot be right or are off from the geometric ones (comp); []
+    when they pass. points: the geometry's vertices in the body frame (for the m r_max^2 bound and the extent)."""
+    if pkg is None or comp is None:
+        return []
+    return impossible(pkg, points) + deviations(pkg, comp, points)
 
 
 def from_parts(parts, mass):
