@@ -118,6 +118,11 @@ def test_mujoco_place_and_compose(tmp_path):
     assert (round(x, 6), round(y, 6), round(z, 6)) == (1.0, 2.1, 0.0)  # the link offset 0.1 along x, turned 90 deg
     assert bodies['chair_a'].find('freejoint') is None
     assert bodies['cushion'].find('freejoint').get('name') == 'cushion_joint'
+    lay.models[0]['static'] = False  # a static model placed dynamic gets a free joint
+    root = ET.parse(mworld.compose(lay, shell, tmp_path / 'mjcf' / 'w' / 'w.xml',
+                                   models_dir=tmp_path / 'mjcf' / 'models')).getroot()
+    chair = next(b for b in root.find('worldbody').findall('body') if b.get('name') == 'chair_a')
+    assert chair[0].tag == 'freejoint' and chair[0].get('name') == 'chair_a_joint'
     meshes = root.find('asset').findall('mesh')
     assert [m.get('name') for m in meshes] == ['chair/m_mesh', 'cushion/m_mesh']  # shared per model
     assert meshes[0].get('file') == '../../models/chair/assets/m.obj'  # relative to the output's meshdir
@@ -172,8 +177,50 @@ def Xform "sofa"
     lay.models = [{'name': 'x', 'uri': 'model://sofa', 'pose': pose, 'static': False}]
     static_sofa = '#usda 1.0\n(\n    defaultPrim = "sofa"\n)\n\ndef Xform "sofa"\n{\n}\n'
     write(tmp_path / 'usd' / 'models' / 'sofa', 'sofa.usda', static_sofa)
-    with pytest.raises(ValueError, match='no rigid body'):
+    with pytest.raises(ValueError, match='cannot be made dynamic'):  # no model.sdf to take the mass from
         usd_world.compose(lay, shell, tmp_path / 'usd' / 'w.usda')
+
+
+def test_usd_static_model_placed_dynamic(tmp_path, monkeypatch):
+    shell = write(tmp_path / 'usd' / 'shells', 'w.usda', '#usda 1.0\n(\n    defaultPrim = "w"\n)\n\ndef "w"\n{\n}\n')
+    write(tmp_path / 'usd' / 'models' / 'bin', 'bin.usda', '''#usda 1.0
+(
+    defaultPrim = "bin"
+)
+
+def Xform "bin"
+{
+    def Xform "link"
+    {
+        def Mesh "collision" (
+            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysicsMeshCollisionAPI"]
+        )
+        {
+            uniform token physics:approximation = "none"
+        }
+    }
+}
+''')
+    sdf = write(tmp_path, 'model.sdf', '<sdf version="1.10"><model name="bin"><static>true</static><link name="link">'
+                '<inertial><pose>0 0 0.1 0 0 0</pose><mass>3</mass><inertia><ixx>0.1</ixx><iyy>0.2</iyy>'
+                '<izz>0.3</izz></inertia></inertial></link></model></sdf>')
+    monkeypatch.setattr(usd_world, 'model_sdf', lambda uri, usd: str(sdf))
+    pose = {'x': 1.0, 'y': 0.0, 'z': 0.0, 'roll': 0.0, 'pitch': 0.0, 'yaw': 0.0}
+    lay = layout.Layout(name='w', path=tmp_path, shell='w', models=[
+        {'name': 'bin', 'uri': 'model://bin', 'pose': pose, 'static': False}])
+    text = Path(usd_world.compose(lay, shell, tmp_path / 'usd' / 'w.usda')).read_text()
+    assert 'prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]' in text
+    assert 'float physics:mass = 3' in text and 'point3f physics:centerOfMass = (0, 0, 0.1)' in text
+    assert 'physics:approximation = "convexDecomposition"' in text
+    try:
+        from pxr import Usd, UsdPhysics
+    except ImportError:
+        return
+    stage = Usd.Stage.Open(str(tmp_path / 'usd' / 'w.usda'))
+    link = stage.GetPrimAtPath('/w/bin/link')
+    assert link.HasAPI(UsdPhysics.RigidBodyAPI) and UsdPhysics.MassAPI(link).GetMassAttr().Get() == 3
+    assert stage.GetPrimAtPath('/w/bin/link/collision').GetAttribute('physics:approximation').Get() == \
+        'convexDecomposition'
 
 
 def test_package_layouts_load():

@@ -6,11 +6,14 @@ The layer sublayers the shell (walls, floor, doors, lights, physics scene) and a
 references the model's exported USD (<models_dir>/<m>/<m>.usda, or a simready:// / toxsam:// uri built on first
 use) at the layout pose, written the way gz-usd sdf2usd writes an <include> (translate + rotateXYZ in degrees, the
 SDF name in customData). A static model placed from a dynamic model's USD gets its RigidBodyAPI / MassAPI deleted
-and its mesh colliders made triangle meshes, as sdf2usd exports a static include. Paths are relative to the output file.
+and its mesh colliders made triangle meshes, as sdf2usd exports a static include; a dynamic placement of a static
+model gets them added (mass properties from the model's SDF) and its mesh colliders made convex decompositions.
+Paths are relative to the output file.
 """
 import math
 import os
 import re
+import xml.etree.ElementTree as ET
 
 from sobits_sim_worlds.importers import simready, toxsam
 
@@ -35,16 +38,19 @@ def model_usd(uri, models_dir):
 
 
 def physics_prims(usd_path):
-    """(rigid bodies, convex mesh colliders) of a model USD: relative prim paths below the default prim.
+    """(rigid bodies, convex mesh colliders, triangle mesh colliders, top-level prims) of a model USD: relative prim
+    paths below the default prim.
 
     A text scan of the exported .usda: gz-usd writes one Xform per link with PhysicsRigidBodyAPI in its metadata, and
     physics:approximation "convexDecomposition" on the mesh colliders of rigid bodies (sdf_parser/Collision.cc)."""
-    stack, rigid, convex = [], [], []
+    stack, rigid, convex, triangle, top = [], [], [], [], []
     for line in open(usd_path).read().splitlines():
         m = re.match(r'(\s*)(?:def|over)\s+(?:\w+\s+)?"([^"]+)"', line)
         if m:
             del stack[len(m.group(1)) // 4:]
             stack.append(m.group(2))
+            if len(stack) == 2:
+                top.append(m.group(2))
             continue
         owner = '/'.join(stack[1:(len(line) - len(line.lstrip())) // 4])  # metadata and attributes: one level in
         if not owner:
@@ -53,12 +59,22 @@ def physics_prims(usd_path):
             rigid.append(owner)
         elif re.search(r'physics:approximation\s*=\s*"convexDecomposition"', line):
             convex.append(owner)
-    return rigid, convex
+        elif re.search(r'physics:approximation\s*=\s*"none"', line):
+            triangle.append(owner)
+    return rigid, convex, triangle, top
 
 
 def rigid_body_prims(usd_path):
     """Relative paths (below the default prim) of the prims of a model USD that apply PhysicsRigidBodyAPI."""
     return physics_prims(usd_path)[0]
+
+
+def model_sdf(uri, usd_path):
+    """SDF of a layout uri: model:// from the model roots, else the model.sdf next to its USD (simready / toxsam)."""
+    if uri.startswith('model://'):
+        from sobits_sim_worlds.assets.sdf_models import resolve_uri
+        return str(resolve_uri(uri, download=False))
+    return os.path.join(os.path.dirname(usd_path), 'model.sdf')
 
 
 def default_prim(usd_path):
@@ -115,6 +131,52 @@ def static_overrides(rigid, convex):
     return out
 
 
+def link_inertials(sdf_path):
+    """{link name: (mass, centre of mass, diagonal inertia, principal axes quaternion w x y z)} of a model SDF's links
+    with an <inertial>, in the link frame (as sdf2usd writes PhysicsMassAPI). Only diagonal inertia tensors."""
+    out = {}
+    model = ET.parse(sdf_path).getroot().find('model')
+    for link in (model.findall('link') if model is not None else []):
+        inertial = link.find('inertial')
+        if inertial is None:
+            continue
+        num = lambda e, tag, d=0.0: float(e.findtext(tag) or d) if e is not None else d  # noqa: E731
+        pose = [float(v) for v in (inertial.findtext('pose') or '').split()] + [0.0] * 6
+        tensor = inertial.find('inertia')
+        if any(abs(num(tensor, t)) > 1e-12 for t in ('ixy', 'ixz', 'iyz')):
+            raise ValueError('%s link %s: a static model made dynamic needs a diagonal inertia (ixy / ixz / iyz)'
+                             % (sdf_path, link.get('name')))
+        out[link.get('name')] = (num(inertial, 'mass', 1.0), tuple(pose[:3]),
+                                 tuple(num(tensor, t, 1.0) for t in ('ixx', 'iyy', 'izz')), _quat_rpy(*pose[3:6]))
+    return out
+
+
+def _quat_rpy(roll, pitch, yaw):
+    cr, sr, cp, sp, cy, sy = (f(a / 2) for a in (roll, pitch, yaw) for f in (math.cos, math.sin))
+    return (cr * cp * cy + sr * sp * sy, sr * cp * cy - cr * sp * sy, cr * sp * cy + sr * cp * sy,
+            cr * cp * sy - sr * sp * cy)
+
+
+def dynamic_overrides(inertials, top, triangle):
+    """Overrides that make a static model's USD dynamic, as sdf2usd exports a dynamic include: a rigid body with the
+    SDF link's mass properties on each link prim, and convex decompositions instead of triangle-mesh colliders."""
+    out = {}
+    for link, (mass, com, diag, axes) in inertials.items():
+        prim = prim_name(link)
+        if prim not in top:
+            raise ValueError('link %r has no prim below the model prim (prims: %s)' % (link, ', '.join(top)))
+        out[prim] = (['prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]'],
+                     ['point3f physics:centerOfMass = (%s)' % ', '.join(_f(v) for v in com),
+                      'float3 physics:diagonalInertia = (%s)' % ', '.join(_f(v) for v in diag),
+                      'float physics:mass = %s' % _f(mass),
+                      'quatf physics:principalAxes = (%s)' % ', '.join(_f(v) for v in axes)])
+    if not out:
+        raise ValueError('no link has an <inertial>')
+    for path in triangle:
+        out[path] = (out.get(path, ([], []))[0], ['uniform token physics:approximation = "convexDecomposition"'])
+    return out
+
+
 def model_prim(m, ref, overrides):
     """USD lines of one layout model."""
     p = m['pose']
@@ -165,10 +227,18 @@ def compose(lay, shell_path, out_path, models_dir=None, world_prim=None):
             raise ValueError('two layout models map to the prim name %r' % prim)
         names.add(prim)
         usd = model_usd(m['uri'], models_dir)
-        rigid, convex = physics_prims(usd)
-        if not m['static'] and not rigid:
-            raise ValueError('dynamic layout model %r: %s has no rigid body (a static model)' % (m['name'], usd))
-        lines += model_prim(m, rel(usd), static_overrides(rigid, convex) if m['static'] else {}) + ['']
+        rigid, convex, triangle, top = physics_prims(usd)
+        if m['static']:
+            overrides = static_overrides(rigid, convex)
+        elif rigid:
+            overrides = {}
+        else:  # a static model placed dynamic: mass properties from its SDF
+            try:
+                overrides = dynamic_overrides(link_inertials(model_sdf(m['uri'], usd)), top, triangle)
+            except (ValueError, OSError, RuntimeError, ET.ParseError) as e:
+                raise ValueError('dynamic layout model %r: %s is static and cannot be made dynamic: %s'
+                                 % (m['name'], usd, e))
+        lines += model_prim(m, rel(usd), overrides) + ['']
     lines.append('}')
     os.makedirs(out_dir, exist_ok=True)
     with open(out_path, 'w') as f:
