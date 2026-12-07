@@ -13,6 +13,7 @@ python, the IsaacLab venv and the sdf2mjcf venv alike. All paths are relative to
   robots/<robot>.json                 robot provenance
   MANIFEST.json, README.md            dataset manifest and card
   simready/                           local cache of SimReady assets (importers.simready), never published
+  toxsam/                             local cache of ToxSam models (importers.toxsam), never published
 
 The Gazebo models (models/<model>/: SDF, config, meshes, textures) are not in git either: they live under
 models/<model>/ of the same dataset (public models) or of PRIVATE_REPO_ID (private ones), as
@@ -39,6 +40,8 @@ PRIVATE_WORLDS = ('rcjo2026_data_collection', 'rcw2026_data_collection')
 BACKUPS = ('*.bak*', 'bak_*/*', '*/bak_*/*')
 # SimReady cache (ADR 0004: fetched from nvidia/simready-assets on demand, never re-hosted): never uploaded.
 SIMREADY = 'simready'
+# ToxSam cache (ADR 0005: built from the pinned ToxSam GLBs on demand, never re-hosted): never uploaded.
+TOXSAM = 'toxsam'
 
 
 def world_dir(fmt, world):

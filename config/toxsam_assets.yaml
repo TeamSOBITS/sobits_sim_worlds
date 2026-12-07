@@ -1,0 +1,77 @@
+# ToxSam models our scenes can use (ADR 0005): toxsam://<name> builds <name> from this recipe on first use
+# (importers.toxsam, scripts/import_toxsam.py) into <asset root>/toxsam/<name>/. They are never uploaded to our
+# Hugging Face datasets: the GLB comes from ToxSam/cc0-models-Polygonal-Mind at the pinned revision every time.
+# check_model_assets.py checks every entry and fails when a toxsam:// uri in config/scenes/ has none.
+#
+# Fields: collection (ToxSam collection id), asset (its name), revision (cc0-models-Polygonal-Mind commit),
+#         exactly one real size: height | length (largest extent) | scale (the GLBs have game scale); mass (kg)
+#         or static: true; optional force: true (size check overridden), coacd_threshold, max_hulls;
+#         attribution: title, author, license (SPDX), url (the GLB at the revision); confirmed (someone has
+#         looked at the built model), note.
+#         Changing collection, asset, revision, the size, mass, static, force, coacd_threshold or max_hulls
+#         rebuilds the model on next use.
+
+toxsam_coffee_mug:
+  collection: pm-avatar-show
+  asset: CoffeeMug
+  revision: 56db2d4088512531a070d0bf3eb9d284d077528d
+  height: 0.095
+  mass: 0.3
+  title: "CoffeeMug (avatar-show collection)"
+  author: Polygonal Mind
+  license: CC0-1.0
+  url: "https://github.com/ToxSam/cc0-models-Polygonal-Mind/blob/56db2d4088512531a070d0bf3eb9d284d077528d/projects/avatar-show/CoffeeMug.glb"
+  confirmed: true
+  note: "ToxSam avatar-show-006; Category Tableware, Type Mug, Function Beverage, Setting Studio, Element Office; a cup on a saucer"
+
+toxsam_jar:
+  collection: pm-avatar-show
+  asset: Jar
+  revision: 56db2d4088512531a070d0bf3eb9d284d077528d
+  height: 0.16
+  mass: 0.35
+  title: "Jar (avatar-show collection)"
+  author: Polygonal Mind
+  license: CC0-1.0
+  url: "https://github.com/ToxSam/cc0-models-Polygonal-Mind/blob/56db2d4088512531a070d0bf3eb9d284d077528d/projects/avatar-show/Jar.glb"
+  confirmed: true
+  note: "ToxSam avatar-show-010; Category Tableware, Type Container, Function Storage, Setting Studio, Element Decoration"
+
+toxsam_book:
+  collection: pm-avatar-show
+  asset: Book
+  revision: 56db2d4088512531a070d0bf3eb9d284d077528d
+  length: 0.24
+  mass: 0.4
+  title: "Book (avatar-show collection)"
+  author: Polygonal Mind
+  license: CC0-1.0
+  url: "https://github.com/ToxSam/cc0-models-Polygonal-Mind/blob/56db2d4088512531a070d0bf3eb9d284d077528d/projects/avatar-show/Book.glb"
+  confirmed: true
+  note: "ToxSam avatar-show-003; Category Office, Type Book, Function Reading, Setting Studio, Element Stationery"
+
+toxsam_paper_ball:
+  collection: pm-avatar-show
+  asset: Paper_Ball
+  revision: 56db2d4088512531a070d0bf3eb9d284d077528d
+  length: 0.07
+  mass: 0.01
+  title: "Paper_Ball (avatar-show collection)"
+  author: Polygonal Mind
+  license: CC0-1.0
+  url: "https://github.com/ToxSam/cc0-models-Polygonal-Mind/blob/56db2d4088512531a070d0bf3eb9d284d077528d/projects/avatar-show/Paper_Ball.glb"
+  confirmed: true
+  note: "ToxSam avatar-show-019; Category Office, Type Paper, Function Waste, Setting Studio, Element Clutter"
+
+toxsam_desk_bin:
+  collection: pm-avatar-show
+  asset: desk_bin
+  revision: 56db2d4088512531a070d0bf3eb9d284d077528d
+  height: 0.3
+  mass: 0.6
+  title: "desk_bin (avatar-show collection)"
+  author: Polygonal Mind
+  license: CC0-1.0
+  url: "https://github.com/ToxSam/cc0-models-Polygonal-Mind/blob/56db2d4088512531a070d0bf3eb9d284d077528d/projects/avatar-show/desk_bin.glb"
+  confirmed: true
+  note: "ToxSam avatar-show-048; Category Office, Type Bin, Function Waste Container, Setting Studio, Element Storage"
