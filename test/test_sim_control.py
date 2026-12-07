@@ -227,5 +227,6 @@ def test_alias_spawn_name(sim, msgs, monkeypatch):
     client, fake = client_for(sim, msgs, monkeypatch)
     client.alias('obj', '/can' if sim == 'mujoco' else 'can')
     assert client.spawn('obj', 'model://can', (1, 0, 0)) and 'can' in fake.entities
+    assert client.exists('obj')  # mujoco lists 'can' for the alias '/can'
     if sim == 'gz':  # gz moves address the model name
         assert client.spawn('obj', 'model://can', (2, 0, 0)) and fake.calls[-1] == 'gz_set_pose'

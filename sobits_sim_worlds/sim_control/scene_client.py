@@ -131,9 +131,11 @@ class SceneClient:
         return (a.x, a.y, a.z), (b.x, b.y, b.z)
 
     def exists(self, name):
-        """True when the simulator lists the entity (any depth)."""
+        """True when the simulator lists the entity (any depth; '/cup' also matches a server listing 'cup')."""
         res = self._call(GetEntities, 'get_entities', GetEntities.Request(), 5.0)
-        return res is not None and res.result.result == Result.RESULT_OK and self._path(name) in res.entities
+        if res is None or res.result.result != Result.RESULT_OK:
+            return False
+        return self._path(name) in res.entities or self._spawn_name(name) in res.entities
 
     # ------------------------------------------------------------------ changes
     def set_pose(self, name, pose, missing_ok=False):
