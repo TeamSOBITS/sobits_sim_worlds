@@ -2,7 +2,8 @@
 
   compose(layout.load('rcw2026_arena'), 'export/usd/shells/rcw2026_arena.usda', 'export/usd/rcw2026_arena.usda')
 
-The layer sublayers the shell (walls, floor, doors, lights, physics scene) and adds one Xform per layout model that
+The layer sublayers the shell (walls, floor, doors, lights, physics scene; a shared shell, whose prim is named after
+it, is referenced under the layout name instead) and adds one Xform per layout model that
 references the model's exported USD (<models_dir>/<m>/<m>.usda, or a simready:// / toxsam:// uri built on first
 use) at the layout pose, written the way gz-usd sdf2usd writes an <include> (translate + rotateXYZ in degrees, the
 SDF name in customData). A static model placed from a dynamic model's USD gets its RigidBodyAPI / MassAPI deleted
@@ -16,6 +17,7 @@ import re
 import xml.etree.ElementTree as ET
 
 from sobits_sim_worlds.importers import simready, toxsam
+from sobits_sim_worlds.worldgen import layout
 
 STATIC_DELETES = ('PhysicsRigidBodyAPI', 'PhysicsMassAPI', 'PhysxRigidBodyAPI')
 
@@ -207,19 +209,22 @@ def compose(lay, shell_path, out_path, models_dir=None, world_prim=None):
     world_prim: the prim the models go under (default: the shell's defaultPrim, the SDF world name)."""
     out_dir = os.path.dirname(os.path.abspath(out_path))
     models_dir = models_dir or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(shell_path))), 'models')
-    world_prim = world_prim or default_prim(shell_path)
+    shell_prim = default_prim(shell_path)
+    world_prim = world_prim or shell_prim
     rel = lambda p: os.path.relpath(os.path.abspath(p), out_dir)  # noqa: E731
-    lines = ['#usda 1.0', '(',
-             '    defaultPrim = "%s"' % world_prim,
+    lines = ['#usda 1.0', '(', '    defaultPrim = "%s"' % world_prim,
              '    doc = "World %s (ADR 0006): the shell plus the models of config/worlds/%s.yaml"'
              % (lay.name, lay.name),
-             '    metersPerUnit = 1',
-             '    subLayers = [',
-             '        @%s@' % rel(shell_path),
-             '    ]',
-             '    upAxis = "Z"',
-             ')', '',
-             'over "%s"' % world_prim, '{']
+             '    metersPerUnit = 1']
+    renamed = world_prim == shell_prim and layout.world_name(lay, shell_prim) != shell_prim
+    if renamed:  # a shared shell (its prim named after it): referenced under the layout's name
+        world_prim = layout.world_name(lay, shell_prim)
+        lines[2] = '    defaultPrim = "%s"' % world_prim
+        lines += ['    upAxis = "Z"', ')', '',
+                  'def "%s" (' % world_prim, '    prepend references = @%s@' % rel(shell_path), ')', '{']
+    else:
+        lines += ['    subLayers = [', '        @%s@' % rel(shell_path), '    ]', '    upAxis = "Z"', ')', '',
+                  'over "%s"' % world_prim, '{']
     names = set()
     for m in lay.models:
         prim = prim_name(m['name'])

@@ -308,3 +308,21 @@ def test_dump_round_trip(dirs, tmp_path):
     write(out, 'variant.yaml', layout.dump(var))
     flat = layout.load('variant', out)  # no extends left: loads on its own
     assert (flat.shell, flat.closed, flat.models) == (var.shell, var.closed, var.models)
+
+
+def test_shared_shell_takes_layout_name(tmp_path):
+    from sobits_sim_worlds.worldgen import usd_world
+    lay = layout.Layout(name='w', path=tmp_path, shell='arena_infra', models=[])
+    text = "<sdf version='1.10'><world name='arena_infra'>\n</world></sdf>"
+    assert "<world name='w'>" in layout.compose_sdf(lay, shell=text)  # a shell named after itself: the layout's name
+    other = layout.Layout(name='w', path=tmp_path, shell='hri', models=[])
+    assert "<world name='arena_infra'>" in layout.compose_sdf(other, shell=text)  # another world name is kept
+    shell = tmp_path / 'shells' / 'arena_infra.usda'
+    write(shell.parent, shell.name, '#usda 1.0\n(\n    defaultPrim = "arena_infra"\n)\n\ndef "arena_infra"\n{\n}\n')
+    out = (tmp_path / 'w.usda')
+    usd_world.compose(lay, shell, out, models_dir=tmp_path)
+    text = out.read_text()
+    assert 'defaultPrim = "w"' in text and 'def "w" (' in text and '@shells/arena_infra.usda@' in text
+    assert 'subLayers' not in text
+    usd_world.compose(layout.Layout(name='arena_infra', path=tmp_path, shell='arena_infra'), shell, out, tmp_path)
+    assert 'subLayers' in out.read_text() and 'over "arena_infra"' in out.read_text()  # same name: sublayered

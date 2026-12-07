@@ -15,10 +15,14 @@ physics and plugins. config/worlds/<world>.yaml lists the models placed in it:
 A model of a child layout replaces the parent's model of the same name. Poses: x / y / z in metres, roll / pitch /
 yaw in radians (missing fields are 0), as in the scene files (ADR 0003).
 
+A shell may be shared by layouts (rcjo2025_arena_infra): when its world is named after the shell itself, the composed
+world takes the layout's name (world_name); a shell with another world name keeps it.
+
 compose_sdf() gives the Gazebo world: the expanded shell with one <include> per model. The Isaac Sim and MuJoCo
 worlds are composed from the same layout (exported shell + exported models).
 """
 import os
+import re
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -190,6 +194,11 @@ def expand_shell(layout, closed=None, xacro_args=None, shells_dir=None):
     return subprocess.run(cmd, capture_output=True, text=True, check=True, timeout=120).stdout
 
 
+def world_name(layout, shell_world):
+    """The composed world's name: the layout's when the shell's world (shell_world) is named after the shell."""
+    return layout.name if shell_world == layout.shell else shell_world
+
+
 def compose_sdf(layout, closed=None, xacro_args=None, shells_dir=None, shell=None):
     """The Gazebo world SDF text: the expanded shell plus one <include> per model, before </world>.
     shell: the expanded shell's text (an exported sdf/shells/<shell>.sdf) instead of expanding the xacro."""
@@ -197,6 +206,8 @@ def compose_sdf(layout, closed=None, xacro_args=None, shells_dir=None, shell=Non
         layout = load(layout)
     if shell is None:
         shell = expand_shell(layout, closed, xacro_args, shells_dir)
+    shell = re.sub(r"""(<world\s+name=)(['"])([^'"]+)\2""",
+                   lambda m: m.group(1) + m.group(2) + world_name(layout, m.group(3)) + m.group(2), shell, count=1)
     end = shell.rfind('</world>')
     if end < 0:
         raise ValueError('%s has no </world>' % layout.shell_path(shells_dir))
