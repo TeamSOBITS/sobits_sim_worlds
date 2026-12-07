@@ -26,7 +26,11 @@ bag_black:
   url: "https://sketchfab.com/3d-models/plastic-bag-rigged-cad111b343e24d1591c1e575c859e1b3"
   visibility: public
   confirmed: true
-  changes: packaged as a Gazebo model (model.sdf, collision)
+  changes: packaged as a Gazebo model (model.sdf, collision); inertial from the mesh's convex hull at 0.5 kg
+  note: >-
+    2026-12-07: model.sdf had no inertial (sdformat: 1 kg, identity tensor at the flipped link's origin 0.38 m up)
+    and the USD came from a stale gz-usd (restitution 1): Isaac Sim tumbled and bounced it. Fixed model.sdf, USD and
+    MJCF re-exported (gz-usd build-2505); not on Hugging Face until republished.
 
 book_shelf:
   source: lab
