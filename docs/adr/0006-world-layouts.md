@@ -20,7 +20,9 @@ Runtime objects already come from YAML (`config/scenes/*.yaml`, ADR 0003) and ar
    physics, plugins, and anything that depends on xacro arguments (the `closed` ceiling, transoms, room lights).
    `config/worlds/<world>.yaml` lists the models placed in it, as `static` (furniture) and `dynamic` (free bodies
    present at start), with a uri (`model://`, `simready://`, `toxsam://`) and a pose in the scene-file format.
-   `extends` and `remove` make a variant of another layout. `worldgen/layout.py` loads layouts.
+   `extends` and `remove` make a variant of another layout. `worldgen/layout.py` loads layouts. Layouts can share a
+   shell (`<arena>_infra`); a shell whose world is named after itself gives the composed world the layout's name
+   (Gazebo world, USD default prim: referenced, not sublayered, under that name; MJCF model).
 2. **Composed at load, not spawned.** The furniture is part of the world each simulator loads; it changes per
    launch, not per reset. Dynamic objects keep being placed per reset by `SceneResetter` (ADR 0003).
    - Gazebo: the expanded shell SDF plus one `<include>` per model (`layout.compose_sdf`).
@@ -38,9 +40,13 @@ Runtime objects already come from YAML (`config/scenes/*.yaml`, ADR 0003) and ar
      `export_sim_formats.py` writes the shells, the models the layouts place, and the composed worlds where full
      worlds were. A layout's own `closed:` wins over the launch's `world_closed`.
 3. **Hugging Face holds shells, models and layouts.** The datasets hold the exported shells (SDF, USD, MJCF), the
-   models (as today) and the layout YAMLs; no composed worlds. `download_sim_assets.py` composes the worlds after a
-   download, so local users keep the same `export/` paths. Removing the full worlds from the datasets is a
-   deletion the user confirms when it happens.
+   models (as today) and the layout YAMLs (`layouts/<world>.yaml`, flat: `extends` resolved); no composed worlds.
+   `publish_sim_assets.py` uploads a tracked, published layout with its shells (both `closed` variants, the USD
+   textures they use) and the USD / MJCF of every model it places, including models of other packages (aws, WRC,
+   YCB: `source: package` registry entries, credited in `models_attribution.md`); it refuses a layout that places a
+   private model. `download_sim_assets.py` fetches the layouts, then their shells and models, and composes the
+   worlds (SDF from the exported shell, no xacro needed), so local users keep the same `export/` paths.
+   `rcw2026_hri` and `restaurant` are not published; the data-collection worlds stay off Hugging Face for now.
 4. **Migration is checked, not copied by hand.** `scripts/split_world.py` splits a world xacro (top-level
    `model://` includes become layout models; ground planes, doors, includes inside xacro blocks or with xacro
    expressions stay in the shell). The composed worlds are compared with the old exports for every world and both
@@ -65,13 +71,18 @@ Runtime objects already come from YAML (`config/scenes/*.yaml`, ADR 0003) and ar
 ## Findings (all worlds, 2026-12-08)
 
 - All 11 world xacros were split; composed, each matches its xacro for both `closed` values in SDF, MJCF and USD.
-  Shells keep Fuel models (no `model://` export), the rcw2026_hri person macro and rcjo2025_arena's arm chair (an
-  apple's pose is relative to it).
+  Shells keep Fuel models (no `model://` export) and the rcw2026_hri person macro.
 - `pick_and_place_challenge` was identical to `pnp_challenge` and was removed (the user kept `pnp_challenge`).
 - `rcw2026_arena_can` / `_closed_can` are local layouts (`extends: rcw2026_arena`, kept untracked): the YCB tomato
   can and a free kitchen trash bin. The bin's model is static, 3 kg; the hand-made MJCF had made it 20 kg. The can
   keeps the export's friction clamp (mu 1; its SDF has 2). Settled in MuJoCo, Isaac and Gazebo within 3 mm.
 - Composing at launch takes under 0.1 s per world; the composed file is written atomically (parallel launches).
+- `precomp2025_arena` and `rcjo2025_arena` had the same shell; they now share `rcjo2025_arena_infra`, and
+  rcjo2025's bed, arm chair and apple moved into its layout (the apple's pose made absolute). Composed, both keep
+  their names and match the previous worlds (SDF includes, MJCF bodies and geoms, USD physics prims and poses).
+- Hugging Face (public): 516 new files (6 layouts, 8 shells x 3 formats, 4 shell textures, 11 external models'
+  USD / MJCF), 1740 full-world files pruned (no history rewrite: v0.5.7 and earlier still hold them). A simulated
+  download composes all 30 world files identical to the export.
 
 ## Consequences
 
