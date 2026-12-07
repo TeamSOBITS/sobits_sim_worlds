@@ -565,7 +565,7 @@ python3 scripts/download_sim_assets.py --formats usd,mjcf --robots sobit_home
 | IsaacLab venv | `postprocess_usd.py`，`validate_usd.py`，`import_robot_assets.py`（およびurdf2usd_rosのIsaacランナー） | `pxr`（Isaac Sim 6.1）．任意で`newton`，`warp-lang` |
 | MuJoCoを入れた任意のvenv | `validate_mjcf.py` | `mujoco`，`numpy`，`imageio` |
 | 変換器 | `export_sim_formats.py` | `sdf2usd`（gz-usd，`SDF2USD_BIN`），`sdf2mjcf`（CoACD付きgz-mujoco，`SDF2MJCF_BIN`） |
-| SimReady venv | `import_simready.py`（初回使用時に`SceneClient` / `mujoco.scene`からも実行） | `usd-core`，`trimesh`，`scipy`，`coacd`，`mujoco`，`huggingface_hub`．`SOBITS_SIMREADY_PYTHON`（既定`~/venvs/simready/bin/python`） |
+| SimReady venv | `import_simready.py`（初回使用時に`SceneClient` / `mujoco.scene`からも実行） | `usd-core`，`numpy`，`mujoco`，`huggingface_hub`．`SOBITS_SIMREADY_PYTHON`（既定`~/venvs/simready/bin/python`）．変換器`usd2sdf`（gz-usd，`USD2SDF_BIN`，`USD_PATH`）と`sdf2mjcf`（`SDF2MJCF_BIN`） |
 
 ## NVIDIA SimReadyアセット
 
@@ -577,15 +577,20 @@ python3 scripts/download_sim_assets.py --formats usd,mjcf --robots sobit_home
 | シミュレータ | ファイル | 方法 |
 | ------------- | ------------- | ------------- |
 | Isaac Sim | `<asset>/<asset>.usda` | PhysXバリアントを有効にしてパッケージを参照 |
-| MuJoCo | `<asset>/<asset>.xml` | 自由剛体1つ．`scene_objects:="mug=simready://dishware_mug_a01"`でプールに追加 |
-| Gazebo | `<asset>/model.sdf` | リンク1つ．ファイルからスポーン |
+| Gazebo | `<asset>/model.sdf` | リンク1つ．gz-usdの`usd2sdf`で変換し，ファイルからスポーン |
+| MuJoCo | `<asset>/<asset>.xml` | 自由剛体1つ．`model.sdf`から`sdf2mjcf`で変換．`scene_objects:="mug=simready://dishware_mug_a01"`でプールに追加 |
 
 アセットの姿勢はどのシミュレータでも剛体フレーム（アセットによっては底面から数cm上：`<asset>/simready.json`の
-`body_offset`）．MuJoCo・Gazeboの衝突形状は凸包，凹形状（カップ，ボウル，トレイ）はCoACD分解．質量と摩擦はパッケージの値．
+`body_offset`）．質量・慣性・摩擦はパッケージの値（Isaac Simが読む値と同じ）．Gazeboは凸分解の衝突形状
+（`physics:approximation`），MuJoCoは`sdf2mjcf --convex-decomposition`のCoACD凸包．`usd2sdf`は剛体修正入りのgz-usd
+（ブランチ`feat/usd2sdf-rigid-bodies`）が必要．変換器がない・失敗した場合，そのシミュレータでは失敗として記録する．
 
 ```sh
 # 変換用venv（ROSコンテナ内で1回）
-$ python3 -m venv ~/venvs/simready && ~/venvs/simready/bin/pip install usd-core trimesh scipy coacd mujoco huggingface_hub
+$ python3 -m venv ~/venvs/simready && ~/venvs/simready/bin/pip install usd-core numpy mujoco huggingface_hub
+# 変換器（SceneClient / mujoco.sceneが初回使用時に変換する場合も必要）
+$ export USD_PATH=/opt/openusd-25.05 USD2SDF_BIN=<colcon_ws>/src/gz-usd/build-2505/bin/usd2sdf \
+         SDF2MJCF_BIN=~/venvs/sdf2mjcf/bin/sdf2mjcf
 # 事前取得（任意．オフライン環境向け）
 $ ~/venvs/simready/bin/python scripts/import_simready.py dishware_mug_a01 kitchenware_tray_a01
 ```

@@ -579,7 +579,7 @@ The export tools are not needed to run the worlds and use three Python environme
 | IsaacLab venv | `postprocess_usd.py`, `validate_usd.py`, `import_robot_assets.py` (and the urdf2usd_ros Isaac runner) | `pxr` (Isaac Sim 6.1); optional `newton`, `warp-lang` |
 | any venv with MuJoCo | `validate_mjcf.py` | `mujoco`, `numpy`, `imageio` |
 | converters | `export_sim_formats.py` | `sdf2usd` (gz-usd, `SDF2USD_BIN`), `sdf2mjcf` (gz-mujoco with CoACD, `SDF2MJCF_BIN`) |
-| SimReady venv | `import_simready.py` (also run by `SceneClient` / `mujoco.scene` on first use) | `usd-core`, `trimesh`, `scipy`, `coacd`, `mujoco`, `huggingface_hub`; `SOBITS_SIMREADY_PYTHON` (default `~/venvs/simready/bin/python`) |
+| SimReady venv | `import_simready.py` (also run by `SceneClient` / `mujoco.scene` on first use) | `usd-core`, `numpy`, `mujoco`, `huggingface_hub`; `SOBITS_SIMREADY_PYTHON` (default `~/venvs/simready/bin/python`); converters `usd2sdf` (gz-usd, `USD2SDF_BIN`, `USD_PATH`) and `sdf2mjcf` (`SDF2MJCF_BIN`) |
 
 ## NVIDIA SimReady Assets
 
@@ -592,16 +592,21 @@ another dataset revision) wherever a scene or a `SceneClient.spawn` takes a uri
 | Simulator | File | How |
 | ------------- | ------------- | ------------- |
 | Isaac Sim | `<asset>/<asset>.usda` | references the package with its PhysX variant enabled |
-| MuJoCo | `<asset>/<asset>.xml` | one free body; pooled with `scene_objects:="mug=simready://dishware_mug_a01"` |
-| Gazebo | `<asset>/model.sdf` | one link; spawned from the file |
+| Gazebo | `<asset>/model.sdf` | one link, converted by gz-usd `usd2sdf`; spawned from the file |
+| MuJoCo | `<asset>/<asset>.xml` | one free body, converted from `model.sdf` by `sdf2mjcf`; pooled with `scene_objects:="mug=simready://dishware_mug_a01"` |
 
 An asset's pose is its rigid body frame in every simulator (SimReady puts that body a few cm above the asset's
-bottom for some assets: see `body_offset` in `<asset>/simready.json`). Colliders for MuJoCo and Gazebo are the convex
-hull, or a CoACD decomposition for concave assets (cups, bowls, trays). Mass and friction come from the package.
+bottom for some assets: see `body_offset` in `<asset>/simready.json`). Mass, inertia and friction come from the
+package (as Isaac Sim reads them); Gazebo builds convex-decomposition colliders (`physics:approximation`), MuJoCo
+gets CoACD hulls from `sdf2mjcf --convex-decomposition`. `usd2sdf` needs gz-usd with the rigid body fixes (branch
+`feat/usd2sdf-rigid-bodies`); a missing or failing converter marks the asset failed for that simulator.
 
 ```sh
 # one-time importer venv (in the ROS container)
-$ python3 -m venv ~/venvs/simready && ~/venvs/simready/bin/pip install usd-core trimesh scipy coacd mujoco huggingface_hub
+$ python3 -m venv ~/venvs/simready && ~/venvs/simready/bin/pip install usd-core numpy mujoco huggingface_hub
+# converters (also needed when SceneClient / mujoco.scene import an asset on first use)
+$ export USD_PATH=/opt/openusd-25.05 USD2SDF_BIN=<colcon_ws>/src/gz-usd/build-2505/bin/usd2sdf \
+         SDF2MJCF_BIN=~/venvs/sdf2mjcf/bin/sdf2mjcf
 # pre-fetch (optional; offline machines)
 $ ~/venvs/simready/bin/python scripts/import_simready.py dishware_mug_a01 kitchenware_tray_a01
 ```

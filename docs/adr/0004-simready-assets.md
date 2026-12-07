@@ -22,7 +22,7 @@ that is both visual and collider, with `physics:mass` authored on the mesh. Phys
 the MuJoCo variant with its convex hull. Packages come in two packaging generations (`runnables/physics/*.usd` or
 `payloads/<Sim>/enabled.usda` behind the variants); the root USD hides the difference.
 
-## Decision (1 and 4: user, 2026-12-07)
+## Decision (1 and 4: user, 2026-12-07; Gazebo / MuJoCo through a fixed usd2sdf: user, M4 follow-up)
 
 1. **Fetch on demand, never re-host.** An asset is downloaded from nvidia/simready-assets when a scene or a spawn
    asks for it, at a pinned dataset revision, into a local cache; it is not added to team-sobits/sobits_sim_assets.
@@ -35,19 +35,21 @@ the MuJoCo variant with its convex hull. Packages come in two packaging generati
    simready/_src/<revision>/<asset>/        the package as downloaded (LICENSE and metadata included)
    simready/<asset>/<asset>.usda            Isaac: references the root USD with the PhysX variant enabled,
                                             shifted by the inverse rigid body transform
-   simready/<asset>/<asset>.xml, meshes/    MuJoCo: one free body (mass from the package, collision per below)
-   simready/<asset>/model.sdf, meshes/      Gazebo: one link, same mesh and mass
+   simready/<asset>/model.sdf, gz/          Gazebo: one link, converted by gz-usd usd2sdf
+   simready/<asset>/<asset>.xml, assets/    MuJoCo: one free body, converted from model.sdf by gz-mujoco sdf2mjcf
    simready/<asset>/simready.json           provenance: revision, package_id, license, author, mass, extents,
                                             rigid body path, per-simulator status (ok | failed: reason)
    ```
 
    All three need pxr (the body transform and the mesh live in binary crate layers for some packages), so
    `scripts/import_simready.py` builds them in a Python with `usd-core` (`$SOBITS_SIMREADY_PYTHON`, default
-   `~/venvs/simready`: usd-core, trimesh, scipy, coacd, mujoco, huggingface_hub), and `SceneClient` /
-   `mujoco.scene` run it when a file is missing. The ROS side stays standard library (`importers.simready`).
+   `~/venvs/simready`: usd-core, numpy, mujoco, huggingface_hub) and the converters (`$USD2SDF_BIN`,
+   `$SDF2MJCF_BIN`), and `SceneClient` / `mujoco.scene` run it when a file is missing. The ROS side stays standard
+   library (`importers.simready`).
 3. **One frame.** An asset's pose is its rigid body prim's frame in every simulator: Isaac moves that prim, so the
    wrapper shifts the referenced root by the inverse body transform (the body sits 0.037 m above the mug's root,
-   0.054 m above the can's) and MuJoCo / Gazebo meshes are written in the body frame.
+   0.054 m above the can's); the Gazebo model drops usd2sdf's link pose (that same transform), so its model frame
+   is the body frame, and the MuJoCo model inherits it.
 4. **Try every simulator, flag failures.** A conversion that fails (or that produces a model which does not compile
    / load) is recorded in `simready.json` and the asset is used in the simulators that work; the registry notes
    isaac-only assets.
@@ -61,21 +63,34 @@ scenes use (asset, revision, title, changes); `check_model_assets.py` checks eve
 
 ## Findings (M4 live tests, 2026-12-07)
 
-- gz-usd `usd2sdf` turns a SimReady package into an empty static model (variants disabled, instanced geometry, no
-  mass), so the Gazebo model is generated from the extracted mesh like the MuJoCo one.
+- gz-usd `usd2sdf` first turned a SimReady package into an empty static model, so the M4 importer extracted the mesh
+  and wrote MJCF / SDF itself. The M4 follow-up fixed usd2sdf instead (gz-usd branch `feat/usd2sdf-rigid-bodies`):
+  instance proxies, links at rigid bodies below the model prim, dynamic models, mass and inertia summed over the
+  colliders' MassAPI, `physics:approximation` as SDF mesh optimization, physics material friction, textures from
+  resolved (absolute) asset paths and embedded in the COLLADA meshes, faceVarying / indexed `st` and normals, and the
+  whole mesh as the collision of a mesh with GeomSubsets. Gazebo and MuJoCo files now come from usd2sdf and
+  sdf2mjcf; the builtin writers are gone.
+- SimReady packages author mass properties on the collider, and Isaac uses them as they are; some disagree with the
+  mesh (mug: diagonal inertia about 20x that of its mesh at its 0.1 kg; bowl about 2.4x; mustard bottle: the
+  smallest moment about y, not its long z axis). Gazebo and MuJoCo now use the same authored values, so the three
+  simulators agree; correcting them would be a per-asset override.
 - Gazebo (dartsim) ignores a mesh whose normal count differs from its vertex count, and gzserver crashed when every
   collider of a model was ignored: the OBJs carry per-vertex normals.
 - SimReady meshes are often open at seams (not watertight), so concavity is judged against a filled voxel volume:
   the can and the mustard bottle get their convex hull, the mug, bowl and tray a CoACD decomposition.
 - `config/scenes/simready_demo.yaml` (tray, mug, tomato soup can, bowl, mustard bottle on the rcw2026_arena laundry
   desk): three seeded resets each in Isaac Sim 6.1, MuJoCo 3.8 and Gazebo Harmonic; every asset rests within
-  3-6 mm below its scene pose (the 3 mm drop margin) and the three simulators agree within 1 mm.
+  3-6 mm below its scene pose (the 3 mm drop margin) and the three simulators agree within 1 mm. With the
+  usd2sdf / sdf2mjcf files: Gazebo and MuJoCo three resets each, assets 0-5 mm below their poses, the two within
+  3 mm (Isaac wrapper unchanged).
 
 ## Consequences
 
 - The first spawn of an asset downloads it (a few MB to tens of MB; textures dominate). Offline machines pre-fetch
   with `import_simready.py <asset>...`.
-- Mass comes from the package (`physics:mass`); friction / restitution from its `PhysicsMaterialAPI` where the
-  simulator file can carry it.
-- MuJoCo collision: a convex hull fills cups, bowls and trays, so concave assets get a CoACD decomposition
-  (`--collision coacd`, the default for assets whose hull volume is much larger than the mesh volume).
+- Mass, center of mass and inertia come from the package (`physics:mass` etc. on the colliders); friction from its
+  `PhysicsMaterialAPI` (dynamic friction as ODE mu); restitution is not carried to SDF / MJCF.
+- Colliders: Gazebo decomposes the mesh itself (`<mesh optimization="convex_decomposition">`, from PhysX's `sdf`
+  approximation); MuJoCo gets CoACD hulls from sdf2mjcf, since a single convex hull fills cups, bowls and trays.
+- The importer needs the converters: gz-usd usd2sdf with the fixes above (a stock build gives the empty static model
+  and the asset is flagged failed for Gazebo and MuJoCo) and gz-mujoco sdf2mjcf.

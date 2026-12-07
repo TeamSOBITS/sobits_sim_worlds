@@ -14,9 +14,9 @@ kitchenware_tray_a01:
   url: "https://huggingface.co/datasets/nvidia/simready-assets/tree/dd1221ce6cb796f5a62dc6534bf9e902c995bfb2/kitchenware_tray_a01"
   simulators: [isaac, mujoco, gz]
   changes: >-
-    Isaac: referenced unchanged (PhysX variant enabled, shifted to the rigid body frame); MuJoCo / Gazebo:
-    mesh re-exported as OBJ in the rigid body frame, collision rebuilt (coacd, 16 hulls), inertia from the mesh at the
-    package mass (0.825909 kg)
+    Isaac: referenced unchanged (PhysX variant enabled, shifted to the rigid body frame); Gazebo: converted with
+    gz-usd usd2sdf (the package's mass, inertia and friction; convex-decomposition colliders), model frame moved to
+    the rigid body; MuJoCo: converted from that SDF with gz-mujoco sdf2mjcf (CoACD colliders)
 
 dishware_mug_a01:
   title: Mug (dishware_mug_a01)
@@ -26,9 +26,9 @@ dishware_mug_a01:
   url: "https://huggingface.co/datasets/nvidia/simready-assets/tree/dd1221ce6cb796f5a62dc6534bf9e902c995bfb2/dishware_mug_a01"
   simulators: [isaac, mujoco, gz]
   changes: >-
-    Isaac: referenced unchanged (PhysX variant enabled, shifted to the rigid body frame); MuJoCo / Gazebo:
-    mesh re-exported as OBJ in the rigid body frame, collision rebuilt (coacd, 32 hulls), inertia from the mesh at the
-    package mass (0.1 kg)
+    Isaac: referenced unchanged (PhysX variant enabled, shifted to the rigid body frame); Gazebo: converted with
+    gz-usd usd2sdf (the package's mass, inertia and friction; convex-decomposition colliders), model frame moved to
+    the rigid body; MuJoCo: converted from that SDF with gz-mujoco sdf2mjcf (CoACD colliders)
 
 food_can_tomatoSoup_a01:
   title: Tomato soup can (food_can_tomatoSoup_a01)
@@ -38,9 +38,9 @@ food_can_tomatoSoup_a01:
   url: "https://huggingface.co/datasets/nvidia/simready-assets/tree/dd1221ce6cb796f5a62dc6534bf9e902c995bfb2/food_can_tomatoSoup_a01"
   simulators: [isaac, mujoco, gz]
   changes: >-
-    Isaac: referenced unchanged (PhysX variant enabled, shifted to the rigid body frame); MuJoCo / Gazebo:
-    mesh re-exported as OBJ in the rigid body frame, collision rebuilt (convex hull), inertia from the mesh at the
-    package mass (0.4 kg)
+    Isaac: referenced unchanged (PhysX variant enabled, shifted to the rigid body frame); Gazebo: converted with
+    gz-usd usd2sdf (the package's mass, inertia and friction; convex-decomposition colliders), model frame moved to
+    the rigid body; MuJoCo: converted from that SDF with gz-mujoco sdf2mjcf (CoACD colliders)
 
 dishware_bowl_a01:
   title: Bowl (dishware_bowl_a01)
@@ -50,9 +50,9 @@ dishware_bowl_a01:
   url: "https://huggingface.co/datasets/nvidia/simready-assets/tree/dd1221ce6cb796f5a62dc6534bf9e902c995bfb2/dishware_bowl_a01"
   simulators: [isaac, mujoco, gz]
   changes: >-
-    Isaac: referenced unchanged (PhysX variant enabled, shifted to the rigid body frame); MuJoCo / Gazebo:
-    mesh re-exported as OBJ in the rigid body frame, collision rebuilt (coacd, 32 hulls), inertia from the mesh at the
-    package mass (1.0 kg)
+    Isaac: referenced unchanged (PhysX variant enabled, shifted to the rigid body frame); Gazebo: converted with
+    gz-usd usd2sdf (the package's mass, inertia and friction; convex-decomposition colliders), model frame moved to
+    the rigid body; MuJoCo: converted from that SDF with gz-mujoco sdf2mjcf (CoACD colliders)
 
 food_bottle_mustard_a01:
   title: Mustard bottle (food_bottle_mustard_a01)
@@ -62,6 +62,6 @@ food_bottle_mustard_a01:
   url: "https://huggingface.co/datasets/nvidia/simready-assets/tree/dd1221ce6cb796f5a62dc6534bf9e902c995bfb2/food_bottle_mustard_a01"
   simulators: [isaac, mujoco, gz]
   changes: >-
-    Isaac: referenced unchanged (PhysX variant enabled, shifted to the rigid body frame); MuJoCo / Gazebo:
-    mesh re-exported as OBJ in the rigid body frame, collision rebuilt (convex hull), inertia from the mesh at the
-    package mass (0.10374 kg)
+    Isaac: referenced unchanged (PhysX variant enabled, shifted to the rigid body frame); Gazebo: converted with
+    gz-usd usd2sdf (the package's mass, inertia and friction; convex-decomposition colliders), model frame moved to
+    the rigid body; MuJoCo: converted from that SDF with gz-mujoco sdf2mjcf (CoACD colliders)
