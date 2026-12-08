@@ -179,6 +179,7 @@ $ ros2 launch sobits_sim_worlds world.launch.py world:=rcw2026_arena closed:=tru
 
 ```console
 $ gz topic -t /model/arena_door_lower/joint/hinge/0/cmd_pos -m gz.msgs.Double -p 'data: 1.5708'   # 0.0で閉じる
+$ gz topic -t /model/arena_door_lower/joint/handle_turn/0/cmd_pos -m gz.msgs.Double -p 'data: 0.6'   # レバーハンドルを押し下げる（0.0で戻る．ドアのラッチはない）
 $ ros2 run sobits_sim_worlds door_demo.py --open
 ```
 

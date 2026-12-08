@@ -182,6 +182,7 @@ RoboCup Japan Open arena shell) are hinged and closed at start. They open by com
 
 ```console
 $ gz topic -t /model/arena_door_lower/joint/hinge/0/cmd_pos -m gz.msgs.Double -p 'data: 1.5708'   # 0.0 closes
+$ gz topic -t /model/arena_door_lower/joint/handle_turn/0/cmd_pos -m gz.msgs.Double -p 'data: 0.6'   # press the lever handle (0.0 releases; it does not latch the door)
 $ ros2 run sobits_sim_worlds door_demo.py --open
 ```
 
