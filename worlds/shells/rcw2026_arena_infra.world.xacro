@@ -63,7 +63,7 @@
 
     <!-- Plugins, physics, scene, sun and the 20 x 20 m floor (covers the staging area outside the doors, where the
          robot starts at x ~ -5.8): worlds/include/world_common.xacro -->
-    <xacro:world_common ambient="0.3 0.3 0.3 1" background="0.8 0.85 0.9 1"/>
+    <xacro:world_common ambient="0.3 0.3 0.3 1"/>
     <xacro:wood_floor/>  <!-- the floor to look at: visual only -->
 
     <!-- ════════════════════════════════════════════════════════════════════ -->

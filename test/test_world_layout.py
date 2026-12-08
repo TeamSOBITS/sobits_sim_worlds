@@ -469,3 +469,27 @@ def test_the_floor_tiles_are_visual_only(shell, n_tiles):
     assert len(planes) == 1 and planes[0] in list(models['ground_plane'].iter('collision'))
     assert models['ground_plane'].find('.//visual') is None
     assert planes[0].findtext('surface/friction/ode/mu') == '100'
+
+
+def test_mjcf_gets_the_sky_colour_of_the_world(tmp_path):
+    """One sky colour for every simulator: the SDF's <scene><background> (world_common.xacro's sky) becomes the
+    MJCF's flat skybox; exporting again replaces it."""
+    from sobits_sim_worlds.export import mjcf_postprocess, sky
+    sdf = write(tmp_path, 'w.sdf', '<sdf version="1.10"><world name="w"><scene><background>0.8 0.85 0.9 1'
+                '</background></scene></world></sdf>')
+    assert sky.background_of(sdf) == (0.8, 0.85, 0.9)
+    assert sky.background_of(write(tmp_path, 'm.sdf', '<sdf version="1.10"><model name="m"/></sdf>')) is None
+    f = write(tmp_path, 'w.xml', '<mujoco>\n  <worldbody>\n  </worldbody>\n</mujoco>\n')
+    mjcf_postprocess.process(f, sky=(0.1, 0.2, 0.3))
+    mjcf_postprocess.process(f, sky=sky.background_of(sdf))
+    skies = [t for t in ET.parse(f).getroot().find('asset') if t.get('type') == 'skybox']
+    assert len(skies) == 1 and skies[0].get('rgb1') == skies[0].get('rgb2') == '0.8 0.85 0.9'
+
+
+@pytest.mark.skipif(shutil.which('xacro') is None, reason='needs xacro')
+def test_every_shell_has_the_same_sky():
+    import subprocess
+    shells = sorted((Path(__file__).resolve().parents[1] / 'worlds' / 'shells').glob('*.world.xacro'))
+    skies = {ET.fromstring(subprocess.run(['xacro', str(s)], capture_output=True, text=True, check=True).stdout)
+             .findtext('world/scene/background') for s in shells}
+    assert skies == {'0.8 0.85 0.9 1'}

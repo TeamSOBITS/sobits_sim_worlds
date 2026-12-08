@@ -173,7 +173,7 @@ def convert(name, src, args, out, paths, env, results, model=False, dst_file=Non
             lib = os.path.join(os.environ['USD_PATH'], 'lib')
             cenv = dict(env, LD_LIBRARY_PATH=os.pathsep.join(
                 filter(None, [lib, env.get('LD_LIBRARY_PATH', '')])))
-        results.append({'name': name, 'fmt': fmt, 'dst': dst, 'env': cenv, 'model': model,
+        results.append({'name': name, 'fmt': fmt, 'dst': dst, 'env': cenv, 'model': model, 'src': src,
                         'cmd': converter_cmd(fmt, paths, src, dst, args)})
 
 
@@ -441,11 +441,12 @@ def main(argv=None):
     written = [r['dst'] for r in results if r.get('fmt') == 'usd' and r.get('ok') and 'dst' in r]
     if written and not args.dry_run:
         postprocess_usd(written)
-    if not args.dry_run:  # textures of boxes and planes are stretched once, as in Gazebo (export.mjcf_postprocess)
+    if not args.dry_run:  # box / plane textures stretched once and the world's sky colour (export.mjcf_postprocess)
         from sobits_sim_worlds.export import mjcf_postprocess
+        from sobits_sim_worlds.export.sky import background_of
         for r in results:
             if r.get('fmt') == 'mjcf' and r.get('ok') and 'dst' in r and Path(r['dst']).is_file():
-                mjcf_postprocess.process(r['dst'])
+                mjcf_postprocess.process(r['dst'], sky=None if r['model'] else background_of(r['src']))
     if layouts and not args.dry_run:
         compose_worlds(layouts, args, out, paths, results)
 

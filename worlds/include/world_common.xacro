@@ -7,13 +7,15 @@
 
     <xacro:include filename="$(find sobits_sim_worlds)/worlds/include/world_common.xacro"/>
     <world name="my_infra">
-      <xacro:world_common ambient="0.3 0.3 0.3 1" background="0.8 0.85 0.9 1"/>
+      <xacro:world_common ambient="0.3 0.3 0.3 1"/>
 
-  ambient / background: the <scene> colours; empty keeps Gazebo's defaults.
+  ambient: the <scene> ambient colour; empty keeps Gazebo's default.
+  sky: the sky (background) colour, the same in every shell and every simulator unless a shell passes another: the
+  exports copy it to MuJoCo (a flat skybox) and Isaac Sim (the sky dome light); sobits_sim_worlds.export.sky.
   floor_mu / floor_mu2: the floor's friction coefficients (ODE mu, mu2), the one place the floor's friction is set.
 -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
-  <xacro:macro name="world_common" params="ambient:='' background:='' floor_mu:=100 floor_mu2:=50">
+  <xacro:macro name="world_common" params="ambient:='' sky:='0.8 0.85 0.9 1' floor_mu:=100 floor_mu2:=50">
     <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
     <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
     <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
@@ -23,7 +25,7 @@
 
     <scene>
       <xacro:if value="${ambient != ''}"><ambient>${ambient}</ambient></xacro:if>
-      <xacro:if value="${background != ''}"><background>${background}</background></xacro:if>
+      <background>${sky}</background>
       <grid>false</grid>
     </scene>
 

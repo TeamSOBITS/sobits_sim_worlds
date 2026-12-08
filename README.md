@@ -555,6 +555,11 @@ The source GLBs live in `real_furniture/` (untracked). To add one:
 > exports clamp it to 1.0 for MuJoCo and 0.5 for Isaac Sim). Do not give a floor mesh or tile a collision. A tile's
 > material needs its `<diffuse>` term (a bare `<plane>` + `albedo_map` renders black).
 
+> [!NOTE]
+> The sky colour is one value too: `world_common.xacro`'s `sky` (`0.8 0.85 0.9`), written as the SDF's
+> `<scene><background>`. Gazebo draws it as the background, and the export copies it to MuJoCo (a flat skybox) and
+> Isaac Sim (the colour of the sky dome light).
+
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
 

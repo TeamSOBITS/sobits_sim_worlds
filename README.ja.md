@@ -539,6 +539,10 @@ GPSRタスクの人モデルも，同様に対象の部屋の周辺で衝突回�
 > 制限する）．床のメッシュやタイルにコリジョンを付けないこと．タイルのマテリアルには`<diffuse>`項が必要である
 > （素の`<plane>`＋`albedo_map`は黒く表示される）．
 
+> [!NOTE]
+> 空の色も1つの値である．`world_common.xacro`の`sky`（`0.8 0.85 0.9`）がSDFの`<scene><background>`になり，
+> Gazeboは背景として描画し，エクスポートがMuJoCo（単色のskybox）とIsaac Sim（空のドームライトの色）に写す．
+
 <p align="right">(<a href="#readme-top">上に戻る</a>)</p>
 
 

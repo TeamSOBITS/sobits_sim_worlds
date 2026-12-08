@@ -5,8 +5,9 @@
   (ros2_control, IMU, Isaac Lab); see urdf2usd_ros/docs/isaac_gpu_articulation_sleep_stall.md.
 - floor_plane* tiles and ground_plane are visual only; one infinite collision plane at their top carries the
   robots. A 100 m box (empty world) lifts cylinder wheels 2 cm off its surface; Isaac Lab trains on a plane.
-- a sky DomeLight on worlds (stages with a DistantLight sun, none yet): without one the background renders black
-  and shadowed sides go dark; Gazebo draws its own sky.
+- a sky DomeLight on worlds (stages with a DistantLight sun): without one the background renders black and
+  shadowed sides go dark. Its colour is the world's sky colour (the SDF's <scene><background>, export.sky), the
+  one Gazebo and MuJoCo show; --sky R G B on the command line, else the SDF next to the export (sdf/ for usd/).
 Idempotent; run with a pxr python (IsaacLab venv) after export_sim_formats.py:
   python3 scripts/postprocess_usd.py export/usd
 """
@@ -20,7 +21,7 @@ SLEEP_ATTR = 'physxArticulation:sleepThreshold'
 FLOOR_PREFIXES = ('floor_plane', 'ground_plane')
 FLOOR_COLLIDER = 'floor_collision'
 SKY = 'sky'
-SKY_COLOR = (0.62, 0.75, 0.92)  # clear daytime blue; untextured, so no asset download
+SKY_COLOR = (0.8, 0.85, 0.9)  # world_common.xacro's default sky, when the world's SDF is not at hand; untextured
 SKY_INTENSITY = 600.0
 
 
@@ -76,26 +77,51 @@ def visual_only_floor(stage):
     return [p.GetPath().pathString for p in colliders] + [plane_path.pathString]
 
 
-def add_sky(stage):
-    """Define <defaultPrim>/sky DomeLight on a world with a sun and no dome; return its path or None."""
-    lights = [p for p in stage.Traverse() if p.IsA(UsdLux.DistantLight) or p.IsA(UsdLux.DomeLight)]
-    if not any(p.IsA(UsdLux.DistantLight) for p in lights) or any(p.IsA(UsdLux.DomeLight) for p in lights):
+def sibling_sdf(usd_path):
+    """<root>/sdf/.../<name>.sdf of <root>/usd/.../<name>.usda (the export's layout), or None."""
+    parts = list(Path(usd_path).resolve().parts)
+    if 'usd' not in parts:
         return None
+    parts[len(parts) - 1 - parts[::-1].index('usd')] = 'sdf'
+    sdf = Path(*parts).with_suffix('.sdf')
+    return sdf if sdf.is_file() else None
+
+
+def add_sky(stage, color=None):
+    """<defaultPrim>/sky DomeLight of colour `color` on a world with a sun: defined when there is no dome, its
+    colour updated when it is ours; return its path when something changed, else None."""
+    color = Gf.Vec3f(*(color or SKY_COLOR))
     root = stage.GetDefaultPrim()
-    dome = UsdLux.DomeLight.Define(stage, root.GetPath().AppendChild(SKY))
-    dome.CreateColorAttr(Gf.Vec3f(*SKY_COLOR))
+    lights = [p for p in stage.Traverse() if p.IsA(UsdLux.DistantLight) or p.IsA(UsdLux.DomeLight)]
+    if not root or not any(p.IsA(UsdLux.DistantLight) for p in lights):
+        return None
+    path = root.GetPath().AppendChild(SKY)
+    domes = [p for p in lights if p.IsA(UsdLux.DomeLight)]
+    if domes:
+        mine = [p for p in domes if p.GetPath() == path]
+        if not mine or Gf.IsClose(UsdLux.DomeLight(mine[0]).GetColorAttr().Get(), color, 1e-6):
+            return None
+        UsdLux.DomeLight(mine[0]).GetColorAttr().Set(color)
+        return path.pathString
+    dome = UsdLux.DomeLight.Define(stage, path)
+    dome.CreateColorAttr(color)
     dome.CreateIntensityAttr(SKY_INTENSITY)
     return dome.GetPath().pathString
 
 
-def process(path, dry_run=False):
+def process(path, dry_run=False, sky=None):
+    """sky: the world's sky colour (r, g, b); None reads the SDF next to the export."""
+    if sky is None:
+        from sobits_sim_worlds.export.sky import background_of
+        sdf = sibling_sdf(path)
+        sky = background_of(sdf) if sdf else None
     stage = Usd.Stage.Open(str(path))
     if not stage:
         print('error: cannot open %s' % path, file=sys.stderr)
         return None
     changed = disable_articulation_sleep(stage)
     floor = visual_only_floor(stage)
-    sky = add_sky(stage)
+    sky = add_sky(stage, sky)
     if (changed or floor or sky) and not dry_run:
         stage.GetRootLayer().Save()
     return changed, floor, sky
@@ -106,10 +132,12 @@ def main(argv=None):
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('paths', nargs='+', help='usd files or directories')
     ap.add_argument('--dry-run', action='store_true', help='report only, do not save')
+    ap.add_argument('--sky', nargs=3, type=float, metavar=('R', 'G', 'B'),
+                    help="sky colour of the worlds (default: the <scene><background> of the SDF next to each export)")
     a = ap.parse_args(argv)
     failed = 0
     for f in find_usd(a.paths):
-        result = process(f, a.dry_run)
+        result = process(f, a.dry_run, tuple(a.sky) if a.sky else None)
         if result is None:
             failed += 1
             continue
