@@ -1,0 +1,12 @@
+<?xml version="1.0" ?>
+<!-- An open floor without walls or doors (restaurant).
+     Infra shell (ADR 0006): shared by every layout with shell: empty_infra; a composed world takes its layout's name.
+     No closed variant: there is nothing to close. -->
+<sdf version="1.10" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:include filename="$(find sobits_sim_worlds)/worlds/include/world_common.xacro"/>
+
+  <world name='empty_infra'>
+    <xacro:world_common/>
+    <!-- RANDOM_YCB_OBJECTS -->
+  </world>
+</sdf>
