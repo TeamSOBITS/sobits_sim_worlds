@@ -10,7 +10,134 @@
   <xacro:arg name="door_lower" default="$(arg doors)"/>
   <xacro:property name="closed" value="$(arg closed)"/>
   <xacro:include filename="$(find sobits_sim_worlds)/worlds/include/world_common.xacro"/>
-  <xacro:include filename="$(find sobits_sim_worlds)/worlds/include/rcjo2025_frame.xacro"/>
+
+  <!-- The arena: walls (rcjo2025_frame), ceiling and lights; the 2 entrance doors. models/rcjo2025_frame is the
+       same walls frozen at the closed settings (for model://rcjo2025_frame). -->
+  <xacro:macro name="rcjo2025_frame"
+               params="name:=rcjo2025_frame wall_h:=0.8 ceiling:=false lights:=false">
+
+    <!-- Slab centre and the derived ceiling/lamp heights. -->
+    <xacro:property name="cz"      value="${wall_h/2.0}"/>
+    <!-- Same grey as rcw2026_arena's struct_c. -->
+    <xacro:property name="struct_c" value="0.75 0.75 0.75 1"/>
+    <xacro:property name="ceil_t"  value="0.1"/>
+    <xacro:property name="ceil_cz" value="${wall_h + ceil_t/2.0}"/>
+    <xacro:property name="lamp_z"  value="${wall_h - 0.1}"/>
+
+    <!-- One wall slab: X/Y from the floor plan, Z from wall_h. -->
+    <xacro:macro name="frame_wall" params="wname x y yaw sx sy">
+      <collision name="${wname}">
+        <pose>${x} ${y} ${cz} 0.0 0.0 ${yaw}</pose>
+        <geometry><box><size>${sx} ${sy} ${wall_h}</size></box></geometry>
+      </collision>
+      <visual name="${wname}_v">
+        <pose>${x} ${y} ${cz} 0.0 0.0 ${yaw}</pose>
+        <geometry><box><size>${sx} ${sy} ${wall_h}</size></box></geometry>
+        <material>
+          <ambient>${struct_c}</ambient>
+          <diffuse>${struct_c}</diffuse>
+          <specular>0.2 0.2 0.2 1.0</specular>
+        </material>
+      </visual>
+    </xacro:macro>
+
+    <model name="${name}">
+      <static>true</static>
+      <link name="link">
+        <inertial>
+          <mass>1.0</mass>
+        </inertial>
+
+        <!-- Outer perimeter. -->
+        <xacro:frame_wall wname="wall_front_left"   x="-5.0" y="3.0"   yaw="0.0"  sx="0.1" sy="2.0"/>
+        <xacro:frame_wall wname="wall_front_center" x="-5.0" y="-0.5"  yaw="0.0"  sx="0.1" sy="3.0"/>
+        <xacro:frame_wall wname="wall_front_right"  x="-5.0" y="-3.5"  yaw="0.0"  sx="0.1" sy="1.0"/>
+        <xacro:frame_wall wname="wall_side_right"   x="0.0"  y="-4.05" yaw="1.57" sx="0.1" sy="10.1"/>
+        <xacro:frame_wall wname="wall_side_left"    x="0.0"  y="4.05"  yaw="1.57" sx="0.1" sy="10.1"/>
+        <xacro:frame_wall wname="wall_back"         x="5.0"  y="0.0"   yaw="0.0"  sx="0.1" sy="8.0"/>
+
+        <!-- Interior partitions. -->
+        <xacro:frame_wall wname="inside_wall_side_left"             x="0.0"    y="3.5"  yaw="0.0"  sx="0.1" sy="1.0"/>
+        <xacro:frame_wall wname="inside_wall_side_right"            x="0.0"    y="-3.5" yaw="0.0"  sx="0.1" sy="1.0"/>
+        <xacro:frame_wall wname="inside_wall_front"                 x="-4.0"   y="0.0"  yaw="1.57" sx="0.1" sy="2.0"/>
+        <xacro:frame_wall wname="inside_wall_back"                  x="-4.0"   y="0.0"  yaw="1.57" sx="0.1" sy="2.0"/>
+        <xacro:frame_wall wname="inside_wall_center_horizontal"     x="0.0"    y="0.0"  yaw="0.0"  sx="0.1" sy="2.0"/>
+        <xacro:frame_wall wname="inside_wall_center_vertical_front" x="-0.525" y="0.0"  yaw="1.57" sx="0.1" sy="0.95"/>
+        <xacro:frame_wall wname="inside_wall_center_vertical_back"  x="2.025"  y="0.0"  yaw="1.57" sx="0.1" sy="3.95"/>
+
+        <!-- Ceiling: underside flush at wall_h. Has collision, so it blocks
+             upward LiDAR/depth rays and occludes an overhead camera. -->
+        <xacro:if value="${ceiling}">
+          <collision name="ceiling">
+            <pose>0.0 0.0 ${ceil_cz} 0.0 0.0 0.0</pose>
+            <geometry><box><size>10.1 8.2 ${ceil_t}</size></box></geometry>
+          </collision>
+          <visual name="ceiling_v">
+            <pose>0.0 0.0 ${ceil_cz} 0.0 0.0 0.0</pose>
+            <geometry><box><size>10.1 8.2 ${ceil_t}</size></box></geometry>
+            <material>
+              <ambient>${struct_c}</ambient>
+              <diffuse>${struct_c}</diffuse>
+              <specular>0.2 0.2 0.2 1.0</specular>
+            </material>
+          </visual>
+        </xacro:if>
+
+        <!-- 3x2 grid of point lights. Lights must be children of <link>:
+             model-scope <light> is invalid in SDF and is silently dropped. -->
+        <xacro:if value="${lights}">
+          <xacro:macro name="frame_light" params="lname x y">
+            <light type="point" name="${lname}">
+              <pose>${x} ${y} ${lamp_z} 0.0 0.0 0.0</pose>
+              <cast_shadows>false</cast_shadows>
+              <diffuse>0.7 0.7 0.68 1.0</diffuse>
+              <specular>0.15 0.15 0.15 1.0</specular>
+              <attenuation>
+                <range>12.0</range>
+                <constant>0.4</constant>
+                <linear>0.08</linear>
+                <quadratic>0.005</quadratic>
+              </attenuation>
+            </light>
+          </xacro:macro>
+
+          <xacro:frame_light lname="ceiling_light_fl" x="-3.0" y="2.0"/>
+          <xacro:frame_light lname="ceiling_light_fr" x="-3.0" y="-2.0"/>
+          <xacro:frame_light lname="ceiling_light_cl" x="0.0"  y="2.0"/>
+          <xacro:frame_light lname="ceiling_light_cr" x="0.0"  y="-2.0"/>
+          <xacro:frame_light lname="ceiling_light_bl" x="3.0"  y="2.0"/>
+          <xacro:frame_light lname="ceiling_light_br" x="3.0"  y="-2.0"/>
+        </xacro:if>
+      </link>
+    </model>
+  </xacro:macro>
+
+  <!-- The two entrance doors in the front-wall gaps (y 1..2: upper, -3..-2: lower) at x = front_x: static 0.9 x 0.05
+       x 2.0 m panels. closed fills the gap; open is swung out of the arena about its hinge, clear of the gap. -->
+  <xacro:macro name="rcjo2025_doors" params="front_x:=-5.0 upper:=open lower:=open">
+    <xacro:macro name="door_panel" params="dname state closed_y open_y">
+      <model name="${dname}">
+        <static>true</static>
+        <xacro:if value="${state == 'closed'}"><pose>${front_x} ${closed_y} 1.0 0 0 1.5708</pose></xacro:if>
+        <xacro:if value="${state == 'open'}"><pose>${round(front_x - 0.44631, 5)} ${open_y} 1.0 0 0 -2.52716</pose></xacro:if>
+        <link name="panel">
+          <collision name="col">
+            <geometry><box><size>0.9 0.05 2.0</size></box></geometry>
+          </collision>
+          <visual name="vis">
+            <geometry><box><size>0.9 0.05 2.0</size></box></geometry>
+            <material>
+              <ambient>0.72 0.52 0.32 1</ambient>
+              <diffuse>0.72 0.52 0.32 1</diffuse>
+              <specular>0.1 0.1 0.1 1</specular>
+            </material>
+          </visual>
+        </link>
+      </model>
+    </xacro:macro>
+    <xacro:door_panel dname="arena_door_upper" state="${upper}" closed_y="1.5" open_y="0.73143"/>
+    <xacro:door_panel dname="arena_door_lower" state="${lower}" closed_y="-2.5" open_y="-3.26"/>
+  </xacro:macro>
 
   <world name='rcjo2025_arena_infra'>
     <xacro:world_common/>
