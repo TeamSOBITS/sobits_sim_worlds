@@ -3,9 +3,9 @@
 The shell (worlds/shells/<shell>.world.xacro) holds what makes the building: walls, floor, doors, lights, the
 physics and plugins. config/worlds/<world>.yaml lists the models placed in it:
 
-  shell: rcw2026_arena        # worlds/shells/rcw2026_arena.world.xacro
+  shell: rcw2026_arena_infra  # worlds/shells/rcw2026_arena_infra.world.xacro
   closed: false               # optional default of the shell's `closed` xacro arg
-  doors: closed               # optional: the arena doors, open (the shells' default) or closed; per door:
+  doors: closed               # optional: the entrance doors, open or closed (default: the shell's); per door:
                               #   doors: {upper: closed, lower: open}  (the shell's door_<name> xacro args)
   args: {person_sofa: none}   # optional: defaults of ${name} in the model uris below; world_args (launch) override
                               #   them, and a model whose uri names `none` is left out
@@ -108,18 +108,20 @@ def door_args(doors):
 
 
 def doors_tag(doors):
-    """Suffix of the shell tag for a layout's doors ('' when every door is open, the shells' default)."""
+    """Suffix of the shell tag for a layout's doors: '' without a doors key (the shell's defaults), else every door
+    state it sets ('closed' -> _doors_closed; {upper: closed, lower: open} -> _doors_lower_open_upper_closed)."""
+    if doors is None:
+        return ''
     if isinstance(doors, dict):
-        shut = sorted(k for k, v in doors.items() if v != 'open')
-        return '_doors_' + '_'.join(shut) + '_closed' if shut else ''
-    return '_doors_closed' if doors == 'closed' else ''
+        return '_doors_' + '_'.join('%s_%s' % kv for kv in sorted(doors.items()))
+    return '_doors_' + doors
 
 
 def variant(lay, closed=False, shells_dir=None):
     """(closed, world tag, shell tag) of a layout for a requested closed value. The layout's own closed: wins; a shell
     without the closed arg has no closed variant. Tags name the exported files: <name>[_closed] and
     <shell>[_closed][_doors_...] (no _closed in the world tag when the layout itself fixes closed:
-    rcw2026_arena_closed_can; a doors suffix when the layout closes doors: rcjo2025_arena_infra_doors_upper_closed)."""
+    rcw2026_arena_closed_can; a doors suffix when the layout sets doors: rcjo2025_arena_infra_doors_closed)."""
     if lay.closed is not None:
         closed = bool(lay.closed)
     else:

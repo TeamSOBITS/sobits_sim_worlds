@@ -339,7 +339,6 @@ def test_xacro_failure_raises(tmp_path):
         xacro_expand.expand(bad)
 
 
-
 @pytest.mark.skipif(shutil.which('xacro') is None, reason='needs xacro')
 def test_generated_world_is_removed_at_shutdown():
     from launch import LaunchContext
@@ -371,7 +370,7 @@ static:
     assert [m['uri'] for m in lay.models] == ['model://bob', 'model://chair']
     shut = layout.load('hri_shut', dirs / 'layouts')
     assert shut.doors == {'upper': 'closed', 'lower': 'closed'} and shut.models[0]['uri'] == 'model://alice'
-    assert layout.variant(shut, False, dirs / 'shells')[2] == 'w_doors_lower_upper_closed'
+    assert layout.variant(shut, False, dirs / 'shells')[2] == 'w_doors_lower_closed_upper_closed'
     assert 'doors' in layout.dump(shut) and '${' not in layout.dump(shut)
     write(dirs / 'layouts', 'bad.yaml', 'shell: w\ndoors: ajar\n')
     with pytest.raises(ValueError, match='doors'):
