@@ -2,7 +2,9 @@
 """Check config/model_assets.yaml against models/: every model has an entry and every entry a model; and
 config/simready_assets.yaml against config/tasks/: every simready:// uri a scene uses is credited (ADR 0004);
 config/toxsam_assets.yaml: valid recipes, and every toxsam:// uri a scene uses has a confirmed one (ADR 0005);
-and the <inertial> of every dynamic link in models/ (assets.model_inertia).
+the <inertial> of every dynamic link in models/ (assets.model_inertia); and what the randomizers read:
+config/object_catalog.yaml (every object has a category and a radius, every ycb_* model is listed) and
+config/model_surfaces.yaml (every static model of the world layouts is listed, every placement area names a surface).
 
 Errors (exit 1): a model without an entry, a missing field or a bad value, a public entry whose licence
 is unknown. Unconfirmed entries and entries whose model is not in models/ (not downloaded yet, or
@@ -23,6 +25,7 @@ from sobits_sim_worlds.assets import layout, model_inertia  # noqa: E402
 from sobits_sim_worlds.assets.registry import (SIMREADY_MANIFEST, TOXSAM_MANIFEST, load,  # noqa: E402
                                                local_models, problems, scene_simready_uris, scene_toxsam_uris,
                                                simready_problems, toxsam_problems)
+from sobits_sim_worlds.worldgen import catalog, placement  # noqa: E402
 
 
 def main(argv=None):
@@ -40,6 +43,8 @@ def main(argv=None):
     errors += toxsam_errors
     pending += toxsam_pending
     warnings = []
+    for level, message in catalog.problems() + placement.problems():
+        (errors if level == 'error' else warnings).append(message)
     for sdf in sorted(layout.MODELS_DIR.glob('*/model.sdf')) if layout.MODELS_DIR.is_dir() else []:
         for link, level, message in model_inertia.model_problems(sdf):
             line = f'{sdf.parent.name} link {link}: inertia: {message}'

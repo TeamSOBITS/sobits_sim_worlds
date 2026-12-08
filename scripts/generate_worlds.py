@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""generate_worlds (command line of sobits_sim_worlds.worldgen.placement)."""
+"""Write a world layout: a base world plus random objects (command line of sobits_sim_worlds.worldgen.placement)."""
 import sys
 from pathlib import Path
 
