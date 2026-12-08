@@ -62,6 +62,13 @@ def generate_launch_description():
             ),
         ),
         DeclareLaunchArgument(
+            'task',
+            default_value='',
+            description=(
+                "Task whose objects the world starts with, <task>[:<preset>] (config/tasks/<task>.yaml, or <package>/<task>); empty = furniture only (a world reset spawns its task's objects itself)."
+            ),
+        ),
+        DeclareLaunchArgument(
             'headless',
             default_value='false',
             description=(
@@ -95,7 +102,8 @@ def _launch_setup(context, *args, **kwargs):
     # A layout is composed (shell + includes); a world file has its xacro expanded so macro-generated models
     # actually spawn (no-op for plain .sdf / .world).
     world_file = gz_world_file(world, closed == 'true',
-                               parse_xacro_args(LaunchConfiguration('world_args').perform(context)))
+                               parse_xacro_args(LaunchConfiguration('world_args').perform(context)),
+                               task=LaunchConfiguration('task').perform(context))
 
     # gzserver has no --headless-rendering: without a display, Ogre2 falls back to headless (EGL) by itself.
     actions = [IncludeLaunchDescription(

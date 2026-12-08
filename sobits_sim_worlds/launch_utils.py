@@ -100,14 +100,20 @@ def layout_name(world):
     return name if layout.exists(name) else None
 
 
-def gz_world_file(world, closed=False, xacro_args=None):
+def gz_world_file(world, closed=False, xacro_args=None, task=''):
     """The SDF file gzserver loads for a world argument: a layout composed (shell + includes, ADR 0006; the layout's
-    own closed: wins over closed), else the world file resolved and its xacro expanded (expand_world)."""
+    own closed: wins over closed), else the world file resolved and its xacro expanded (expand_world). task
+    (<task>[:<preset>], config/tasks) adds that task's objects to a layout."""
     name = layout_name(world)
     if name is None:
+        if task:
+            raise RuntimeError("task '%s' needs a world layout (config/worlds); '%s' is a world file" % (task, world))
         return expand_world(resolve_world_path(world), {'closed': 'true' if closed else 'false', **(xacro_args or {})})
     from sobits_sim_worlds.worldgen import layout
     lay = layout.load(name, args=xacro_args)  # world_args pick the layout's ${name} models too
+    if task:
+        from sobits_sim_worlds.scene import spec
+        spec.add_to_world(lay, task)
     text = layout.compose_sdf(lay, layout.variant(lay, closed)[0], xacro_args)
     return _write_generated(os.path.basename(name).split('.')[0], text)
 

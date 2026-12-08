@@ -15,6 +15,9 @@ experiment places and re-draws per reset in a world. No ROS imports.
   scene = load('sobits_vla_common/x')   # <ament share of sobits_vla_common>/config/tasks/x.yaml (another package's tasks)
   WorldResetter(scene.resetter_scene(), set_pose_fn); scene.uris(); scene.model_pose('can_on_shelf', 'sobit_home')
 
+A world layout (config/worlds) holds the furniture only; the objects are a task's. A model with a uri is spawned by
+the first reset, or is there from the start when the world is launched with task:=<task>[:<preset>] (add_to_world).
+
 A model without x / y / z is skipped (warned), as world_reset_node did with the old parameter files.
 """
 import logging
@@ -59,6 +62,28 @@ class Scene:
         data = self.presets.get(preset) or {}
         found = next((e['pose'] for e in data.get('models', []) + data.get('pool', []) if e['name'] == name), None)
         return found if found is not None else (self.reference.get(preset) or {}).get(name)
+
+
+    def layout_models(self, preset=''):
+        """The models of a preset ('' = active_preset, else 'default') a world can include (a uri with a scheme:
+        model://, primitive://, simready://, ...), as world layout models at their nominal poses, free to move."""
+        preset = preset or self.active_preset or 'default'
+        if preset not in self.presets:
+            raise KeyError('task %s has no preset %r (it has: %s)' % (self.path.stem, preset, ', '.join(self.presets)))
+        return [{'name': e['name'], 'uri': e['uri'], 'pose': dict(e['pose']), 'static': False}
+                for e in self.presets[preset]['models'] if '://' in e.get('uri', '')]
+
+
+def add_to_world(lay, task):
+    """Add the objects of a task to a world layout (in memory): task is <task>[:<preset>], a task as load() takes
+    it. A world holds the furniture and a task the objects; a launch with task:= starts with both, the objects at
+    their nominal poses (a reset then moves them). A name the world already has stays the world's."""
+    if not task:
+        return lay
+    name, _, preset = str(task).partition(':')
+    have = {m['name'] for m in lay.models}
+    lay.models = lay.models + [m for m in load(name).layout_models(preset) if m['name'] not in have]
+    return lay
 
 
 def resolve(scene):

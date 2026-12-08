@@ -22,6 +22,8 @@ where robot = sibling(__file__, 'robot_arguments.py').
 """
 import importlib.util
 import os
+import re
+from pathlib import Path
 
 from ament_index_python.packages import PackageNotFoundError, get_package_prefix, get_package_share_directory
 from launch import LaunchDescription
@@ -121,6 +123,7 @@ def common_arguments(sim, robot):
         defaults[2] = getattr(robot, 'ROBOT_COORDS_Z', defaults[2])
         args += [
             DeclareLaunchArgument('world_model', default_value=DEFAULT_WORLD, description=WORLD_HELP),
+            DeclareLaunchArgument('world_task', default_value='', description="Task whose objects the world starts with, <task>[:<preset>] (config/tasks/<task>.yaml, or <package>/<task>); empty = furniture only (a world reset spawns its task's objects itself)."),
             DeclareLaunchArgument('world_closed', default_value='false',
                                   description='Closed variant of the arena: 2.5 m walls + ceiling + '
                                               'per-room lights (ignored by worlds without one)'),
@@ -426,6 +429,7 @@ def gz_minimal(robot):
             include('sobits_sim_worlds', 'world.launch.py', {
                 'world': world,
                 'closed': arg(context, 'world_closed'),
+                'task': arg(context, 'world_task'),
                 'headless': arg(context, 'headless'),
                 'paused': arg(context, 'paused'),
                 'world_args': arg(context, 'world_args'),
@@ -460,10 +464,20 @@ def world_asset(context, root, fmt):
     if os.path.isabs(world):
         return world
     closed = is_true(arg(context, 'world_closed'))
+    task = arg(context, 'world_task')
+    if task and not world_layout.exists(world):
+        raise RuntimeError(f"world_task '{task}' needs a world layout (config/worlds); '{world}' is not one")
     if world_layout.exists(world):
         lay = world_layout.load(world)
         if compose.shell_path(fmt, lay, closed, root).is_file():
+            if task:  # the world plus the task's objects, written beside the world's own file
+                from sobits_sim_worlds.scene import spec
+                spec.add_to_world(lay, task)
+                tag = world_layout.variant(lay, closed)[1] + '__' + re.sub(r'[^A-Za-z0-9_]+', '_', task)
+                return str(compose.world(fmt, lay, closed, root, out=Path(root) / layout.world_file(fmt, tag)))
             return str(compose.world(fmt, lay, closed, root))
+        if task:
+            raise RuntimeError(f"world_task '{task}': the shell of '{world}' is not exported under '{root}'")
         world = world_layout.variant(lay, closed)[1]
         closed = False
         if not os.path.isfile(os.path.join(root, layout.world_file(fmt, world))):
