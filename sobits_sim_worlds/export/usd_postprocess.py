@@ -3,6 +3,9 @@
 - physxArticulation:sleepThreshold = 0 on every articulation root. PhysX 110.3 (Isaac Sim 6.1) spins a GPU
   articulation kernel forever when an articulation falls asleep while a tensor-API view is active
   (ros2_control, IMU, Isaac Lab); see urdf2usd_ros/docs/isaac_gpu_articulation_sleep_stall.md.
+- the floor is at z = 0: gz-usd writes an SDF plane as a 0.25 m slab centred on it and lowers the model by half of
+  that only when the model has both a plane visual and a plane collision (IsPlane), so the visual-only tiles and
+  the collision-only ground_plane of world_common.xacro came out 0.125 m too high; they are lowered here.
 - floor_plane* tiles and ground_plane are visual only; one infinite collision plane at their top carries the
   robots. A 100 m box (empty world) lifts cylinder wheels 2 cm off its surface; Isaac Lab trains on a plane.
 - a sky DomeLight on worlds (stages with a DistantLight sun): without one the background renders black and
@@ -47,6 +50,33 @@ def disable_articulation_sleep(stage):
         prim.CreateAttribute(SLEEP_ATTR, Sdf.ValueTypeNames.Float).Set(0.0)
         changed.append(prim.GetPath().pathString)
     return changed
+
+
+def level_floor(stage, z=0.0):
+    """Lower (or raise) the floor prims so that their top is at z; return the paths moved."""
+    root = stage.GetDefaultPrim()
+    if not root:
+        return []
+    cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(), [UsdGeom.Tokens.default_, UsdGeom.Tokens.guide])
+    moved = []
+    for prim in root.GetChildren():
+        if not prim.GetName().startswith(FLOOR_PREFIXES) or not prim.IsA(UsdGeom.Xform):
+            continue
+        box = cache.ComputeWorldBound(prim).ComputeAlignedRange()
+        if box.IsEmpty() or abs(box.GetMax()[2] - z) < 1e-6:
+            continue
+        op = prim.GetAttribute('xformOp:translate')
+        if not op or op.Get() is None:
+            continue
+        t = op.Get()
+        op.Set(type(t)(t[0], t[1], t[2] - (box.GetMax()[2] - z)))
+        moved.append(prim.GetPath().pathString)
+    plane = stage.GetPrimAtPath(root.GetPath().AppendChild(FLOOR_COLLIDER))  # ours, from an earlier run
+    op = plane.GetAttribute('xformOp:translate') if plane else None
+    if op and op.Get() is not None and abs(op.Get()[2] - z) > 1e-6:
+        op.Set(type(op.Get())(op.Get()[0], op.Get()[1], z))
+        moved.append(plane.GetPath().pathString)
+    return moved
 
 
 def visual_only_floor(stage):
@@ -120,9 +150,10 @@ def process(path, dry_run=False, sky=None):
         print('error: cannot open %s' % path, file=sys.stderr)
         return None
     changed = disable_articulation_sleep(stage)
+    level = level_floor(stage)
     floor = visual_only_floor(stage)
     sky = add_sky(stage, sky)
-    if (changed or floor or sky) and not dry_run:
+    if (changed or level or floor or sky) and not dry_run:
         stage.GetRootLayer().Save()
     return changed, floor, sky
 
