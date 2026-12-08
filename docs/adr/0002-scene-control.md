@@ -70,3 +70,11 @@ same requests differently:
 (gzserver), Isaac Sim 6.1 (urdf2usd_ros runner, headless) and MuJoCo 3.8 (sobit_home, `sim_server:=true`).
 bag_black, the first choice for the second model, tumbles in Isaac Sim (its link is authored flipped 0.38 m above the
 model origin with unit inertia) and lands 0.5 m off: an asset problem for M4, not a scene-layer one.
+
+## Amendment: the world reset node lives here (user, 2026-12-08)
+
+The table under Context describes the simulators' own `reset_simulation`. The world reset node itself moved from
+sobits_vla_tools to this package (`world_reset_node.py`, ADR 0003 amendment of 2026-12-08) and serves
+`simulation_interfaces/srv/ResetSimulation` too, at `~/reset_simulation`: `SCOPE_STATE` (or `SCOPE_DEFAULT` /
+`SCOPE_ALL`) resets the robot and the task through this client, `SCOPE_SPAWNED` removes the task's objects. It does
+not call the simulator's `reset_simulation`.

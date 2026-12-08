@@ -123,3 +123,33 @@ from areas) is left for when a task needs it".
 - The placement areas of pnp_challenge, precomp2025_arena and rcjo2025_arena moved to
   `config/tasks/<world>_random.yaml` (count 15; keys renamed: `name` -> `model`, `surface_name` -> `surface`,
   `allowed_categories` -> `categories`, `selection_weight` -> `weight`).
+
+## Amendment: one task per file, one reset node (user, 2026-12-08)
+
+Supersedes the `active_preset` / `presets:` format of the decision above, item 1 ("`world_reset_node` stays in
+`sobits_vla_common`") and the "behaviour unchanged" baselines per preset; the sections above stay as history.
+
+- A task file is one task. Its top-level keys are `world`, `models`, `pool`, `pool_count`, `random` and `reference`;
+  `presets:` / `active_preset:` are an error that says to split the file into one file per task. There is no
+  `<task>:<preset>` form any more: `task:=`, `world_task:=` and `world_reset.task` take a name, `<package>/<task>` or
+  a path. `Scene` (`scene/spec.py`) is the task: `model_pose(model)`, `random_models(...)`, `resetter_scene()`.
+- sobits_sim_worlds' `sobit_home.yaml` was split into sobits_vla_common `config/tasks/` (one file per former preset:
+  `sobit_home_pear_bowl` (was `default`), `sobit_home_can_on_shelf`, `sobit_home_can_on_shelf_jitter`,
+  `sobit_home_can_on_table`, `sobit_home_pickup_block`, `sobit_home_sort_seen`, `sobit_home_sort_unseen`), each with
+  the world its objects stand in; `sobit_home_gz_yubi_pear` into `sobit_home_gz_yubi_pear`, `_pear_fixed` and
+  `_oranges`. This package keeps the `*_objects`, `*_random`, `simready_demo` and `toxsam_demo` tasks.
+- A reset places the task's models only: the models of the other presets of a file are no longer removed at a reset
+  (they are other tasks now). The recorded baselines (`test/reset_baseline/<task>.json`, sobits_vla_common) are the
+  old preset recordings, seed 0, minus those removes.
+- One reset node: `world_reset_node.py` (logic in `randomization/world_reset_node.py`, no sobits_vla_* import),
+  node `world_reset_node`, parameters `world_reset.*` (`world_reset.task`; `world_reset.scene` and
+  `world_reset.active_preset` are gone, no aliases). It serves `~/reset_simulation`
+  (`simulation_interfaces/srv/ResetSimulation`): `SCOPE_DEFAULT`, `SCOPE_ALL` or any scope with `SCOPE_STATE` reset
+  the robot (optional robot part: reset pose, wheel straightening, wait until still) and place the task;
+  `SCOPE_SPAWNED` alone removes the task's objects (`SceneResetter.clear`); `SCOPE_TIME` alone is
+  `RESULT_FEATURE_UNSUPPORTED`. The reply is `RESULT_OK` / `RESULT_OPERATION_FAILED` with the old message in
+  `error_message`; the names of the placed or removed models (the old `models_reset`) are logged by the node. It
+  replaces sobits_vla_common's `world_reset_node` (`sobits_interfaces/VlaResetWorld`, `~/reset_world`) and
+  `random_world_manager.py` (`/random_world/regenerate`, `/random_world/clear`, `/sobits_sim_worlds/change_world`).
+- `random_world.launch.py` starts Gazebo with the drawn task as before and the reset node on the random task, with
+  `object_count` / `seed` written into the task it resets.

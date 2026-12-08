@@ -1,5 +1,5 @@
-"""Spawning helpers of the random world manager (scripts/random_world_manager.py): a Pose, and the SDF text of a
-model to spawn as a free body or static."""
+"""Spawning helpers of the world reset (SceneResetter spawns a static Gazebo model with them): a Pose, and the SDF
+text of a model to spawn as a free body or static."""
 import xml.etree.ElementTree as ET
 from pathlib import Path
 

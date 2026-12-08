@@ -137,6 +137,15 @@ Runtime objects already come from YAML (`config/scenes/*.yaml`, ADR 0003) and ar
   `scripts/generate_worlds.py` is `scripts/generate_random_task.py`, `scripts/generate_gpsr_world.py` is
   `scripts/generate_gpsr_task.py`; both write tasks (objects with `on_surface`, people `static: true`).
 
+## Amendment: one task per file (user, 2026-12-08)
+
+- A task file is one task (ADR 0003, amendment of the same day): `task:=` and `world_task:=` take a task name,
+  `<package>/<task>` or a path; the `<task>[:<preset>]` form above is gone. The objects of `sobit_home.yaml` are the
+  sobits_vla_common tasks `sobit_home_pear_bowl`, `sobit_home_pickup_block`, `sobit_home_can_on_table`, ... (one per
+  former preset, each naming its world).
+- `random_world.launch.py` starts the world reset node (`world_reset_node.py`, `simulation_interfaces/srv/ResetSimulation`)
+  instead of `random_world_manager.py`.
+
 ## Consequences
 
 - A furniture change is a YAML edit; a variant is a few lines with `extends`. The building is written once.

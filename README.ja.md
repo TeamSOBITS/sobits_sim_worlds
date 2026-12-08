@@ -32,7 +32,7 @@
         <li><a href="#固定worldを起動">固定Worldを起動</a></li>
         <li><a href="#ランダムworldを起動">ランダムWorldを起動</a></li>
         <li><a href="#gpsrコマンドのタスクを作る">GPSRコマンドのタスクを作る</a></li>
-        <li><a href="#ランタイムでランダムworldを再生成">ランタイムでランダムWorldを再生成</a></li>
+        <li><a href="#ランタイムでランダムworldをリセット">ランタイムでランダムWorldをリセット</a></li>
       </ul>
     </li>
     <li>
@@ -104,7 +104,7 @@ ros2 launch sobit_light_bringup sim_minimal.launch.py simulator:=gz     world_mo
 - `human_count`による`gz_human_sim`人モデルの自動スポーン
 - GPSRコマンド用のタスク（RoboCup@Home CommandGenerator + LLMの計画）
 - 生成した物体のタスクとしての保存
-- ROS 2サービスによるランダム物体のランタイム再生成
+- ワールドリセットノード（`simulation_interfaces/srv/ResetSimulation`）によるランダム物体のランタイムリセット
 
 > [!TODO]
 > GUIで家具を配置したり色を着せ替えたりしながら家具を配置できるようにする予定．
@@ -211,12 +211,14 @@ $ ros2 launch sobits_sim_worlds random_world.launch.py
 | Argument | Description |
 | --- | --- |
 | `base_world` | 物体を追加するワールドレイアウト（`config/worlds`の名前）．既定はタスクのワールド，なければ`rcjo2025_arena` |
-| `task` | 物体を置く`random:`ブロックを持つタスク，`<task>[:<preset>]`．既定は`<base_world>_random`（あれば），なければワールドの全家具面 |
-| `seed` | ランダムシード（同じシードなら同じ物体）．空ならタスクのもの |
-| `object_count` | ランダム配置する物体数．空ならタスクの`count` |
+| `task` | 物体を置く`random:`ブロックを持つタスク（名前，`<package>/<task>`，またはパス）．既定は`<base_world>_random`（あれば），なければワールドの全家具面 |
+| `seed` | ランダムシード（同じシードなら同じ物体．起動時と毎回のリセットで有効）．空ならタスクのもの |
+| `object_count` | ランダム配置する物体数（起動時と毎回のリセットで有効）．空ならタスクの`count` |
 | `human_count` | 生成する人モデル数 |
 | `human_model` | `person_standing` などの人モデル名 |
-| `save_task` | 生成した物体をタスクとして保存するかどうか |
+| `save_task` | 起動時に引いた物体をタスクとして保存するかどうか |
+| `launch_gazebo` | `false`なら起動中のGazeboに対してワールドリセットノードだけを起動する |
+| `spawn_on_start` | `launch_gazebo:=false`のとき，起動時に一度リセットしてランダム物体を置く |
 | `output_task_name` | 保存するタスク名：`config/tasks/<name>.yaml` |
 
 例:
@@ -273,71 +275,43 @@ $ ros2 launch sobits_sim_worlds world.launch.py world:=rcjo2025_arena task:=gpsr
 アセットのまま）．follow系タスクでは，代わりに
 `ros2 launch gz_human_sim spawn_human.launch.py enable_teleop:=true`で操作できる人をスポーンする．
 
-### ランタイムでランダムWorldを再生成
+### ランタイムでランダムWorldをリセット
 
-`random_world.launch.py`では，起動後にランダム配置された物体だけを削除・再生成するROS 2サービスが利用できる．
-Gazeboやロボットを再起動せずに，ランダムレイアウトを更新できる．
+`random_world.launch.py`は，ランダムタスクのワールドリセットノード`world_reset_node.py`
+（[randomization/world_reset_node.py](sobits_sim_worlds/randomization/world_reset_node.py)）を起動する．
+このノードは`/world_reset_node/reset_simulation`（`simulation_interfaces/srv/ResetSimulation`）を提供し，
+Gazeboやロボットを再起動せずにランダムレイアウトを変えられる：
 
-利用可能なサービス:
-
-| Service | Type | Description |
-| --- | --- | --- |
-| `/random_world/regenerate` | `std_srvs/srv/Trigger` | 現在のランダム物体を削除して再生成する |
-| `/sobits_sim_worlds/change_world` | `std_srvs/srv/Trigger` | `/random_world/regenerate`と同じ動作 |
-| `/random_world/clear` | `std_srvs/srv/Trigger` | 現在のランダム物体だけを削除する |
-
-基本的な使い方:
-
-1. まずランダムWorldを起動する．
-
-   ```sh
-   $ ros2 launch sobits_sim_worlds random_world.launch.py
-   ```
-
-2. ランダム物体をすべて削除する．
-
-   ```sh
-   $ ros2 service call /random_world/clear std_srvs/srv/Trigger {}
-   ```
-
-3. 新しいランダム配置を生成する．
-
-   ```sh
-   $ ros2 service call /random_world/regenerate std_srvs/srv/Trigger {}
-   ```
-
-`/random_world/regenerate`は，ランダム配置された物体のみを対象とする．
-ロボット本体や固定家具，ベースWorldは削除されない．
-
-決定的に再生成したい場合は，サービス呼び出し前に`random_world_manager`のパラメータを変更する．
-
-```sh
-$ ros2 param set /random_world_manager seed "123"
-$ ros2 param set /random_world_manager object_count 20
-$ ros2 service call /random_world/regenerate std_srvs/srv/Trigger {}
-```
-
-タスクのシードに戻す場合（タスクにもなければ再生成ごとに別の物体になる）:
-
-```sh
-$ ros2 param set /random_world_manager seed ""
-```
-
-主なランタイムパラメータ:
-
-| Parameter | Description |
+| `scope` | リセットノードの動作 |
 | --- | --- |
-| `seed` | 空文字ならタスクのシード（なければ非決定的），再現したいときは整数文字列を指定 |
-| `object_count` | 再生成時に配置する物体数（`-1`ならタスクの`count`） |
-| `task` | 引く`random:`ブロックのタスク（空なら`<base_world>_random`，なければ既定の全家具面） |
-| `pause_physics_during_reconfigure` | 削除・再スポーン中に物理演算を停止するか |
+| `0`（`SCOPE_DEFAULT`）・`2`（`SCOPE_STATE`）・`255`（`SCOPE_ALL`） | タスクのランダム物体を，シミュレータ上の家具の位置に新しく引き直して置く（リセット姿勢が設定されていれば先にロボットをその姿勢にする） |
+| `4`（`SCOPE_SPAWNED`） | タスクの物体を削除する |
+| `1`（`SCOPE_TIME`）のみ | `RESULT_FEATURE_UNSUPPORTED` |
+
+応答は`RESULT_OK`または`RESULT_OPERATION_FAILED`で，行った内容を`error_message`に入れる．置いた・削除したモデルの名前は
+ノードがログに出す．
+
+```sh
+$ ros2 launch sobits_sim_worlds random_world.launch.py base_world:=rcjo2025_arena object_count:=8
+$ ros2 service call /world_reset_node/reset_simulation simulation_interfaces/srv/ResetSimulation "{scope: 2}"  # 新しい物体
+$ ros2 service call /world_reset_node/reset_simulation simulation_interfaces/srv/ResetSimulation "{scope: 4}"  # 全て削除
+```
+
+動くのはタスクの物体だけで，ロボット本体や固定家具，ベースWorldはそのまま残る．launchの`object_count`と`seed`は
+毎回のリセットでも有効である（ノードがリセットするタスクに書き込まれる）．`seed`があれば毎回同じ物体になる．
+
+同じノードはGazebo・Isaac Sim・MuJoCoで任意のタスクをリセットする：`ros2 run sobits_sim_worlds world_reset_node.py
+--ros-args -p world_reset.task:=<task> -p use_sim_time:=true`．パラメータは`world_reset.task`（タスク名，
+`<package>/<task>`，またはパス），`world_reset.backend`（`gz`・`isaac`・`mujoco`），`world_reset.settle_s`，
+`world_reset.max_placement_tries`と，任意のロボット部分（`world_reset.reset_pose.*`・`world_reset.straighten_wheels.*`：
+物体を置く前にロボットの関節をリセット姿勢にする．VLAの各段ではsobits_vla_commonの`config/world_reset_<robot>.yaml`が
+設定する）である．
 
 > [!IMPORTANT]
-> このランタイム再生成機能は`random_world.launch.py`の起動を前提としている．
 > `ros2 launch sobit_home_bringup gz_minimal.launch.py`と`ros2 launch sobits_sim_worlds random_world.launch.py`は，どちらもGazeboを起動するため，同じシミュレーションに対して同時に使わないこと．
 
 > [!NOTE]
-> ロボットのbringupは`world.launch.py`経由でワールドを読み込み，その`gzserver`が`random_world_manager.py`の使うsimulation_interfacesのサービスを既に提供している．同じ機能を使うには，起動中のGazeboに対して`random_world_manager.py`を追加するだけでよい．
+> ロボットのbringupは`world.launch.py`経由でワールドを読み込み，その`gzserver`がリセットノードの使うsimulation_interfacesのサービスを既に提供している．そこでは`random_world.launch.py launch_gazebo:=false spawn_on_start:=true`で，起動中のGazeboにリセットノード（とそのランダム物体）だけを追加できる．
 
 <p align="right">(<a href="#readme-top">上に戻る</a>)</p>
 
@@ -371,11 +345,13 @@ dynamic:                      # 自由に動く家具（物理で動く）
 
 ```console
 $ ros2 launch sobits_sim_worlds world.launch.py world:=precomp2025_arena task:=precomp2025_arena_objects
-$ ros2 launch sobit_home_bringup sim_minimal.launch.py world_model:=rcw2026_arena world_task:=sobit_home:can_on_table
+$ ros2 launch sobit_home_bringup sim_minimal.launch.py world_model:=rcw2026_arena world_task:=sobits_vla_common/sobit_home_can_on_table
 ```
 
-`<task>[:<preset>]`はプリセット（省略時はタスクの`active_preset`，なければ`default`）の物体をその姿勢で追加する
-（Gazebo・Isaac Sim・MuJoCo共通）．`precomp2025_arena_objects`・`rcjo2025_arena_objects`・`doing_laundry_objects`は，
+タスク（`config/tasks/`の名前，他パッケージの`config/tasks/`なら`<package>/<task>`，またはパス）は，その物体を
+その姿勢で追加する（Gazebo・Isaac Sim・MuJoCo共通）．タスクファイルは一つのタスクで，トップレベルのキーは`world`・
+`models`・`pool`・`pool_count`・`random`・`reference`である．`presets:`を持つファイルはエラーになる（タスクごとに
+一つのファイルに分ける）．`precomp2025_arena_objects`・`rcjo2025_arena_objects`・`doing_laundry_objects`は，
 これらのワールドが以前自分で置いていた物体である．
 
 タスクの物体は，ワールド座標の代わりに家具の面の上に置ける．その場合`pose`と`randomize`の範囲は面の中心から測り
@@ -415,7 +391,7 @@ apple:
 
 ### ランダム物体を置く
 
-ランダム物体はワールドではなくタスクのものである：`config/tasks/<task>.yaml`のプリセットに`random:`ブロックを書く．
+ランダム物体はワールドではなくタスクのものである：`config/tasks/<task>.yaml`に`random:`ブロックを書く．
 `config/tasks/<world>_random.yaml`はpnp_challenge・rcjo2025_arena・precomp2025_arenaのランダム物体を持ち（以前レイアウトが
 `placement_areas`として列挙していた面），`random_world.launch.py`は既定でこれを使う．
 
@@ -423,16 +399,14 @@ apple:
 
 ```yaml
 world: rcjo2025_arena
-presets:
-  default:
-    models: {...}                # 任意：他のタスクと同じ固定モデル（ランダム物体はこれを避ける）
-    random:
-      count: 15                  # 整数，または毎回引く[lo, hi]
-      seed: 3                    # 任意：毎回同じ物体
-      categories: [food, fruits] # 任意：全ての面に共通のconfig/object_catalog.yamlのカテゴリ
-      surfaces:                  # 任意．既定はワールドの全家具面
-        - {model: "living_room#long_table", edge_margin: 0.08, categories: [food, snacks], weight: 2.0}
-        - {model: "study_room#shelf", surface: plate1}
+models: {...}                  # 任意：他のタスクと同じ固定モデル（ランダム物体はこれを避ける）
+random:
+  count: 15                    # 整数，または毎回引く[lo, hi]
+  seed: 3                      # 任意：毎回同じ物体
+  categories: [food, fruits]   # 任意：全ての面に共通のconfig/object_catalog.yamlのカテゴリ
+  surfaces:                    # 任意．既定はワールドの全家具面
+    - {model: "living_room#long_table", edge_margin: 0.08, categories: [food, snacks], weight: 2.0}
+    - {model: "study_room#shelf", surface: plate1}
 ```
 
 `random:`のキーは以下の通り．

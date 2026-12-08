@@ -32,7 +32,7 @@
         <li><a href="#launch-a-fixed-world">Launch a Fixed World</a></li>
         <li><a href="#launch-a-random-world">Launch a Random World</a></li>
         <li><a href="#make-the-task-of-a-gpsr-command">Make the Task of a GPSR Command</a></li>
-        <li><a href="#regenerate-a-random-world-at-runtime">Regenerate a Random World at Runtime</a></li>
+        <li><a href="#reset-a-random-world-at-runtime">Reset a Random World at Runtime</a></li>
       </ul>
     </li>
     <li>
@@ -106,7 +106,7 @@ The following features are currently supported:
 - Automatic spawning of `gz_human_sim` human models via `human_count`
 - Tasks for GPSR commands (RoboCup@Home CommandGenerator + an LLM plan)
 - Saving the generated objects as a task
-- Runtime regeneration of random objects via ROS 2 services
+- Runtime reset of random objects via the world reset node (`simulation_interfaces/srv/ResetSimulation`)
 
 > [!TODO]
 > Planned: place and re-color furniture interactively through a GUI.
@@ -214,12 +214,14 @@ The main arguments are as follows.
 | Argument | Description |
 | --- | --- |
 | `base_world` | World layout to add objects to (a name of `config/worlds`); default: the task's world, else `rcjo2025_arena` |
-| `task` | Task whose `random:` block places the objects, `<task>[:<preset>]`; default: `<base_world>_random` when it exists, else every surface of the world's furniture |
-| `seed` | Random seed (the same seed gives the same objects); empty = the task's |
-| `object_count` | Number of objects to place randomly; empty = the task's `count` |
+| `task` | Task whose `random:` block places the objects (a name, `<package>/<task>` or a path); default: `<base_world>_random` when it exists, else every surface of the world's furniture |
+| `seed` | Random seed (the same seed gives the same objects, at launch and at every reset); empty = the task's |
+| `object_count` | Number of objects to place randomly, at launch and at every reset; empty = the task's `count` |
 | `human_count` | Number of human models to spawn |
 | `human_model` | Human model name, e.g. `person_standing` |
-| `save_task` | Keep the generated objects as a task |
+| `save_task` | Keep the objects drawn at launch as a task |
+| `launch_gazebo` | `false`: start only the world reset node, against a running Gazebo |
+| `spawn_on_start` | With `launch_gazebo:=false`: reset once at startup, so the random objects are there |
 | `output_task_name` | Name of the saved task: `config/tasks/<name>.yaml` |
 
 Example:
@@ -278,71 +280,43 @@ People are placed as static models (`--person-model`; a world reset spawns them 
 Isaac Sim and MuJoCo). For a follow-type task, spawn a person you can drive with
 `ros2 launch gz_human_sim spawn_human.launch.py enable_teleop:=true` instead.
 
-### Regenerate a Random World at Runtime
+### Reset a Random World at Runtime
 
-With `random_world.launch.py`, ROS 2 services are available to delete and regenerate only the randomly placed objects after launch.
-You can update the random layout without restarting Gazebo or the robot.
+`random_world.launch.py` starts the world reset node, `world_reset_node.py`
+([randomization/world_reset_node.py](sobits_sim_worlds/randomization/world_reset_node.py)), for the random task. It
+serves `/world_reset_node/reset_simulation` (`simulation_interfaces/srv/ResetSimulation`), so the random layout can
+change without restarting Gazebo or the robot:
 
-Available services:
-
-| Service | Type | Description |
-| --- | --- | --- |
-| `/random_world/regenerate` | `std_srvs/srv/Trigger` | Delete the current random objects and regenerate them |
-| `/sobits_sim_worlds/change_world` | `std_srvs/srv/Trigger` | Same behavior as `/random_world/regenerate` |
-| `/random_world/clear` | `std_srvs/srv/Trigger` | Delete only the current random objects |
-
-Basic usage:
-
-1. First launch a random world.
-
-   ```sh
-   $ ros2 launch sobits_sim_worlds random_world.launch.py
-   ```
-
-2. Delete all random objects.
-
-   ```sh
-   $ ros2 service call /random_world/clear std_srvs/srv/Trigger {}
-   ```
-
-3. Generate a new random layout.
-
-   ```sh
-   $ ros2 service call /random_world/regenerate std_srvs/srv/Trigger {}
-   ```
-
-`/random_world/regenerate` targets only the randomly placed objects.
-The robot itself, the fixed furniture, and the base world are not deleted.
-
-To regenerate deterministically, change the `random_world_manager` parameters before calling the service.
-
-```sh
-$ ros2 param set /random_world_manager seed "123"
-$ ros2 param set /random_world_manager object_count 20
-$ ros2 service call /random_world/regenerate std_srvs/srv/Trigger {}
-```
-
-To return to the task's seed (none: a new set at every regeneration):
-
-```sh
-$ ros2 param set /random_world_manager seed ""
-```
-
-Main runtime parameters:
-
-| Parameter | Description |
+| `scope` | What the reset node does |
 | --- | --- |
-| `seed` | The task's seed when empty (none: non-deterministic); specify an integer string to reproduce a set |
-| `object_count` | Number of objects placed on regeneration (`-1` = the task's `count`) |
-| `task` | Task whose `random:` block is drawn (empty: `<base_world>_random`, else every default surface) |
-| `pause_physics_during_reconfigure` | Whether to pause physics during deletion/re-spawning |
+| `0` (`SCOPE_DEFAULT`), `2` (`SCOPE_STATE`), `255` (`SCOPE_ALL`) | Draw the task's random objects anew on the furniture, where the simulator has it (the robot to its reset pose first, when one is configured) |
+| `4` (`SCOPE_SPAWNED`) | Remove the task's objects |
+| `1` (`SCOPE_TIME`) alone | `RESULT_FEATURE_UNSUPPORTED` |
+
+The reply is `RESULT_OK` or `RESULT_OPERATION_FAILED`, with what was done in `error_message`; the node logs the names of
+the models it placed or removed.
+
+```sh
+$ ros2 launch sobits_sim_worlds random_world.launch.py base_world:=rcjo2025_arena object_count:=8
+$ ros2 service call /world_reset_node/reset_simulation simulation_interfaces/srv/ResetSimulation "{scope: 2}"  # a new set
+$ ros2 service call /world_reset_node/reset_simulation simulation_interfaces/srv/ResetSimulation "{scope: 4}"  # none left
+```
+
+Only the task's objects move: the robot, the furniture and the base world stay. `object_count` and `seed` of the launch
+hold for every reset (they are written into the task the node resets); with a `seed`, every reset draws the same set.
+
+The same node resets any task, in Gazebo, Isaac Sim and MuJoCo: `ros2 run sobits_sim_worlds world_reset_node.py
+--ros-args -p world_reset.task:=<task> -p use_sim_time:=true`. Its parameters are `world_reset.task` (a task name,
+`<package>/<task>` or a path), `world_reset.backend` (`gz`, `isaac`, `mujoco`), `world_reset.settle_s`,
+`world_reset.max_placement_tries`, and an optional robot part (`world_reset.reset_pose.*`,
+`world_reset.straighten_wheels.*`: the robot's joints to a reset pose before the objects are placed;
+sobits_vla_common's `config/world_reset_<robot>.yaml` set them for the VLA stages).
 
 > [!IMPORTANT]
-> This runtime-regeneration feature assumes that `random_world.launch.py` is running.
 > `ros2 launch sobit_home_bringup gz_minimal.launch.py` and `ros2 launch sobits_sim_worlds random_world.launch.py` both start Gazebo, so do not use them on the same simulation at the same time.
 
 > [!NOTE]
-> The robot bringups load their world through `world.launch.py`, whose `gzserver` already serves the simulation_interfaces services `random_world_manager.py` uses; to use the same feature there, only `random_world_manager.py` needs to be added against the running Gazebo.
+> The robot bringups load their world through `world.launch.py`, whose `gzserver` already serves the simulation_interfaces services the reset node uses; there, `random_world.launch.py launch_gazebo:=false spawn_on_start:=true` adds only the reset node (and its random objects) to the running Gazebo.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -377,11 +351,13 @@ A world holds the furniture only. The objects a robot handles belong to a task (
 
 ```console
 $ ros2 launch sobits_sim_worlds world.launch.py world:=precomp2025_arena task:=precomp2025_arena_objects
-$ ros2 launch sobit_home_bringup sim_minimal.launch.py world_model:=rcw2026_arena world_task:=sobit_home:can_on_table
+$ ros2 launch sobit_home_bringup sim_minimal.launch.py world_model:=rcw2026_arena world_task:=sobits_vla_common/sobit_home_can_on_table
 ```
 
-`<task>[:<preset>]` adds the preset's objects (default: the task's `active_preset`, else `default`) at their poses,
-in Gazebo, Isaac Sim and MuJoCo. `precomp2025_arena_objects`, `rcjo2025_arena_objects` and `doing_laundry_objects`
+A task (a name of `config/tasks/`, `<package>/<task>` for another package's `config/tasks/`, or a path) adds its
+objects at their poses, in Gazebo, Isaac Sim and MuJoCo. A task file is one task: its top-level keys are `world`,
+`models`, `pool`, `pool_count`, `random` and `reference`; a file with `presets:` is refused (split it into one file per
+task). `precomp2025_arena_objects`, `rcjo2025_arena_objects` and `doing_laundry_objects`
 are the objects those worlds used to place themselves.
 
 A task object can stand on a furniture surface instead of at a world pose. Its `pose` and `randomize` ranges are
@@ -422,7 +398,7 @@ compose again.
 
 ### Place Random Objects
 
-Random objects belong to a task, not to the world: a preset of `config/tasks/<task>.yaml` may have a `random:` block.
+Random objects belong to a task, not to the world: `config/tasks/<task>.yaml` may have a `random:` block.
 `config/tasks/<world>_random.yaml` holds the random objects of pnp_challenge, rcjo2025_arena and precomp2025_arena
 (the surfaces their layouts used to list as `placement_areas`), and `random_world.launch.py` uses it by default.
 
@@ -430,16 +406,14 @@ Example:
 
 ```yaml
 world: rcjo2025_arena
-presets:
-  default:
-    models: {...}                # optional fixed models, as in any task (the random objects keep clear of them)
-    random:
-      count: 15                  # an int, or [lo, hi] drawn each time
-      seed: 3                    # optional: the same objects every time
-      categories: [food, fruits] # optional: default categories of config/object_catalog.yaml for every surface
-      surfaces:                  # optional; default: every surface of the world's furniture
-        - {model: "living_room#long_table", edge_margin: 0.08, categories: [food, snacks], weight: 2.0}
-        - {model: "study_room#shelf", surface: plate1}
+models: {...}                  # optional fixed models, as in any task (the random objects keep clear of them)
+random:
+  count: 15                    # an int, or [lo, hi] drawn each time
+  seed: 3                      # optional: the same objects every time
+  categories: [food, fruits]   # optional: default categories of config/object_catalog.yaml for every surface
+  surfaces:                    # optional; default: every surface of the world's furniture
+    - {model: "living_room#long_table", edge_margin: 0.08, categories: [food, snacks], weight: 2.0}
+    - {model: "study_room#shelf", surface: plate1}
 ```
 
 The keys of `random:` are as follows.
