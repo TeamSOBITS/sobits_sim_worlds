@@ -494,3 +494,17 @@ def test_every_shell_has_the_same_sky():
     skies = {ET.fromstring(subprocess.run(['xacro', str(s)], capture_output=True, text=True, check=True).stdout)
              .findtext('world/scene/background') for s in shells}
     assert skies == {'0.3 0.55 0.85 1'}
+
+
+def test_doors_none_leaves_the_doors_out():
+    """doors: none (rcw2026_hri) -> the shell has no door model; the default has both."""
+    import subprocess
+    from sobits_sim_worlds.worldgen import layout
+    lay = layout.load('rcw2026_hri')
+    assert lay.doors == 'none' and layout.variant(lay)[2] == 'rcjo2025_arena_infra_doors_none'
+    for shell in ('rcjo2025_arena_infra', 'rcw2026_arena_infra'):
+        path = Path(__file__).parent.parent / 'worlds' / 'shells' / (shell + '.world.xacro')
+        expand = lambda *a: subprocess.run(['xacro', str(path), *a], capture_output=True, text=True, check=True).stdout
+        assert expand().count('model://rcw26_door') == 2
+        assert expand('doors:=none').count('model://rcw26_door') == 0
+        assert expand('door_upper:=none').count('<name>arena_door_lower</name>') == 1

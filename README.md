@@ -186,7 +186,8 @@ $ gz topic -t /model/arena_door_lower/joint/handle_turn/0/cmd_pos -m gz.msgs.Dou
 $ ros2 run sobits_sim_worlds door_demo.py --open
 ```
 
-`world_args:="doors:=open"` (or a layout's `doors:` key) starts them open.
+`world_args:="doors:=open"` (or a layout's `doors:` key) starts them open; `doors:=none` leaves the doors out (the gaps stay open,
+as in `rcw2026_hri`).
 
 ```sh
 $ ros2 launch sobits_sim_worlds world.launch.py world:=rcw2026_hri world_args:="person_sofa:=owada_sitting person_chair_right:=none"
@@ -349,7 +350,7 @@ Furniture is a layout, `config/worlds/<world>.yaml`; the building is a shell,
 ```yaml
 shell: rcw2026_arena_infra    # worlds/shells/rcw2026_arena_infra.world.xacro
 closed: false                 # optional: fix the shell's closed arg (else the launch's closed:= / world_closed)
-doors: {upper: closed}        # optional: open / closed, for all doors or per door (else the shell's default)
+doors: {upper: closed}        # optional: open / closed / none (no door), for all doors or per door (else the shell's default)
 args: {guest: none}           # optional: defaults of ${guest} in the uris below (world_args:="guest:=..." overrides)
 static:                       # furniture: part of the world when it loads, never moves
   bedroom_bed: {uri: model://rcw26_bed, pose: {x: 1.174, y: 0.644, z: 0.0, yaw: 0.0}}

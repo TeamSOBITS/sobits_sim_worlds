@@ -2,8 +2,8 @@
 <!-- The RoboCup Japan Open 2025 arena: 10 x 8.1 m, 4 rooms, 2 entrance doors in the front (-X) wall.
      Infra shell (ADR 0006): shared by every layout with shell: rcjo2025_arena_infra; a composed world takes its layout's name.
      closed:=true -> 2.5 m walls + ceiling + ceiling lights (0.8 m walls otherwise).
-     doors:=closed|open (both entrance doors, hinged: closed by default, they open by command or when pushed;
-     door_upper / door_lower set one), the layouts' doors: key. -->
+     doors:=closed|open|none (both entrance doors, hinged: closed by default, they open by command or when pushed;
+     none: no door, the gap stays open; door_upper / door_lower set one), the layouts' doors: key. -->
 <sdf version="1.10" xmlns:xacro="http://www.ros.org/wiki/xacro">
   <xacro:arg name="closed" default="false"/>
   <xacro:arg name="doors" default="closed"/>
@@ -123,11 +123,13 @@
        slab jams against it), yaw +90 deg, so both swing into the arena. open starts a door swung 90 deg in. -->
   <xacro:macro name="rcjo2025_doors" params="front_x:=-5.0 upper:=closed lower:=closed">
     <xacro:macro name="arena_door" params="dname y state">
-      <include>
-        <name>${dname}</name>
-        <uri>model://rcw26_door</uri>
-        <pose>${front_x + 0.08} ${y} 0.0 0.0 0.0 ${3.1416 if state == 'open' else 1.5708}</pose>
-      </include>
+      <xacro:unless value="${state == 'none'}">  <!-- none: the gap stays open, no door model -->
+        <include>
+          <name>${dname}</name>
+          <uri>model://rcw26_door</uri>
+          <pose>${front_x + 0.08} ${y} 0.0 0.0 0.0 ${3.1416 if state == 'open' else 1.5708}</pose>
+        </include>
+      </xacro:unless>
     </xacro:macro>
     <xacro:arena_door dname="arena_door_upper" y="1.964" state="${upper}"/>
     <xacro:arena_door dname="arena_door_lower" y="-2.036" state="${lower}"/>

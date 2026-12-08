@@ -40,8 +40,8 @@
 -->
 <!-- Infra shell (ADR 0006): shared by every layout with shell: rcw2026_arena_infra (rcw2026_arena and its variants);
      a composed world takes its layout's name (a variant keeps its root's). The furniture and objects are in the layouts.
-     closed:=true -> 2.5 m walls + solid ceiling + per-room lights; doors:=open|closed (both entrance doors;
-     door_upper / door_lower set one), the layouts' doors: key. -->
+     closed:=true -> 2.5 m walls + solid ceiling + per-room lights; doors:=open|closed|none (both entrance doors; none: no door,
+     the gap stays open; door_upper / door_lower set one), the layouts' doors: key. -->
 <sdf version="1.10" xmlns:xacro="http://www.ros.org/wiki/xacro">
   <xacro:include filename="$(find sobits_sim_worlds)/worlds/include/world_common.xacro"/>
   <xacro:include filename="$(find sobits_sim_worlds)/worlds/include/sun.xacro"/>
@@ -358,11 +358,13 @@
                     -m gz.msgs.Double -p 'data: 1.5708'   (0.0 to close) -->
     <!-- doors:=open starts a door swung 90 deg into the arena about its hinge (the hinge joint holds it there). -->
     <xacro:macro name="arena_door" params="dname y state">
-      <include>
-        <name>${dname}</name>
-        <uri>model://rcw26_door</uri>
-        <pose>-4.320 ${y} 0.0 0.0 0.0 ${3.1416 if state == 'open' else 1.5708}</pose>
-      </include>
+      <xacro:unless value="${state == 'none'}">  <!-- none: the gap stays open, no door model -->
+        <include>
+          <name>${dname}</name>
+          <uri>model://rcw26_door</uri>
+          <pose>-4.320 ${y} 0.0 0.0 0.0 ${3.1416 if state == 'open' else 1.5708}</pose>
+        </include>
+      </xacro:unless>
     </xacro:macro>
     <xacro:arena_door dname="arena_door_lower" y="-1.7000" state="$(arg door_lower)"/>
     <xacro:arena_door dname="arena_door_upper" y="3.5958" state="$(arg door_upper)"/>

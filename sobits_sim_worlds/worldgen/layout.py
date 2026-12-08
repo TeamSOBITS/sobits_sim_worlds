@@ -5,7 +5,8 @@ physics and plugins. config/worlds/<world>.yaml lists the models placed in it:
 
   shell: rcw2026_arena_infra  # worlds/shells/rcw2026_arena_infra.world.xacro
   closed: false               # optional default of the shell's `closed` xacro arg
-  doors: closed               # optional: the entrance doors, open or closed (default: the shell's); per door:
+  doors: closed               # optional: the entrance doors, open, closed or none (no door; default: the
+                              #   shell's); per door:
                               #   doors: {upper: closed, lower: open}  (the shell's door_<name> xacro args)
   args: {person_sofa: none}   # optional: defaults of ${name} in the model uris below; world_args (launch) override
                               #   them, and a model whose uri names `none` is left out
@@ -61,7 +62,7 @@ class Layout:
     shell: str = ''
     closed: object = None                          # None: the shell's default
     base: str = ''                                 # root of the extends chain ('' = this layout)
-    doors: object = None                           # None, 'open' / 'closed', or {door: 'open' / 'closed'}
+    doors: object = None                           # None, 'open' / 'closed' / 'none', or {door: state}
     args: dict = field(default_factory=dict)       # the values ${name} in the uris were resolved with
     models: list = field(default_factory=list)     # [{'name', 'uri', 'pose', 'static'}], in file order
 
@@ -123,7 +124,7 @@ def has_closed(lay, shells_dir=None):
     return 'name="closed"' in lay.shell_path(shells_dir).read_text()
 
 
-DOOR_STATES = ('open', 'closed')
+DOOR_STATES = ('open', 'closed', 'none')  # none: no door model, the gap stays open
 
 
 def door_args(doors):

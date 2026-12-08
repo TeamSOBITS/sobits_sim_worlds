@@ -183,7 +183,7 @@ $ gz topic -t /model/arena_door_lower/joint/handle_turn/0/cmd_pos -m gz.msgs.Dou
 $ ros2 run sobits_sim_worlds door_demo.py --open
 ```
 
-`world_args:="doors:=open"`（またはレイアウトの`doors:`キー）で開いた状態から始められる．
+`world_args:="doors:=open"`（またはレイアウトの`doors:`キー）で開いた状態から始められる．`doors:=none`はドアを置かない（開口のまま，`rcw2026_hri`）．
 
 ```sh
 $ ros2 launch sobits_sim_worlds world.launch.py world:=rcw2026_hri world_args:="person_sofa:=owada_sitting person_chair_right:=none"
@@ -343,7 +343,7 @@ $ ros2 service call /world_reset_node/reset_simulation simulation_interfaces/srv
 ```yaml
 shell: rcw2026_arena_infra    # worlds/shells/rcw2026_arena_infra.world.xacro
 closed: false                 # 任意：シェルのclosed引数を固定（無ければlaunchのclosed:= / world_closed）
-doors: {upper: closed}        # 任意：全ドアまたはドアごとにopen / closed（無ければシェルの既定）
+doors: {upper: closed}        # 任意：全ドアまたはドアごとにopen / closed / none（ドア無し）（無ければシェルの既定）
 args: {guest: none}           # 任意：下のuriの${guest}の既定値（world_args:="guest:=..."で上書き）
 static:                       # 家具：ワールド読込時から存在し，動かない
   bedroom_bed: {uri: model://rcw26_bed, pose: {x: 1.174, y: 0.644, z: 0.0, yaw: 0.0}}

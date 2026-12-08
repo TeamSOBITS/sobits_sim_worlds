@@ -1,6 +1,8 @@
 # World layout (ADR 0006): the models of rcw2026_hri, placed in the shared shell worlds/shells/rcjo2025_arena_infra.world.xacro.
 # Poses: x / y / z in metres, roll / pitch / yaw in radians (missing fields are 0).
 shell: rcjo2025_arena_infra
+# No entrance doors: the two gaps in the front wall stay open.
+doors: none
 # Who sits on each seat: world_args:="person_sofa:=owada_sitting person_chair_right:=none" (none: the seat stays free).
 # Seated people (private, team-sobits/sobits_sim_assets_private): owada_sitting, owada_sitting_2,
 # owada_left_hand_raising, owada_right_hand_raising, uema_sitting, sitting_arisumi, person_sitting, sitting_woman,
@@ -22,8 +24,8 @@ static:
   sofa_leather: {uri: "model://sofa_leather", pose: {x: -3.86156, y: 0.523637, z: 0.0, yaw: 3.14}}
   shelf: {uri: "model://shelf", pose: {x: -4.3926, y: -3.772, z: 0, yaw: -1.58599}}
   dining_table: {uri: "model://dining_table", pose: {x: 2.43898, y: 2.03801, z: 0, yaw: 1.58696}}
-  # 0.10 m from the front wall: the hinged lower entrance door closes in front of it (and opens about 60 deg, to the bed).
+  # 0.10 m from the front wall, behind the lower entrance gap.
   bed: {uri: "model://aws_robomaker_residential_Bed_01", pose: {x: -3.82, y: -1.12, z: 0, yaw: 1.57}}
-  # Beside the upper entrance door, not in front of it: the robots start there by default (-6.0, 1.5), and a robot
+  # Beside the upper entrance gap, not in front of it: the robots start there by default (-6.0, 1.5), and a robot
   # spawned inside the person makes Isaac Sim's physics invalid (NaN transforms).
   person_standing_near_door: {uri: "model://owada_standing_2", pose: {x: -5.8, y: 2.7, z: 0, yaw: -0.6}}
