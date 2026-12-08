@@ -1,0 +1,99 @@
+# Surfaces of furniture models where objects can stand: rectangles in the model frame (ADR 0006).
+#   <model>:                 model:// name, or fuel_<name> for a Fuel model
+#     surfaces:
+#       <surface>: {center: [x, y], size: [x, y], z: <height>, clearance: <free height above, if something is>}
+#     manual: true           written by hand: scripts/measure_models.py leaves the entry alone
+# An empty surfaces: {} says the model has none (people, plants, a TV). A placement area of a world layout names a
+# model of that world and one of these surfaces (surface_name, default top).
+# Found by scripts/measure_models.py surfaces --layouts --write (flat, upward, free rectangles of the collisions).
+arm_chair: {surfaces: {}, manual: true}
+aws_robomaker_residential_Bed_01: {surfaces: {}, manual: true}
+aws_robomaker_residential_SofaB_01: {surfaces: {}, manual: true}
+book_shelf:
+  surfaces:
+    slit1: {center: [-0.07, 0.01], clearance: 0.28, size: [0.14, 0.76], z: 0.5}
+    slit1_2: {center: [0.08, 0.01], clearance: 0.28, size: [0.12, 0.76], z: 0.5}
+    slit2: {center: [-0.07, 0.01], clearance: 0.23, size: [0.14, 0.76], z: 0.8}
+    slit2_2: {center: [0.08, 0.01], clearance: 0.23, size: [0.12, 0.76], z: 0.8}
+    slit3: {center: [-0.07, 0.01], clearance: 0.95, size: [0.14, 0.76], z: 1.05}
+    slit3_2: {center: [0.08, 0.01], clearance: 0.95, size: [0.12, 0.76], z: 1.05}
+    top: {center: [0.0, 0.0], size: [0.28, 0.82], z: 2.02}
+chair: {surfaces: {}, manual: true}
+chair_gray: {surfaces: {}, manual: true}
+dining_table:
+  surfaces:
+    top: {center: [0.0, 0.0], size: [1.2, 1.8], z: 0.8}
+dishwasher:
+  surfaces:
+    top: {center: [0.0, 0.0], size: [0.6, 0.6], z: 0.9}
+fuel_cafe_table:
+  surfaces:
+    surface: {center: [0.004, 0.004], size: [0.92, 0.92], z: 0.775}
+fuel_fridge: {surfaces: {}, manual: true}
+fuel_kitchencountertop:
+  manual: true
+  surfaces:
+    top: {center: [0.006, 0.055], size: [0.74, 0.96], z: 0.74}
+kachaka_shelf:
+  surfaces:
+    level1: {center: [-0.004, -0.004], clearance: 0.306, size: [0.32, 0.32], z: 0.145}
+    level2: {center: [-0.004, -0.004], clearance: 0.207, size: [0.32, 0.32], z: 0.475}
+    top: {center: [-0.004, -0.004], size: [0.28, 0.44], z: 0.705}
+owada_left_hand_raising: {surfaces: {}, manual: true}
+owada_sitting: {surfaces: {}, manual: true}
+owada_standing_2: {surfaces: {}, manual: true}
+person_sitting: {surfaces: {}, manual: true}
+pile_of_clothes: {surfaces: {}, manual: true}
+rcw26_bed:
+  surfaces:
+    top: {center: [0.003, 0.001], size: [2.14, 1.08], z: 0.5}
+rcw26_chair: {surfaces: {}, manual: true}
+rcw26_dishwasher_close:
+  surfaces:
+    top: {center: [0.005, 0.005], size: [0.44, 0.42], z: 0.6}
+rcw26_kitchen_table:
+  surfaces:
+    top: {center: [-0.004, -0.004], size: [0.62, 0.66], z: 0.72}
+rcw26_laundry_desk:
+  surfaces:
+    top: {center: [0.005, 0.002], size: [1.12, 0.6], z: 0.735}
+rcw26_plant_mid: {surfaces: {}, manual: true}
+rcw26_plant_tall: {surfaces: {}, manual: true}
+rcw26_refrigerator: {surfaces: {}, manual: true}
+rcw26_shelf:
+  surfaces:
+    level1: {center: [-0.007, -0.026], clearance: 0.306, size: [0.76, 0.24], z: 0.095}
+    level2: {center: [0.003, -0.026], clearance: 0.253, size: [0.74, 0.24], z: 0.435}
+    level3: {center: [0.003, -0.026], clearance: 0.313, size: [0.74, 0.24], z: 0.715}
+    level4: {center: [0.003, -0.026], clearance: 0.282, size: [0.74, 0.24], z: 1.06}
+    level5: {center: [0.003, -0.026], clearance: 0.239, size: [0.74, 0.24], z: 1.38}
+    level6: {center: [0.003, -0.026], clearance: 0.312, size: [0.74, 0.24], z: 1.655}
+    top: {center: [0.003, 0.004], size: [0.86, 0.3], z: 2.02}
+rcw26_side_table:
+  surfaces:
+    top: {center: [-0.002, 0.009], size: [0.38, 0.4], z: 0.6}
+rcw26_sink:
+  surfaces:
+    top: {center: [0.0, 0.003], size: [1.44, 0.54], z: 0.55}
+rcw26_sofa: {surfaces: {}, manual: true}
+rcw26_stand: {surfaces: {}, manual: true}
+rcw26_trashbin: {surfaces: {}, manual: true}
+rcw26_tv: {surfaces: {}, manual: true}
+rcw26_tv_stand:
+  surfaces:
+    top: {center: [0.001, 0.004], size: [1.36, 0.36], z: 0.545}
+shelf:
+  surfaces:
+    plate1: {center: [0.0, 0.01], clearance: 0.28, size: [0.4, 0.58], z: 0.31}
+    plate2: {center: [0.0, 0.01], clearance: 0.28, size: [0.4, 0.58], z: 0.61}
+    plate3: {center: [0.0, 0.01], clearance: 0.27, size: [0.4, 0.58], z: 0.91}
+    top: {center: [0.0, 0.0], size: [0.4, 0.64], z: 1.2}
+sofa_leather: {surfaces: {}, manual: true}
+trash_box: {surfaces: {}, manual: true}
+uema_sitting: {surfaces: {}, manual: true}
+wrc_long_table:
+  surfaces:
+    top: {center: [0.0, 0.0], size: [1.2, 0.4], z: 0.4}
+wrc_tall_table:
+  surfaces:
+    top: {center: [0.0, 0.0], size: [0.4, 0.4], z: 0.6}
