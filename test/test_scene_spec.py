@@ -43,17 +43,21 @@ presets:
 
 class FakeClient:
     def __init__(self):
-        self.calls, self.registered = [], {}
+        self.calls, self.registered, self.poses, self.sdf = [], {}, {}, {}
 
     def register(self, name, uri):
         self.registered[name] = uri
 
-    def spawn(self, name, uri, pose):
+    def spawn(self, name, uri, pose, resource_string=''):
         self.calls.append(('spawn', name, uri))
+        self.poses[name] = (uri, pose)
+        if resource_string:
+            self.sdf[name] = resource_string
         return True
 
     def set_pose(self, name, pose):
         self.calls.append(('set_pose', name))
+        self.poses[name] = (self.poses.get(name, (None,))[0], pose)
         return True
 
     def remove(self, name):
@@ -190,3 +194,72 @@ def test_a_model_on_a_surface_follows_its_furniture(tmp_path):
     r = WorldResetter(scene.resetter_scene(), lambda n, *p: True, frame_fn=lambda on: scene.frame({'model': 'nope'}))
     result = r.reset()
     assert not result.success and 'apple' in result.message and result.models_reset == ['free']
+
+
+RANDOM_SCENE = """
+world: rcjo2025_arena
+presets:
+  shuffled:
+    models: {robot: {pose: {x: 0, y: 0, z: 0}}}
+    random: {count: 4, surfaces: [{model: "living_room#long_table"}, {model: "dining_room#dining_table"}]}
+  seeded:
+    random: {count: 3, seed: 5, prefix: seeded}
+  plain:
+    models: {robot: {pose: {x: 1, y: 0, z: 0}}}
+"""
+
+
+def test_a_reset_draws_new_random_objects(tmp_path):
+    """Each reset of a preset with random: draws a new set (the same set with a seed); the previous random objects
+    are removed when they are not drawn again, or respawned under another uri."""
+    pytest.importorskip('simulation_interfaces')
+    from sobits_sim_worlds.randomization.scene_reset import SceneResetter
+    f = tmp_path / 'r.yaml'
+    f.write_text(RANDOM_SCENE)
+    client = FakeClient()
+    r = SceneResetter(Node(), 'gz', spec.load(f), client=client)
+    names = ['random_%02d' % i for i in range(1, 5)]
+
+    result = r.reset('shuffled')
+    assert result.success and result.models_placed == ['robot'] + names
+    assert [c for c in client.calls if c[0] == 'spawn'] == [('spawn', n, client.poses[n][0]) for n in names]
+    assert all(client.poses[n][1][2] > 0.3 for n in names)  # on the tables, not on the floor
+    first = {n: client.poses[n] for n in names}
+
+    client.calls.clear()
+    assert r.reset('shuffled').success
+    assert {n: client.poses[n] for n in names} != first  # a new set
+    for n in names:  # same object again: moved; another one under that name: removed and spawned
+        mine = [c for c in client.calls if c[1] == n]
+        assert mine in ([('set_pose', n)], [('remove', n), ('spawn', n, client.poses[n][0])])
+        assert (mine == [('set_pose', n)]) == (client.poses[n][0] == first[n][0])
+
+    client.calls.clear()
+    assert r.reset('seeded').success
+    assert sorted(c for c in client.calls if c[0] == 'remove') == [('remove', n) for n in names]
+    seeded = {n: client.poses[n] for n in ('seeded_01', 'seeded_02', 'seeded_03')}
+    client.calls.clear()
+    assert r.reset('seeded').success
+    assert client.calls == [('set_pose', n) for n in seeded]  # the same set: only moved, to the same poses
+    assert {n: client.poses[n] for n in seeded} == seeded
+
+    client.calls.clear()
+    assert r.reset('plain').success
+    assert client.calls == [('remove', 'seeded_01'), ('remove', 'seeded_02'), ('remove', 'seeded_03'),
+                            ('set_pose', 'robot')]
+
+
+def test_a_static_model_is_spawned_static_in_gazebo(tmp_path):
+    pytest.importorskip('simulation_interfaces')
+    pytest.importorskip('geometry_msgs')
+    from sobits_sim_worlds.randomization.scene_reset import SceneResetter
+    f = tmp_path / 's.yaml'
+    f.write_text('presets:\n  default:\n    models: {person: {uri: "model://person_sitting", static: true, '
+                 'pose: {x: 1, y: 0, z: 0}}}\n')
+    scene = spec.load(f)
+    assert scene.presets['default']['models'][0]['static'] is True
+    client = FakeClient()
+    assert SceneResetter(Node(), 'gz', scene, client=client).reset().success
+    assert '<static>true</static>' in client.sdf['person'].replace(' ', '')
+    other = FakeClient()
+    assert SceneResetter(Node(), 'mujoco', scene, client=other).reset().success and other.sdf == {}
