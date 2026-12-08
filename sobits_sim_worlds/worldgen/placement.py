@@ -236,11 +236,41 @@ def eligible_uris(area, uris=None):
     return found if uris is None else [u for u in found if u in set(uris)]
 
 
-def place(count, areas, rng, uris=None, prefix=DEFAULT_PREFIX, placed=None):
+def object_name(prefix, uri, n):
+    """The entity name of the n-th object of a model in a draw: <prefix>_<model>_<n> (the model as _model_word). The name says the model, so an
+    entity never changes its model between draws (Isaac Sim and MuJoCo keep an entity under its name)."""
+    return "%s_%s_%d" % (prefix, _model_word(uri), n)
+
+
+def _model_word(uri):
+    """The model of a uri as a word every simulator takes in a name (ycb_065-a_cups -> ycb_065_a_cups: a USD prim
+    name has letters, digits and _ only)."""
+    return re.sub(r"[^A-Za-z0-9_]", "_", catalog.name_of(uri))
+
+
+def entity_uris(names, prefix=DEFAULT_PREFIX):
+    """{uri: [entity names]} of the catalogue objects among entity names made by object_name."""
+    by_model = {_model_word(u): u for u in catalog.uris()}
+    out = {}
+    for name in sorted(names):
+        model, _, n = name[len(prefix) + 1:].rpartition("_")
+        if name.startswith(prefix + "_") and n.isdigit() and model in by_model:
+            out.setdefault(by_model[model], []).append(name)
+    return out
+
+
+def place(count, areas, rng, uris=None, prefix=DEFAULT_PREFIX, placed=None, names=None):
     """count objects on the areas: [{name, uri, pose (x, y, z, yaw) in the world, area}]. uris narrows the
-    catalogue; placed {area_key: [(x, y, radius)]} are what already stands there."""
+    catalogue; placed {area_key: [(x, y, radius)]} are what already stands there. names {uri: [entity names]}
+    (entity_uris) limits the draw to entities that exist: each is placed at most once, and count is capped at their
+    number (a simulator that cannot add objects to a running scene)."""
     if count < 0:
         raise ValueError("the object count must be >= 0")
+    free = None if names is None else {u: list(n) for u, n in names.items() if n}
+    if free is not None:
+        uris = [u for u in free if uris is None or u in set(uris)]
+        count = min(count, sum(len(n) for n in free.values()))
+    used = {}
     placements = {a["area_key"]: list((placed or {}).get(a["area_key"], [])) for a in areas}
     taken = {a["area_key"]: 0 for a in areas}
     choices = {a["area_key"]: eligible_uris(a, uris) for a in areas}
@@ -253,7 +283,11 @@ def place(count, areas, rng, uris=None, prefix=DEFAULT_PREFIX, placed=None):
                 raise RuntimeError("No surface has room for object %d of %d. Reduce the count, or raise "
                                    "max_objects." % (index, count))
             area = rng.choices(open_areas, weights=[a.get("weight", 1.0) for a in open_areas], k=1)[0]
-            uri = rng.choice(choices[area["area_key"]])
+            options = [u for u in choices[area["area_key"]] if free is None or free.get(u)]
+            if not options:  # every entity this area takes is placed already
+                open_areas = [a for a in open_areas if a is not area]
+                continue
+            uri = rng.choice(options)
             radius = float(catalog.entry(uri).get("radius", 0.0))
             try:
                 x, y, z, yaw = sample_pose_with_rng(area, placements[area["area_key"]], rng, radius)
@@ -263,7 +297,9 @@ def place(count, areas, rng, uris=None, prefix=DEFAULT_PREFIX, placed=None):
         z -= float(catalog.entry(uri).get("bottom", 0.0))
         placements[area["area_key"]].append((x, y, radius))
         taken[area["area_key"]] += 1
-        specs.append({"name": "%s_%02d" % (prefix, index), "uri": uri, "pose": (x, y, z, yaw), "area": area})
+        used[uri] = used.get(uri, 0) + 1
+        name = free[uri].pop(0) if free is not None else object_name(prefix, uri, used[uri])
+        specs.append({"name": name, "uri": uri, "pose": (x, y, z, yaw), "area": area})
     return specs
 
 
@@ -284,18 +320,18 @@ def draw_count(count, rng):
     return int(count)
 
 
-def expand(block, lay, rng=None, obstacles=(), pose_of=None):
+def expand(block, lay, rng=None, obstacles=(), pose_of=None, names=None):
     """The objects of a random: block on the world layout lay, drawn now: task model entries [{name, uri,
     on_surface: {model, surface}, pose: {x, y, z, yaw}}] (on_surface_entry). rng: default random.Random(seed of the
     block), so a block with a seed gives the same objects every time. obstacles [(x, y, z, radius)] in the world (the
     fixed models of the preset) block the surfaces they stand near; pose_of(model name) -> the furniture's world
-    pose dict now (None: the layout's)."""
+    pose dict now (None: the layout's). names: see place()."""
     rng = rng or random.Random(block.get("seed") if isinstance(block, dict) else None)
     areas = random_areas(block, lay, pose_of)
     count = draw_count(block.get("count", DEFAULT_COUNT), rng)
     placed = {a["area_key"]: [(x, y, r) for x, y, z, r in obstacles
                               if -NEAR_BELOW <= z - a["rect"]["z"] <= NEAR_ABOVE] for a in areas}
-    specs = place(count, areas, rng, prefix=block.get("prefix", DEFAULT_PREFIX), placed=placed)
+    specs = place(count, areas, rng, prefix=block.get("prefix", DEFAULT_PREFIX), placed=placed, names=names)
     return [on_surface_entry(s) for s in specs]
 
 

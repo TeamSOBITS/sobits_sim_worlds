@@ -121,12 +121,14 @@ class Scene:
         block = ((doc.get('presets') or {}).get(self.preset_name(preset)) or {}).get('models') or {}
         return [dict(spec or {}, name=str(name)) for name, spec in block.items()]
 
-    def random_models(self, preset='', lay=None, live_fn=None, count=None, seed=None, prefix=None, rng=None):
+    def random_models(self, preset='', lay=None, live_fn=None, count=None, seed=None, prefix=None, rng=None,
+                      names=None):
         """The random objects of a preset's random: block, drawn now (worldgen.placement.expand): task model entries
         [{name, uri, on_surface: {model, surface}, pose: {x, y, z, yaw}}]; [] for a preset without one. count / seed
         / prefix override the block's; without a seed (and rng) every call draws another set. The preset's models
         are obstacles at their nominal world poses. live_fn(model) -> (x, y, z, qx, qy, qz, qw) of a furniture model
-        in the simulator now, or None for its pose in lay (default: the task's world layout)."""
+        in the simulator now, or None for its pose in lay (default: the task's world layout). names {uri: [entity
+        names]} limits the draw to entities that exist (placement.place)."""
         from sobits_sim_worlds.worldgen import placement
         data = self.presets[self.preset_name(preset)]
         if 'random' not in data:
@@ -144,7 +146,7 @@ class Scene:
             except KeyError:  # furniture the world does not have: that model is not placed either
                 continue
             obstacles.append((p['x'], p['y'], p['z'], e.get('radius', 0.0)))
-        return placement.expand(block, lay, rng, obstacles, lambda model: _live_pose(live_fn(model)))
+        return placement.expand(block, lay, rng, obstacles, lambda model: _live_pose(live_fn(model)), names)
 
     def random_entries(self, preset='', lay=None, live_fn=None, **kwargs):
         """random_models as resetter entries (as load() makes them from a file: radius from the catalogue)."""

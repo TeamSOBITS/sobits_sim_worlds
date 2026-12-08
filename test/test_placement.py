@@ -112,7 +112,8 @@ def test_random_objects_stand_on_their_surface_clear_of_each_other(task):
     for seed in range(5):
         entries = scene.random_models('default', seed=seed)
         assert entries == scene.random_models('default', seed=seed)  # a seed: the same objects every time
-        assert [e['name'] for e in entries] == ['random_%02d' % i for i in range(1, 16)]
+        assert len(entries) == 15 and len({e['name'] for e in entries}) == 15
+        assert all(e['name'] == placement.object_name('random', e['uri'], int(e['name'].rsplit('_', 1)[1])) for e in entries)  # a name says its model
         _check_on_surface(entries, lay, block)
 
 
@@ -120,7 +121,7 @@ def test_a_seed_in_the_block_gives_the_same_objects_and_none_another_set():
     lay = layout.load('rcjo2025_arena')
     block = {'count': [3, 6], 'seed': 7, 'prefix': 'obj'}
     first = placement.expand(block, lay)
-    assert first == placement.expand(block, lay) and 3 <= len(first) <= 6 and first[0]['name'] == 'obj_01'
+    assert first == placement.expand(block, lay) and 3 <= len(first) <= 6 and all(e['name'] == placement.object_name('obj', e['uri'], int(e['name'].rsplit('_', 1)[1])) for e in first)
     unseeded = [placement.expand({'count': 4}, lay) for _ in range(3)]
     assert len({str(e) for e in unseeded}) == 3
 
@@ -221,7 +222,7 @@ def test_a_random_task_is_written_and_read_back(tmp_path):
     f.write_text(placement.task_text(scene.world_name(), models, 'seed 3'))
     back = spec.load(f)
     assert back.world == 'rcjo2025_arena' and 'random' not in back.presets['default']
-    assert [e['name'] for e in back.presets['default']['models']] == ['random_%02d' % i for i in range(1, 5)]
+    assert [e['name'] for e in back.presets['default']['models']] == [m['name'] for m in models]
     assert back.presets['default']['models'][0]['on'] == models[0]['on_surface']
     assert back.presets['default']['models'][0]['pose']['x'] == pytest.approx(models[0]['pose']['x'], abs=1e-4)
     lay = spec.add_to_world(layout.load('rcjo2025_arena'), str(f))
@@ -236,3 +237,23 @@ def test_a_random_task_is_written_and_read_back(tmp_path):
 
 def sdf_count(sdf):
     return sdf.count('<name>random_')
+
+
+def test_a_draw_can_be_limited_to_the_objects_that_exist():
+    """MuJoCo cannot add objects to a running scene: a draw then only places entities the scene has, each once."""
+    lay = layout.load('rcjo2025_arena')
+    have = ['random_ycb_013_apple_1', 'random_ycb_013_apple_2', 'random_ycb_025_mug_1', 'random_nothing_1', 'robot']
+    names = placement.entity_uris(have)
+    assert names == {'model://ycb_013_apple': have[:2], 'model://ycb_025_mug': have[2:3]}
+    for seed in range(5):
+        drawn = placement.expand({'count': 10, 'seed': seed}, lay, names=names)
+        assert sorted(e['name'] for e in drawn) == sorted(have[:3])  # count capped at what exists
+        assert all(e['uri'] == ('model://ycb_025_mug' if 'mug' in e['name'] else 'model://ycb_013_apple') for e in drawn)
+    assert len(placement.expand({'count': 2, 'seed': 1}, lay, names=names)) == 2
+
+
+def test_object_names_are_valid_everywhere_and_read_back():
+    names = {placement.object_name('random', u, 1): u for u in catalog.uris()}
+    assert len(names) == len(catalog.uris())  # no two models share a name
+    assert all(n.replace('_', 'a').isalnum() for n in names)  # letters, digits and _ only (a USD prim name)
+    assert placement.entity_uris(names) == {u: [n] for n, u in names.items()}
