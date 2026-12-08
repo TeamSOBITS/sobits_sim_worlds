@@ -1,5 +1,5 @@
 """The objects the randomizers may place (config/object_catalog.yaml): for each model its category, and the radius
-and height scripts/measure_models.py measured. Categories are written there, never guessed from a name."""
+and bounding box scripts/measure_models.py measured. Categories are written there, never guessed from a name."""
 
 from functools import lru_cache
 from pathlib import Path
@@ -14,9 +14,10 @@ HEADER = '''# Objects the randomizers may place (random_world.launch.py, GPSR wo
 #   category  what a placement area's allowed_categories selects (written here by hand; TODO = not decided, an error)
 #   radius    circle around the model origin that holds the object (m): two objects are clear of each other when
 #             their centres are at least radius + radius apart
-#   height    how tall it is (m): it only goes on a surface with that much clearance
+#   size      its bounding box x, y, z in the model frame (m); z is its height: it only goes on a surface with
+#             that much clearance
 #   bottom    z of its lowest point when the model origin is not at its bottom (m)
-# radius / height / bottom are measured: scripts/measure_models.py objects --write (keeps the categories).'''
+# radius / size / bottom are measured: scripts/measure_models.py objects --write (keeps the categories).'''
 
 
 @lru_cache(maxsize=None)
@@ -25,8 +26,13 @@ def _load(path):
 
 
 def load(path=None):
-    """{model name: {category, radius, height, bottom?}} (a copy)."""
+    """{model name: {category, radius, size [x, y, z], bottom?}} (a copy)."""
     return {k: dict(v or {}) for k, v in _load(str(path or FILE)).items()}
+
+
+def height(e):
+    """How tall an entry's object is (the z of its size)."""
+    return float((e.get('size') or [0.0, 0.0, 0.0])[2])
 
 
 def name_of(uri):
@@ -42,7 +48,7 @@ def uris(categories=None, max_height=None, path=None):
     allowed = set(categories) if categories else None
     return sorted('model://' + n for n, e in load(path).items()
                   if (allowed is None or e.get('category') in allowed)
-                  and (max_height is None or float(e.get('height', 0.0)) <= max_height))
+                  and (max_height is None or height(e) <= max_height))
 
 
 def categories(path=None):
@@ -64,8 +70,9 @@ def problems(path=None):
     for name, e in entries.items():
         if e.get('category') in (None, '', TODO):
             out.append(('error', 'object_catalog: %s has no category' % name))
-        if not float(e.get('radius', 0.0)) > 0.0:
-            out.append(('error', 'object_catalog: %s has no radius (scripts/measure_models.py objects --write)' % name))
+        if not float(e.get('radius', 0.0)) > 0.0 or len(e.get('size') or []) != 3:
+            out.append(('error', 'object_catalog: %s has no radius / size (scripts/measure_models.py objects --write)'
+                        % name))
     for uri in discover_ycb_uris():
         if name_of(uri) not in entries:
             out.append(('error', 'object_catalog: %s is not listed (scripts/measure_models.py objects --write, '

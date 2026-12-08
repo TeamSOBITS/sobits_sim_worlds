@@ -20,7 +20,7 @@ def test_every_object_has_a_written_category_and_a_measured_radius():
     assert catalog.entry('model://ycb_013_apple')['category'] == 'food'
     assert catalog.entry('model://ycb_048_hammer')['category'] == 'tool'  # not guessed from the name
     assert catalog.uris(['food']) and all(catalog.entry(u)['category'] == 'food' for u in catalog.uris(['food']))
-    assert all(catalog.entry(u)['height'] <= 0.1 for u in catalog.uris(max_height=0.1))
+    assert all(catalog.height(catalog.entry(u)) <= 0.1 for u in catalog.uris(max_height=0.1))
 
 
 def test_layout_furniture_is_listed_with_its_surfaces():
@@ -79,7 +79,7 @@ def test_random_objects_stand_on_their_surface_clear_of_each_other(world):
             assert abs(u) <= r['hx'] + 1e-9 and abs(v) <= r['hy'] + 1e-9
             assert z == pytest.approx(r['z'] + placement.DROP) and s['static'] is False
             assert not area['allowed_categories'] or e['category'] in area['allowed_categories']
-            assert r['clearance'] is None or e['height'] <= r['clearance']
+            assert r['clearance'] is None or catalog.height(e) <= r['clearance']
             for px, py, pr in on[s['area_key']]:
                 assert math.hypot(x - px, y - py) >= pr + e['radius'] + placement.GAP - 1e-9
             on[s['area_key']].append((x, y, e['radius']))

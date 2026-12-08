@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Measure models for the randomizers (needs trimesh; run it after adding or changing a model):
 
-  measure_models.py objects [--write]              radius / height of every object of config/object_catalog.yaml,
+  measure_models.py objects [--write]              radius / size of every object of config/object_catalog.yaml,
                                                    and new ycb_* models added with category TODO
   measure_models.py surfaces <model>... [--write]  the flat places of furniture models where objects can stand ->
                                                    config/model_surfaces.yaml (entries with manual: true are kept)
@@ -90,7 +90,7 @@ def model_parts(uri, kinds=('collision', 'visual')):
 def measure_object(uri):
     v = np.vstack([g.vertices for _n, _b, g in model_parts(uri)])
     out = {'radius': round(float(np.hypot(v[:, 0], v[:, 1]).max()), 3),
-           'height': round(float(v[:, 2].max() - v[:, 2].min()), 3)}
+           'size': [round(float(d), 3) for d in v.max(axis=0) - v.min(axis=0)]}
     if abs(v[:, 2].min()) > 0.002:  # the model origin is not at its bottom
         out['bottom'] = round(float(v[:, 2].min()), 3)
     return out
