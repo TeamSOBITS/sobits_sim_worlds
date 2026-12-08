@@ -391,3 +391,16 @@ def test_fuel_models_are_exported_by_name():
     assert compose.model_uris([lay]) == ['chair', 'fuel_small_dry_bag_handle']
     assert compose.fuel_uris([lay]) == {'fuel_small_dry_bag_handle': url}
     assert usd_world.model_usd(url, '/m') == '/m/fuel_small_dry_bag_handle/fuel_small_dry_bag_handle.usda'
+
+
+def test_layouts_of_other_packages(tmp_path, monkeypatch):
+    """A bare name is found in another package's registered layout folder; extends reaches back to this package's."""
+    other = tmp_path / 'worlds'
+    other.mkdir()
+    (other / 'my_variant.yaml').write_text('extends: rcw2026_arena\nstatic:\n  extra: {uri: model://chair}\n')
+    dirs = [layout.LAYOUTS_DIR, other]
+    monkeypatch.setattr(layout, 'layout_dirs', lambda layouts_dir=None: [Path(layouts_dir)] if layouts_dir else dirs)
+    assert 'my_variant' in layout.names() and layout.resolve('my_variant') == other / 'my_variant.yaml'
+    lay = layout.load('my_variant')
+    assert lay.shell == 'rcw2026_arena_infra' and lay.base == 'rcw2026_arena'
+    assert [m['name'] for m in lay.models][-1] == 'extra'

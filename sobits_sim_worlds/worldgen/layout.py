@@ -23,6 +23,10 @@ A model of a child layout replaces the parent's model of the same name (args and
 child's placement_areas replace the parent's.
 Poses: x / y / z in metres, roll / pitch / yaw in radians (missing fields are 0), as in the scene files (ADR 0003).
 
+Other packages add layouts by registering an ament resource of type sobits_sim_worlds_layouts whose content is their
+layout folder relative to their share directory (CMake: ament_index_register_resource(sobits_sim_worlds_layouts
+CONTENT "config/worlds")); a bare name is looked up in this package first, then in theirs.
+
 A shell may be shared by layouts (rcjo2025_arena_infra): when its world is named after the shell itself, the composed
 world takes the layout's name (world_name); a shell with another world name keeps it.
 
@@ -40,6 +44,7 @@ from sobits_sim_worlds.assets.layout import PKG
 from sobits_sim_worlds.geometry import POSE_FIELDS
 
 LAYOUTS_DIR = PKG / 'config' / 'worlds'
+RESOURCE_TYPE = 'sobits_sim_worlds_layouts'  # ament resource of packages that add layouts (content: share-relative dir)
 SHELLS_DIR = PKG / 'worlds' / 'shells'
 SHELL_EXT = '.world.xacro'
 KINDS = ('static', 'dynamic')
@@ -69,16 +74,33 @@ class Layout:
         return Path(shells_dir or SHELLS_DIR) / (self.shell + SHELL_EXT)
 
 
+def layout_dirs(layouts_dir=None):
+    """Where bare layout names are looked up: layouts_dir alone if given, else config/worlds here, then the layout
+    folders other packages register (RESOURCE_TYPE; none without ament_index_python)."""
+    if layouts_dir:
+        return [Path(layouts_dir)]
+    dirs = [LAYOUTS_DIR]
+    try:
+        from ament_index_python.resources import get_resource, get_resources
+    except ImportError:
+        return dirs
+    for package in sorted(get_resources(RESOURCE_TYPE)):
+        content, prefix = get_resource(RESOURCE_TYPE, package)
+        dirs.append(Path(prefix) / 'share' / package / content.strip())
+    return dirs
+
+
 def resolve(world, layouts_dir=None):
-    """A layout name (config/worlds/<name>.yaml) or a file path -> Path."""
+    """A layout name (config/worlds/<name>.yaml here or in a registered package) or a file path -> Path."""
     path = Path(os.path.expanduser(str(world)))
     if path.suffix in ('.yaml', '.yml') and path.is_file():
         return path
     name = path.name[:-len('.yaml')] if path.name.endswith('.yaml') else path.name
-    found = Path(layouts_dir or LAYOUTS_DIR) / (name + '.yaml')
-    if not found.is_file():
-        raise FileNotFoundError('no world layout %r (not a file, not in %s)' % (str(world), found.parent))
-    return found
+    dirs = layout_dirs(layouts_dir)
+    for d in dirs:
+        if (d / (name + '.yaml')).is_file():
+            return d / (name + '.yaml')
+    raise FileNotFoundError('no world layout %r (not a file, not in %s)' % (str(world), ', '.join(map(str, dirs))))
 
 
 def exists(world, layouts_dir=None):
@@ -90,8 +112,7 @@ def exists(world, layouts_dir=None):
 
 
 def names(layouts_dir=None):
-    d = Path(layouts_dir or LAYOUTS_DIR)
-    return sorted(p.stem for p in d.glob('*.yaml')) if d.is_dir() else []
+    return sorted({p.stem for d in layout_dirs(layouts_dir) if d.is_dir() for p in d.glob('*.yaml')})
 
 
 def has_closed(lay, shells_dir=None):
@@ -199,7 +220,9 @@ def _load_raw(world, layouts_dir=None, _seen=()):
         raise ValueError('%s: unknown keys %s' % (path.name, sorted(unknown)))
     models = _models(doc, path.name)
     if doc.get('extends'):
-        parent = _load_raw(doc['extends'], layouts_dir, _seen + (path,))
+        # the parent: next to the child (or in layouts_dir), else wherever a bare name is found (another package's)
+        parent_dir = layouts_dir if exists(doc['extends'], layouts_dir or path.parent) else None
+        parent = _load_raw(doc['extends'], parent_dir, _seen + (path,))
         removed = set(doc.get('remove') or [])
         missing = removed - {m['name'] for m in parent.models}
         if missing:
