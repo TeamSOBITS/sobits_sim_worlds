@@ -35,7 +35,7 @@ Two scene descriptions exist today:
          sobit_home: {pose: {x: -3.5, y: 4.35, z: 0.0, yaw: 1.5708}}
          pear:
            uri: model://ycb_016_pear   # spawned on first use, removed when another preset runs
-           radius: 0.0499              # clearance for overlap rejection (0 = never blocks)
+           radius: 0.0499              # clearance for overlap rejection (0 = never blocks; optional: else the uri's one in config/object_catalog.yaml)
            pose: {x: -3.0, y: 4.35, z: 0.7337}          # x, y, z required; roll / pitch / yaw default 0
            randomize: {x: [-0.05, 0.05], yaw: [-3.1416, 3.1416]}   # uniform offsets per reset
        pool: {apple: {...}, pear: {...}}   # candidates, same blocks as models

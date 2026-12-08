@@ -428,6 +428,7 @@ placement_areas:
 
 2つの物体は，中心間の距離が`radius + radius + gap`以上のとき重ならないとみなす．ワールドリセット
 （`SceneResetter`，タスクのモデルの`radius`）と同じ規則である（`sobits_sim_worlds/randomization/clearance.py`）．
+タスクのモデルは`radius`を省略でき，その場合はuriのカタログの値を使う（カタログにない物体は0）．
 物体は面の内側に収まり，バウンディングボックスが収まる面にのみ，棚板には高さに足りるclearanceがある場合のみ置かれる．
 `scripts/check_model_assets.py`は，カテゴリのない物体，カタログにない`ycb_*`モデル，`model_surfaces.yaml`にない
 レイアウトの静的モデル，モデルにない面を指す配置エリアをエラーにする．

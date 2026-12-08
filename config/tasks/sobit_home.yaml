@@ -1,7 +1,8 @@
 # Scene converted from sobits_vla_tools sobits_vla_common/config/world_reset_sobit_home.yaml
 # (ADR 0003); its robot part (reset pose, topics) stays there and names this file with world_reset.scene.
 # Poses: x / y / z in metres, roll / pitch / yaw in radians; randomize gives [lo, hi] offsets drawn per
-# reset; radius is the clearance for overlap rejection; a uri is spawned on first use (relative: under
+# reset; radius is the clearance for overlap rejection (optional: left out, it is the measured one of the uri in
+# config/object_catalog.yaml, else 0); a uri is spawned on first use (relative: under
 # the asset root, SOBITS_SIM_ASSET_ROOT or export/).
 # TEMP(eval): tomato_trash eval (can_on_shelf, rcw2026_arena closed as the SmolVLA run); pickup_block used rcjo2026_data_collection.
 world: "rcw2026_arena"
@@ -81,7 +82,6 @@ presets:
       tomato_soup_can:
         # Not part of the rcw2026 worlds: spawned on first reset.
         uri: "model://ycb_010_tomato_soup_can"
-        radius: 0.034
         pose:
           x: -3.717
           y: 0.321
@@ -110,7 +110,6 @@ presets:
           yaw: -1.57
       tomato_soup_can:
         uri: "model://ycb_010_tomato_soup_can"
-        radius: 0.034
         pose:
           x: -3.717
           y: 0.321
@@ -161,7 +160,6 @@ presets:
     pool:
       apple:
         uri: "model://ycb_013_apple"
-        radius: 0.0387
         pose: {x: 2.0, y: -0.5, z: 0.402}
         randomize:
           x: [-0.351, 0.351]
@@ -169,7 +167,6 @@ presets:
           yaw: [-3.1416, 3.1416]
       pear:
         uri: "model://ycb_016_pear"
-        radius: 0.0499
         pose: {x: 2.0, y: -0.5, z: 0.402}
         randomize:
           x: [-0.34, 0.34]
@@ -177,7 +174,6 @@ presets:
           yaw: [-3.1416, 3.1416]
       orange:
         uri: "model://ycb_017_orange"
-        radius: 0.037
         pose: {x: 2.0, y: -0.5, z: 0.402}
         randomize:
           x: [-0.353, 0.353]
@@ -185,7 +181,6 @@ presets:
           yaw: [-3.1416, 3.1416]
       lemon:
         uri: "model://ycb_014_lemon"
-        radius: 0.0364
         pose: {x: 2.0, y: -0.5, z: 0.402}
         randomize:
           x: [-0.354, 0.354]
@@ -193,7 +188,6 @@ presets:
           yaw: [-3.1416, 3.1416]
       tomato_soup_can:
         uri: "model://ycb_010_tomato_soup_can"
-        radius: 0.0344
         pose: {x: 2.0, y: -0.5, z: 0.402}
         randomize:
           x: [-0.356, 0.356]
@@ -201,7 +195,6 @@ presets:
           yaw: [-3.1416, 3.1416]
       tuna_fish_can:
         uri: "model://ycb_007_tuna_fish_can"
-        radius: 0.0428
         pose: {x: 2.0, y: -0.5, z: 0.402}
         randomize:
           x: [-0.347, 0.347]
@@ -209,7 +202,6 @@ presets:
           yaw: [-3.1416, 3.1416]
       pudding_box:
         uri: "model://ycb_008_pudding_box"
-        radius: 0.0697
         pose: {x: 2.0, y: -0.5, z: 0.402}
         randomize:
           x: [-0.32, 0.32]
@@ -218,7 +210,6 @@ presets:
       # tmc_wrs_gz numbers potted meat 005 and tomato soup 010 (standard YCB swaps them).
       potted_meat_can:
         uri: "model://ycb_005_spam"
-        radius: 0.051
         pose: {x: 2.0, y: -0.5, z: 0.402}
         randomize:
           x: [-0.339, 0.339]
@@ -241,7 +232,6 @@ presets:
     pool:
       peach:
         uri: "model://ycb_015_peach"
-        radius: 0.0325
         pose: {x: 2.0, y: -0.5, z: 0.402}
         randomize:
           x: [-0.357, 0.357]
@@ -249,7 +239,6 @@ presets:
           yaw: [-3.1416, 3.1416]
       plum:
         uri: "model://ycb_018_plum"
-        radius: 0.0287
         pose: {x: 2.0, y: -0.5, z: 0.402}
         randomize:
           x: [-0.361, 0.361]
@@ -257,7 +246,6 @@ presets:
           yaw: [-3.1416, 3.1416]
       gelatin_box:
         uri: "model://ycb_009_gelatin_box"
-        radius: 0.056
         pose: {x: 2.0, y: -0.5, z: 0.402}
         randomize:
           x: [-0.334, 0.334]
@@ -265,7 +253,6 @@ presets:
           yaw: [-3.1416, 3.1416]
       mustard_bottle:
         uri: "model://ycb_006_mustard_bottle"
-        radius: 0.0491
         pose: {x: 2.0, y: -0.5, z: 0.402}
         randomize:
           x: [-0.341, 0.341]

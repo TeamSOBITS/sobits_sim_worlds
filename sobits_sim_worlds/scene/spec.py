@@ -6,6 +6,7 @@ experiment places and re-draws per reset in a world. No ROS imports.
   presets:
     <preset>:
       models: {<name>: {pose: {x, y, z[, roll, pitch, yaw]}, randomize: {<field>: [lo, hi]}, radius: m, uri: ...}}
+                                # radius is optional: left out, the uri's one in config/object_catalog.yaml, else 0
       pool: {<name>: {...}}     # candidates, same blocks as models
       pool_count: [lo, hi]      # drawn from pool per reset
       reference: {<name>: {pose: ...}}   # poses known but never placed (e.g. the robot, for a logger baseline)
@@ -94,6 +95,17 @@ def load(scene):
     return Scene(path, str(doc.get('world') or ''), str(doc.get('active_preset') or ''), presets, reference)
 
 
+def _radius(spec):
+    """Clearance radius of a task model: the one written (0 = blocks nothing), else the measured one of its uri in
+    config/object_catalog.yaml, else 0."""
+    if spec.get('radius') is not None:
+        return float(spec['radius'])
+    if spec.get('uri'):
+        from sobits_sim_worlds.worldgen import catalog
+        return float(catalog.entry(str(spec['uri'])).get('radius', 0.0))
+    return 0.0
+
+
 def _entries(preset, block):
     """{name: spec} -> resetter entries in file order."""
     entries = []
@@ -113,7 +125,7 @@ def _entries(preset, block):
                 _log.warning('preset %r: %r randomize.%s needs a pose field and 2 values -- ignored', preset, name, k)
         if randomize:
             entry['randomize'] = randomize
-        entry['radius'] = float(spec.get('radius', 0.0))
+        entry['radius'] = _radius(spec)
         if spec.get('uri'):
             entry['uri'] = str(spec['uri'])
         entries.append(entry)

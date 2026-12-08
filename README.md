@@ -437,6 +437,7 @@ Where things can stand and what can be placed are two files, shared by the rando
 
 Two objects are clear of each other when their centres are at least `radius + radius + gap` apart: the same rule
 the world reset (`SceneResetter`, `radius` of a task's model) uses (`sobits_sim_worlds/randomization/clearance.py`).
+A task's model may leave `radius` out: it is then the catalogue's one for its uri (0 for an object that is not listed).
 An object stays inside its surface, only goes on a surface its bounding box fits on, and only on a shelf board
 with enough clearance for its height.
 `scripts/check_model_assets.py` fails when an object has no category, a `ycb_*` model is not in the catalogue, a

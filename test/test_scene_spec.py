@@ -96,3 +96,19 @@ def test_placement_areas_live_in_the_world_layouts():
     assert layout.load('rcjo2025_arena').placement_areas
     assert placement.placement_area_specs('pnp_challenge') == layout.load('pnp_challenge').placement_areas
     assert not (spec.TASKS_DIR / 'rcjo2025_arena.yaml').exists()
+
+
+def test_a_task_model_without_a_radius_takes_the_catalogue_one():
+    """radius is optional: written wins (0 = blocks nothing), else the measured one of the uri, else 0."""
+    from sobits_sim_worlds.scene.spec import _entries
+    from sobits_sim_worlds.worldgen import catalog
+    pose = {'x': 0, 'y': 0, 'z': 0}
+    got = {e['name']: e['radius'] for e in _entries('p', {
+        'apple': {'uri': 'model://ycb_013_apple', 'pose': pose},
+        'wide': {'uri': 'model://ycb_013_apple', 'radius': 0.2, 'pose': pose},
+        'rug': {'uri': 'model://ycb_013_apple', 'radius': 0.0, 'pose': pose},
+        'other': {'uri': 'toxsam://toxsam_jar', 'pose': pose},
+        'placed': {'pose': pose}})}
+    assert got == {'apple': catalog.entry('model://ycb_013_apple')['radius'], 'wide': 0.2, 'rug': 0.0,
+                   'other': 0.0, 'placed': 0.0}
+    assert got['apple'] > 0
