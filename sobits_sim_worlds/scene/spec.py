@@ -1,4 +1,5 @@
-"""Scene spec (ADR 0003): one plain YAML file per scene in config/scenes/, no ROS imports.
+"""Task spec (ADR 0003, "scene" in the code): one plain YAML file per task in config/tasks/ -- the objects an
+experiment places and re-draws per reset in a world. No ROS imports.
 
   world: rcw2026_arena          # Gazebo world name
   active_preset: pickup_block   # preset of a reset that names none (else 'default')
@@ -8,9 +9,9 @@
       pool: {<name>: {...}}     # candidates, same blocks as models
       pool_count: [lo, hi]      # drawn from pool per reset
       reference: {<name>: {pose: ...}}   # poses known but never placed (e.g. the robot, for a logger baseline)
-  placement_areas: [...]        # worldgen.placement surfaces
 
-  scene = load('sobit_home')            # config/scenes/sobit_home.yaml, or a path
+  scene = load('sobit_home')            # config/tasks/sobit_home.yaml, or a path
+  scene = load('sobits_vla_common/x')   # <ament share of sobits_vla_common>/config/tasks/x.yaml (another package's tasks)
   WorldResetter(scene.resetter_scene(), set_pose_fn); scene.uris(); scene.model_pose('can_on_shelf', 'sobit_home')
 
 A model without x / y / z is skipped (warned), as world_reset_node did with the old parameter files.
@@ -25,7 +26,7 @@ import yaml
 from sobits_sim_worlds.assets.layout import PKG
 from sobits_sim_worlds.geometry import POSE_FIELDS
 
-SCENES_DIR = PKG / 'config' / 'scenes'
+TASKS_DIR = PKG / 'config' / 'tasks'
 
 _log = logging.getLogger(__name__)
 
@@ -37,7 +38,6 @@ class Scene:
     active_preset: str = ''
     presets: dict = field(default_factory=dict)   # name -> {'models': [entry], 'pool': [entry][, 'pool_count']}
     reference: dict = field(default_factory=dict)  # preset -> {name: pose dict}, never placed
-    placement_areas: list = field(default_factory=list)
 
     def resetter_scene(self):
         """The scene dict randomization.resetter.WorldResetter walks."""
@@ -61,14 +61,20 @@ class Scene:
 
 
 def resolve(scene):
-    """A scene name (config/scenes/<name>.yaml) or a file path -> Path."""
+    """A task file path, a task name (config/tasks/<name>.yaml) or <package>/<name> (that ROS package's
+    share/<package>/config/tasks/<name>.yaml) -> Path."""
     path = Path(os.path.expanduser(str(scene)))
     if path.suffix in ('.yaml', '.yml') and path.is_file():
         return path
     name = path.name[:-len('.yaml')] if path.name.endswith('.yaml') else path.name
-    found = SCENES_DIR / (name + '.yaml')
+    tasks_dir = TASKS_DIR
+    parts = str(scene).split('/')
+    if len(parts) == 2 and not path.is_absolute() and not str(scene).startswith(('.', '~')):
+        from ament_index_python.packages import get_package_share_directory
+        tasks_dir = Path(get_package_share_directory(parts[0])) / 'config' / 'tasks'
+    found = tasks_dir / (name + '.yaml')
     if not found.is_file():
-        raise FileNotFoundError('no scene %r (not a file, not in %s)' % (str(scene), SCENES_DIR))
+        raise FileNotFoundError('no task %r (not a file, not in %s)' % (str(scene), tasks_dir))
     return found
 
 
@@ -83,8 +89,9 @@ def load(scene):
             out['pool_count'] = list(data['pool_count'])
         presets[str(preset)] = out
         reference[str(preset)] = {e['name']: e['pose'] for e in _entries(preset, data.get('reference'))}
-    return Scene(path, str(doc.get('world') or ''), str(doc.get('active_preset') or ''), presets, reference,
-                 list(doc.get('placement_areas') or []))
+    if doc.get('placement_areas'):
+        _log.warning('%s: placement_areas belong in the world layout (config/worlds/<world>.yaml); ignored', path.name)
+    return Scene(path, str(doc.get('world') or ''), str(doc.get('active_preset') or ''), presets, reference)
 
 
 def _entries(preset, block):

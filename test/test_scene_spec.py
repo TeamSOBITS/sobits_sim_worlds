@@ -26,7 +26,6 @@ presets:
     pool: {cup: {uri: cups/cup.usda, pose: {x: 2, y: 0, z: 0}}}
     pool_count: [0, 1]
     reference: {logger_only: {pose: {x: 0, y: 0, z: 0.7}}}
-placement_areas: [{name: table}]
 ''')
     scene = spec.load(f)
     assert spec.resolve(str(f)) == f and scene.world == 'arena' and scene.active_preset == ''
@@ -37,7 +36,7 @@ placement_areas: [{name: table}]
     assert d['models'][1]['randomize'] == {'x': [-1, 1]}
     assert scene.uris() == {'box': 'model://box', 'cup': 'cups/cup.usda'}
     assert scene.model_pose('default', 'cup')['x'] == 2.0 and scene.model_pose('default', 'logger_only')['z'] == 0.7
-    assert scene.model_pose('default', 'nothing') is None and scene.placement_areas == [{'name': 'table'}]
+    assert scene.model_pose('default', 'nothing') is None
     with pytest.raises(FileNotFoundError):
         spec.resolve('no_such_scene')
 
@@ -91,7 +90,9 @@ def test_scene_resetter(tmp_path):
                             ('set_pose', 'robot'), ('spawn', 'box', 'model://box')]
 
 
-def test_placement_scenes():
-    """worldgen placement files are scenes too (placement_areas only)."""
-    scene = spec.load('rcjo2025_arena')
-    assert scene.placement_areas and scene.presets == {}
+def test_placement_areas_live_in_the_world_layouts():
+    """worldgen placement areas are a key of the world layout (no separate file); a task file has none."""
+    from sobits_sim_worlds.worldgen import layout, placement
+    assert layout.load('rcjo2025_arena').placement_areas
+    assert placement.placement_area_specs('pnp_challenge') == layout.load('pnp_challenge').placement_areas
+    assert not (spec.TASKS_DIR / 'rcjo2025_arena.yaml').exists()

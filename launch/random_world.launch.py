@@ -43,13 +43,9 @@ def generate_launch_description():
 
     placement_config_arg = DeclareLaunchArgument(
         'placement_config',
-        default_value=PathJoinSubstitution([
-            get_package_share_directory('sobits_sim_worlds'),
-            'config',
-            'scenes',
-            'rcjo2025_arena.yaml',
-        ]),
-        description='Scene YAML with placement_areas (config/scenes, ADR 0003).',
+        default_value='',
+        description='Where the placement_areas come from: empty = the base world layout\'s own placement_areas; else a '
+                    'world layout name or file, or a YAML file with placement_areas.',
     )
 
     models_root_arg = DeclareLaunchArgument(
@@ -169,10 +165,11 @@ def _launch_setup(context, *args, **kwargs):
     launch_gazebo = is_true(LaunchConfiguration('launch_gazebo').perform(context))
     spawn_on_start = is_true(LaunchConfiguration('spawn_on_start').perform(context))
     base_world = LaunchConfiguration('base_world').perform(context)
+    base_world_arg_value = base_world  # a layout name: its placement_areas are the default placement_config
     composed_base = None
     if layout_name(base_world):  # a world layout: its composed SDF (shell + includes) is the template
         base_world = composed_base = gz_world_file(base_world)
-    placement_config = LaunchConfiguration('placement_config').perform(context)
+    placement_config = LaunchConfiguration('placement_config').perform(context) or base_world_arg_value
     models_root = LaunchConfiguration('models_root').perform(context)
 
     seed = LaunchConfiguration('seed').perform(context)

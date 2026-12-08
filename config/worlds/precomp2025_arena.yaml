@@ -27,3 +27,48 @@ dynamic:
   banana: {uri: "model://ycb_011_banana", pose: {x: -1.69, y: 3.52, z: 0.61, yaw: 1.57}}
   bowl: {uri: "model://ycb_024_bowl", pose: {x: -1.53, y: 3.40, z: 0.91, yaw: 1.57}}
   mug: {uri: "model://ycb_025_mug", pose: {x: -4.44, y: 0.52, z: 0.40, yaw: 1.57}}
+
+# Furniture surfaces random objects may go on (random_world.launch.py, worldgen.placement); names are the models above (same as rcjo2025_arena,
+# whose placement file random_world used for this world before).
+placement_areas:
+
+  ## template for placement area configuration
+  # - name: furniture_a
+    # edge_margin: 0.15
+    # min_object_spacing: 0.20
+    # allowed_categories: [food]    # Optional: if not specified, all categories are allowed
+    # selection_weight: 2.0         # Optional: higher values make this area more likely to be chosen
+    # max_objects: 4                # Optional: cap the number of objects on this area
+    # surface_name: plate1          # Optional: specify a particular surface on the furniture (e.g., a specific shelf or tabletop)
+
+  - name: living_room#long_table
+    edge_margin: 0.08
+    min_object_spacing: 0.13
+    allowed_categories: [food, kitchen_item]
+
+  - name: living_room#tall_table
+    edge_margin: 0.05
+    min_object_spacing: 0.13
+
+  - name: dining_room#dining_table
+    edge_margin: 0.12
+    min_object_spacing: 0.15
+
+  - name: living_room#counter
+    edge_margin: 0.12
+    min_object_spacing: 0.15
+
+  - name: study_room#shelf
+    surface_name: plate1
+    edge_margin: 0.05
+    min_object_spacing: 0.10
+
+  - name: study_room#shelf
+    surface_name: plate2
+    edge_margin: 0.05
+    min_object_spacing: 0.10
+
+  - name: study_room#shelf
+    surface_name: plate3
+    edge_margin: 0.05
+    min_object_spacing: 0.10

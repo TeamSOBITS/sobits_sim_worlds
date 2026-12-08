@@ -184,9 +184,26 @@ def load_surface_geometry(base_world_path, area_name, surface_name=None):
     }
 
 
+def placement_area_specs(config):
+    """The placement_areas of a world layout (a layout name, or a config/worlds file), or of any YAML file with a
+    placement_areas key."""
+    from sobits_sim_worlds.worldgen import layout
+
+    path = Path(str(config))
+    if path.is_file():
+        raw = yaml.safe_load(path.read_text()) or {}
+        if "shell" in raw or "extends" in raw:  # a layout: extends resolved
+            return layout.load(path.stem, path.parent).placement_areas
+        return raw.get("placement_areas")
+    if layout.exists(str(config)):
+        return layout.load(str(config)).placement_areas
+    raise FileNotFoundError(f"placement config {config!r} is neither a file nor a world layout")
+
+
 def load_placement_areas(config_path, base_world_path):
-    raw = yaml.safe_load(Path(config_path).read_text()) or {}
-    placement_areas = raw.get("placement_areas")
+    """Placement areas of config_path (a world layout name or file, or a YAML file with placement_areas), measured on
+    the furniture of base_world_path."""
+    placement_areas = placement_area_specs(config_path)
 
     if not placement_areas:
         raise RuntimeError(f"No placement_areas were found in: {config_path}")
