@@ -7,8 +7,12 @@
 
 The command comes from the RoboCup@Home CommandGenerator (pip install --no-deps
 git+https://github.com/RoboCupAtHome/CommandGenerator) unless --command gives one. An LLM then says what has to exist
-at the start: asked through a ChatLlmRecognition action server (--llm-action; groq_ros serves groq_action, any server
-of that action works), or read from --plan (a JSON file, no LLM). The layout is written to config/worlds/<name>.yaml
+at the start. Any model works, through one of two doors (--llm, with --llm-model):
+  - a ChatLlmRecognition action server: groq_ros (groq_action), ollama_ros (ollama_action), or any other; without
+    --llm the one that is running is used
+  - an OpenAI-compatible HTTP endpoint, --llm http://localhost:11434/v1/chat/completions (Ollama, llama.cpp, vLLM,
+    Groq, OpenAI, ...); the API key, if one is needed, is read from $LLM_API_KEY
+--plan <file>.json reads the answer from a file instead (no LLM). The layout is written to config/worlds/<name>.yaml
 (or --output) and extends the base world, so it loads in Gazebo, Isaac Sim and MuJoCo like any world.
 --print-prompt shows what the LLM would be asked and stops."""
 
@@ -22,19 +26,35 @@ from sobits_sim_worlds.launch_utils import gz_world_file  # noqa: E402
 from sobits_sim_worlds.worldgen import gpsr, layout, placement  # noqa: E402
 
 
-def ask_llm(prompt, action, model, timeout=10.0):
-    """The answer of a ChatLlmRecognition action server to a prompt."""
+ACTION_TYPE = 'sobits_interfaces/action/ChatLlmRecognition'
+
+
+def ask_action(prompt, action, model, timeout=10.0):
+    """The answer of a ChatLlmRecognition action server to a prompt. action '' = the one server of that action type
+    that is running, whatever it is called (groq_action of groq_ros, ollama_action of ollama_ros, ...)."""
+    import time
+
     import rclpy
-    from rclpy.action import ActionClient
+    from rclpy.action import ActionClient, get_action_names_and_types
     from sobits_interfaces.action import ChatLlmRecognition
 
     rclpy.init()
     node = rclpy.create_node('gpsr_world_planner')
     try:
+        if not action:
+            found, end = [], time.time() + timeout
+            while not found and time.time() < end:
+                rclpy.spin_once(node, timeout_sec=0.2)
+                found = sorted(name for name, types in get_action_names_and_types(node) if ACTION_TYPE in types)
+            if len(found) != 1:
+                raise RuntimeError('%s; pass --llm <action name or URL>, or --plan' % (
+                    'several LLM action servers are running (%s)' % ', '.join(found) if found
+                    else 'no LLM action server (%s) is running' % ACTION_TYPE))
+            action = found[0]
+            print('LLM action server:', action)
         client = ActionClient(node, ChatLlmRecognition, action)
         if not client.wait_for_server(timeout_sec=timeout):
-            raise RuntimeError('no %r action server (ChatLlmRecognition): start groq_ros or another LLM server, '
-                               'or pass --plan' % action)
+            raise RuntimeError('no %r action server (%s): start an LLM server, or pass --plan' % (action, ACTION_TYPE))
         goal = ChatLlmRecognition.Goal()
         goal.room_name, goal.request, goal.model_name, goal.is_stack = 'gpsr_world_planner', prompt, model, False
         sent = client.send_goal_async(goal)
@@ -52,6 +72,13 @@ def ask_llm(prompt, action, model, timeout=10.0):
         rclpy.shutdown()
 
 
+def ask_llm(prompt, llm, model):
+    """Ask whatever --llm names: a URL is an OpenAI-compatible endpoint, anything else an action server."""
+    if llm.startswith(('http://', 'https://')):
+        return gpsr.ask_http(prompt, llm, model, os.environ.get('LLM_API_KEY', ''))
+    return ask_action(prompt, llm, model)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--base-world', required=True, help='world layout to extend (a name of config/worlds)')
@@ -62,8 +89,9 @@ def main(argv=None):
                     help='kind of generated command: any, without manipulation, with manipulation')
     ap.add_argument('--seed', type=int, help='the same command and placement again')
     ap.add_argument('--plan', help='JSON file with the plan, instead of asking an LLM')
-    ap.add_argument('--llm-action', default='groq_action', help='ChatLlmRecognition action server to ask')
-    ap.add_argument('--llm-model', default='openai/gpt-oss-120b', help='model name passed to the LLM server')
+    ap.add_argument('--llm', default='', help='the LLM to ask: a ChatLlmRecognition action name, or the URL of an '
+                    'OpenAI-compatible endpoint (.../v1/chat/completions); default: the running action server')
+    ap.add_argument('--llm-model', default='', help='model name the LLM server is asked for (needed with an LLM)')
     ap.add_argument('--person-model', default=gpsr.PERSON_MODEL, help='model uri of the people placed')
     ap.add_argument('--print-prompt', action='store_true', help='print the LLM prompt and stop')
     args = ap.parse_args(argv)
@@ -82,7 +110,9 @@ def main(argv=None):
     if args.print_prompt:
         print(prompt)
         return 0
-    answer = Path(args.plan).read_text() if args.plan else ask_llm(prompt, args.llm_action, args.llm_model)
+    if not args.plan and not args.llm_model:
+        ap.error('give --llm-model (the model the LLM server should use), or --plan')
+    answer = Path(args.plan).read_text() if args.plan else ask_llm(prompt, args.llm, args.llm_model)
     plan = gpsr.parse_plan(answer, know, command)
     print('plan:', plan)
 

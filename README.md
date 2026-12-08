@@ -257,14 +257,17 @@ layout without launching anything.
    (`pip install --no-deps git+https://github.com/RoboCupAtHome/CommandGenerator`), which is given the rooms and
    furniture of the base world and the objects and categories of `config/object_catalog.yaml`. `--command "..."`
    takes your own sentence instead.
-2. An LLM says which objects and people have to exist when the task starts. It is asked through a
-   `ChatLlmRecognition` action server (`--llm-action`, default `groq_action` of `groq_ros`; any server of that
-   action works). `--plan <file>.json` reads the answer from a file instead, and `--print-prompt` shows the question.
+2. An LLM says which objects and people have to exist when the task starts. Any model works, through `--llm` and
+   `--llm-model`: a `ChatLlmRecognition` action server (`groq_action` of `groq_ros`, `ollama_action` of `ollama_ros`,
+   or any other; without `--llm` the one that is running is used), or the URL of an OpenAI-compatible endpoint
+   (`http://localhost:11434/v1/chat/completions` for Ollama; llama.cpp, vLLM, Groq, OpenAI; the API key is read from
+   `$LLM_API_KEY`). `--plan <file>.json` reads the answer from a file instead, and `--print-prompt` shows the question.
 3. The answer is checked against the world, the objects are placed on the furniture named (free bodies) and the
    people on free floor of their room, and the result is written as `config/worlds/<name>.yaml`.
 
 ```sh
-$ python3 scripts/generate_gpsr_world.py --base-world rcjo2025_arena --name gpsr_1 --category objects
+$ python3 scripts/generate_gpsr_world.py --base-world rcjo2025_arena --name gpsr_1 --category objects \
+    --llm ollama_action --llm-model qwen3:14b
 command: Locate a kitchen item in the living room then take it and bring it to Charlie in the study room
 $ ros2 launch sobits_sim_worlds world.launch.py world:=gpsr_1
 ```
@@ -423,11 +426,13 @@ Where things can stand and what can be placed are two files, shared by the rando
 - **[config/model_surfaces.yaml](config/model_surfaces.yaml)**: for each furniture model, its surfaces as rectangles
   in the model frame (`center`, `size`, `z`, and the `clearance` above a shelf board). The world only places the
   model, so a surface follows furniture that is moved or turned. `python3 scripts/measure_models.py surfaces
-  <model> --write` finds them from the model's collisions (flat, upward, free rectangles; needs `trimesh`); an entry
-  with `manual: true` is kept as written, and a model without a surface is listed with `surfaces: {}`.
+  <model> --write` finds them from the model's collisions (flat, upward, free rectangles that are flat in the
+  visual too; needs `trimesh`, and `pycollada` for DAE meshes). Nothing is written by hand: a model without a
+  surface (a person, a plant, a TV) comes out as `surfaces: {}`.
 - **[config/object_catalog.yaml](config/object_catalog.yaml)**: every object that may be placed (the YCB set, and any
   other `model://`, `fuel://`, `primitive://`, `simready://` or `toxsam://` object: one line each), with its `category`
-  (written by hand, never guessed from the name; the YCB set's food, kitchen_item, tool, shape, task_item), its
+  (written by hand, never guessed from the name: the RoboCup@Home object classes drinks, toys, fruits, snacks,
+  dishes, food, cleaning_supplies, fabrics, plus tools), its
   `radius` and its bounding box `size`. `python3 scripts/measure_models.py objects --write` measures radius and size
   and adds new `ycb_*` models with category `TODO`.
 
@@ -480,7 +485,7 @@ the surfaces objects can stand on, for example:
 
 Notes:
 
-- People, plants, chairs, sofas, bins and the TV are listed with no surface (`surfaces: {}`).
+- People, plants, bins and the TV come out with no surface (`surfaces: {}`); chairs, sofas and beds have their seat or mattress.
 - Some mesh furniture such as the sofa and bed of `aws_small_house_world` (`aws_robomaker_residential_SofaB_01`, `aws_robomaker_residential_Bed_01`) and `kachaka_shelf` use a conservative internal footprint for human spawning.
 
 

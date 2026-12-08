@@ -253,14 +253,17 @@ $ ros2 launch sobits_sim_worlds world.launch.py world:=rcjo2025_version_1
 1. コマンドは[RoboCup@Home CommandGenerator](https://github.com/RoboCupAtHome/CommandGenerator)
    （`pip install --no-deps git+https://github.com/RoboCupAtHome/CommandGenerator`）で生成する．ベースワールドの部屋・家具と，
    `config/object_catalog.yaml`の物体・カテゴリを与える．`--command "..."`で自分の文を渡すこともできる．
-2. タスク開始時に存在すべき物体と人をLLMに尋ねる．`ChatLlmRecognition`アクションサーバ（`--llm-action`，
-   既定は`groq_ros`の`groq_action`．同じアクションのサーバなら何でもよい）を使う．`--plan <file>.json`で回答を
-   ファイルから読み，`--print-prompt`で質問文を表示する．
+2. タスク開始時に存在すべき物体と人をLLMに尋ねる．モデルは問わず，`--llm`と`--llm-model`で指定する．
+   `ChatLlmRecognition`アクションサーバ（`groq_ros`の`groq_action`，`ollama_ros`の`ollama_action`など．`--llm`を
+   省略すると起動中のサーバを使う），またはOpenAI互換エンドポイントのURL（Ollamaなら
+   `http://localhost:11434/v1/chat/completions`．llama.cpp・vLLM・Groq・OpenAIも可．APIキーは`$LLM_API_KEY`から読む）．
+   `--plan <file>.json`で回答をファイルから読み，`--print-prompt`で質問文を表示する．
 3. 回答をWorldと照合し，物体を指定の家具の上に（動的に），人をその部屋の空いた床に置き，`config/worlds/<name>.yaml`
    として書き出す．
 
 ```sh
-$ python3 scripts/generate_gpsr_world.py --base-world rcjo2025_arena --name gpsr_1 --category objects
+$ python3 scripts/generate_gpsr_world.py --base-world rcjo2025_arena --name gpsr_1 --category objects \
+    --llm ollama_action --llm-model qwen3:14b
 command: Locate a kitchen item in the living room then take it and bring it to Charlie in the study room
 $ ros2 launch sobits_sim_worlds world.launch.py world:=gpsr_1
 ```
@@ -418,11 +421,11 @@ placement_areas:
 - **[config/model_surfaces.yaml](config/model_surfaces.yaml)**：家具モデルごとの面を，モデル座標系の長方形
   （`center`・`size`・`z`，棚板の上の`clearance`）で持つ．Worldはモデルを置くだけなので，家具を動かしても回しても
   面は追従する．`python3 scripts/measure_models.py surfaces <model> --write`がモデルのコリジョンから
-  （平らで上向きの空いた長方形を）見つける（`trimesh`が必要）．`manual: true`のエントリは書かれたまま残り，
-  面のないモデルは`surfaces: {}`として載せる．
+  （平らで上向きの空いた長方形で，ビジュアルでも平らなものを）見つける（`trimesh`，DAEメッシュには`pycollada`が必要）．
+  手書きのエントリはなく，面のないモデル（人・植物・TV）は`surfaces: {}`になる．
 - **[config/object_catalog.yaml](config/object_catalog.yaml)**：置ける物体の一覧（YCBセットのほか，`model://`・`fuel://`・
   `primitive://`・`simready://`・`toxsam://`の物体も1行ずつ追加できる）．`category`（手で書く．名前から
-  推測しない．YCBセットのfood・kitchen_item・tool・shape・task_item），`radius`，バウンディングボックス`size`を持つ．
+  推測しない．RoboCup@Homeの物体クラスdrinks・toys・fruits・snacks・dishes・food・cleaning_supplies・fabricsとtools），`radius`，バウンディングボックス`size`を持つ．
   `python3 scripts/measure_models.py objects --write`がradiusとsizeを測り，新しい`ycb_*`モデルをカテゴリ`TODO`で追加する．
 
 2つの物体は，中心間の距離が`radius + radius + gap`以上のとき重ならないとみなす．ワールドリセット
@@ -470,7 +473,7 @@ GPSR Worldの人モデルも，同様に対象の部屋の周辺で衝突回避�
 
 補足:
 
-- 人・植物・椅子・ソファ・ゴミ箱・TVは面なし（`surfaces: {}`）として載っている
+- 人・植物・ゴミ箱・TVは面なし（`surfaces: {}`）になる．椅子・ソファ・ベッドは座面やマットレスを持つ
 - `aws_small_house_world`のソファ・ベッド（`aws_robomaker_residential_SofaB_01`，`aws_robomaker_residential_Bed_01`）や`kachaka_shelf`のような一部mesh家具は，人スポーン用に保守的なfootprintを内部で使用している
 
 ### 新しいGLB家具モデルの追加

@@ -86,3 +86,36 @@ def test_people_stand_inside_the_walls_of_the_shell(tmp_path):
     assert len(poses) == 3 and poses == humans.generate_human_spawn_poses(str(sdf), str(MODELS_DIR), 3, '7')
     assert all(x0 <= x <= x1 and y0 <= y <= y1 and not humans.point_collides(x, y, obstacles, humans.HUMAN_RADIUS)
                for x, y, _z, _yaw in poses)
+
+
+def test_any_openai_compatible_endpoint_can_plan(know):
+    """The LLM is not tied to a provider: a chat completions endpoint is asked with the model named."""
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    seen = {}
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            seen['auth'] = self.headers.get('Authorization')
+            seen['body'] = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+            answer = json.dumps({'object_spawns': [{'object_name': 'apple', 'target_location': 'shelf'}]})
+            reply = json.dumps({'choices': [{'message': {'content': answer}}]}).encode()
+            self.send_response(200 if self.path.endswith('/chat/completions') else 404)
+            self.end_headers()
+            self.wfile.write(reply)
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(('127.0.0.1', 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        base = 'http://127.0.0.1:%d' % server.server_port
+        text = gpsr.ask_http(gpsr.build_prompt(COMMAND, know), base + '/v1/chat/completions', 'any-model', 'key')
+        assert seen['body']['model'] == 'any-model' and COMMAND in seen['body']['messages'][0]['content']
+        assert seen['auth'] == 'Bearer key'
+        assert gpsr.parse_plan(text, know)['object_spawns'] == [{'object_name': 'apple', 'target_location': 'shelf'}]
+        with pytest.raises(RuntimeError, match='404'):
+            gpsr.ask_http('x', base + '/nope', 'm')
+    finally:
+        server.shutdown()

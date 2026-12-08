@@ -9,7 +9,8 @@
   4. plan_specs()        places them (worldgen.placement, humans) -> placement.layout_text(): a world layout that
                          extends the base, launchable by name in any simulator
 
-No ROS here: scripts/generate_gpsr_world.py talks to the LLM."""
+The LLM is any model behind one of two doors: an OpenAI-compatible HTTP endpoint (ask_http, here) or a
+ChatLlmRecognition action server (scripts/generate_gpsr_world.py; no ROS in this module)."""
 
 import json
 import random
@@ -112,6 +113,25 @@ Rules:
 - Every person the robot talks to, finds, meets, greets, guides, follows or counts starts in the room the command
   names (count = how many). The operator who gives the command is not listed.
 - Nothing needed: empty lists."""
+
+
+def ask_http(prompt, url, model, api_key='', timeout=120.0):
+    """The answer of an OpenAI-compatible chat completions endpoint (.../v1/chat/completions: Groq, OpenAI, Ollama,
+    llama.cpp, vLLM, ...) to a prompt."""
+    import urllib.error
+    import urllib.request
+    body = json.dumps({'model': model, 'messages': [{'role': 'user', 'content': prompt}], 'temperature': 0}).encode()
+    headers = {'Content-Type': 'application/json'}
+    if api_key:
+        headers['Authorization'] = 'Bearer ' + api_key
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, body, headers), timeout=timeout) as res:
+            reply = json.loads(res.read().decode())
+        return reply['choices'][0]['message']['content']
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError('%s answered %s: %s' % (url, exc.code, exc.read().decode(errors='replace')[:300])) from exc
+    except (urllib.error.URLError, KeyError, IndexError, ValueError) as exc:
+        raise RuntimeError('no usable answer from %s: %s' % (url, exc)) from exc
 
 
 def strip_json_fence(text):
