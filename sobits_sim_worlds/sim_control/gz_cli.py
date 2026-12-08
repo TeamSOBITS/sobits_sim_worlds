@@ -2,22 +2,17 @@
 
 They act on the running Gazebo world; world=None finds it from its /world/<name>/create service.
 """
-import math
 import re
 import subprocess
 
 from geometry_msgs.msg import Pose
 
+from sobits_sim_worlds.geometry import quat_from_rpy
+
 
 def quaternion_from_euler(roll: float, pitch: float, yaw: float) -> tuple[float, float, float, float]:
     """(x, y, z, w) of the roll-pitch-yaw rotation (radians, fixed XYZ axes as in SDF)."""
-    cr, sr = math.cos(roll * 0.5), math.sin(roll * 0.5)
-    cp, sp = math.cos(pitch * 0.5), math.sin(pitch * 0.5)
-    cy, sy = math.cos(yaw * 0.5), math.sin(yaw * 0.5)
-    return (sr * cp * cy - cr * sp * sy,
-            cr * sp * cy + sr * cp * sy,
-            cr * cp * sy - sr * sp * cy,
-            cr * cp * cy + sr * sp * sy)
+    return quat_from_rpy(roll, pitch, yaw)
 
 
 def current_world() -> str:

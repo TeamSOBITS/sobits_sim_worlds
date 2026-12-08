@@ -12,6 +12,7 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from typing import Optional
 
+from sobits_sim_worlds import geometry
 from sobits_sim_worlds.mujoco.scene import POOL_TEXT, is_free
 from sobits_sim_worlds.sim_control.profiles import park_pose
 
@@ -87,18 +88,7 @@ def park(entity):
 
 # ---------------------------------------------------------------- pose algebra (x, y, z, qx, qy, qz, qw)
 
-def qmul(a, b):
-    ax, ay, az, aw = a
-    bx, by, bz, bw = b
-    return (aw * bx + ax * bw + ay * bz - az * by,
-            aw * by - ax * bz + ay * bw + az * bx,
-            aw * bz + ax * by - ay * bx + az * bw,
-            aw * bw - ax * bx - ay * by - az * bz)
-
-
-def rotate(q, v):
-    x, y, z, _ = qmul(qmul(q, (*v, 0.0)), (-q[0], -q[1], -q[2], q[3]))
-    return (x, y, z)
+qmul, rotate = geometry.qmul, geometry.rotate
 
 
 def compose(a, b):

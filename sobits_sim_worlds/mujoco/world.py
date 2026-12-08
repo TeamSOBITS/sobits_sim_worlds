@@ -8,31 +8,25 @@ are prefixed "<entity>/" (its free joint becomes <entity>_joint, as for the pool
 asset files are written relative to the output's meshdir / texturedir, so the composed file can move with the export.
 Only the standard library is needed.
 """
-import math
 import os
 import xml.etree.ElementTree as ET
 
+from sobits_sim_worlds import geometry
 from sobits_sim_worlds.mujoco import scene as mscene
 
 
+# MuJoCo writes quaternions (w, x, y, z); the maths is geometry's (x, y, z, w)
+
 def quat_rpy(roll, pitch, yaw):
-    cr, sr = math.cos(roll / 2), math.sin(roll / 2)
-    cp, sp = math.cos(pitch / 2), math.sin(pitch / 2)
-    cy, sy = math.cos(yaw / 2), math.sin(yaw / 2)
-    return (cr * cp * cy + sr * sp * sy, sr * cp * cy - cr * sp * sy, cr * sp * cy + sr * cp * sy,
-            cr * cp * sy - sr * sp * cy)
+    return geometry.to_wxyz(geometry.quat_from_rpy(roll, pitch, yaw))
 
 
 def quat_mul(a, b):
-    aw, ax, ay, az = a
-    bw, bx, by, bz = b
-    return (aw * bw - ax * bx - ay * by - az * bz, aw * bx + ax * bw + ay * bz - az * by,
-            aw * by - ax * bz + ay * bw + az * bx, aw * bz + ax * by - ay * bx + az * bw)
+    return geometry.to_wxyz(geometry.qmul(geometry.from_wxyz(a), geometry.from_wxyz(b)))
 
 
 def rotate(q, v):
-    w, x, y, z = quat_mul(quat_mul(q, (0.0,) + tuple(v)), (q[0], -q[1], -q[2], -q[3]))
-    return (x, y, z)
+    return geometry.rotate(geometry.from_wxyz(q), v)
 
 
 def conj(q):

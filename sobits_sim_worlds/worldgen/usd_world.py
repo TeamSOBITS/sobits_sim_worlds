@@ -16,6 +16,7 @@ import os
 import re
 import xml.etree.ElementTree as ET
 
+from sobits_sim_worlds.geometry import quat_from_rpy, to_wxyz
 from sobits_sim_worlds.importers import simready, toxsam
 from sobits_sim_worlds.worldgen import layout
 
@@ -154,9 +155,8 @@ def link_inertials(sdf_path):
 
 
 def _quat_rpy(roll, pitch, yaw):
-    cr, sr, cp, sp, cy, sy = (f(a / 2) for a in (roll, pitch, yaw) for f in (math.cos, math.sin))
-    return (cr * cp * cy + sr * sp * sy, sr * cp * cy - cr * sp * sy, cr * sp * cy + sr * cp * sy,
-            cr * cp * sy - sr * sp * cy)
+    """(w, x, y, z), the USD order."""
+    return to_wxyz(quat_from_rpy(roll, pitch, yaw))
 
 
 def dynamic_overrides(inertials, top, triangle):

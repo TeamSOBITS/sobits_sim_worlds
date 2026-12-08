@@ -19,6 +19,8 @@ import math
 import random
 from typing import Any, Callable, Dict, List, Optional
 
+from sobits_sim_worlds.geometry import quat_from_rpy
+
 
 
 SetPoseFn = Callable[[str, float, float, float, float, float, float, float], bool]
@@ -29,15 +31,7 @@ POSE_FIELDS = ('x', 'y', 'z', 'roll', 'pitch', 'yaw')
 
 def rpy_to_quat(roll: float, pitch: float, yaw: float):
     """(roll, pitch, yaw) in radians -> quaternion (x, y, z, w)."""
-    cr, sr = math.cos(roll * 0.5), math.sin(roll * 0.5)
-    cp, sp = math.cos(pitch * 0.5), math.sin(pitch * 0.5)
-    cy, sy = math.cos(yaw * 0.5), math.sin(yaw * 0.5)
-    return (
-        sr * cp * cy - cr * sp * sy,
-        cr * sp * cy + sr * cp * sy,
-        cr * cp * sy - sr * sp * cy,
-        cr * cp * cy + sr * sp * sy,
-    )
+    return quat_from_rpy(roll, pitch, yaw)
 
 
 @dataclass
