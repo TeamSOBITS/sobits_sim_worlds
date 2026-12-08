@@ -23,6 +23,7 @@ import os
 from sobits_sim_worlds.launch_utils import (
     EXTERNAL_WORLDS,
     build_gz_resource_path,
+    cleanup_on_shutdown,
     gz_world_file,
     is_true,
     parse_xacro_args,
@@ -107,4 +108,4 @@ def _launch_setup(context, *args, **kwargs):
     if paused:
         script = os.path.join(get_package_prefix('sobits_sim_worlds'), 'lib', 'sobits_sim_worlds', 'sim_state.py')
         actions.append(ExecuteProcess(cmd=[script, 'pause', '--sim', 'gz'], output='screen'))
-    return actions
+    return actions + cleanup_on_shutdown(world_file)  # the composed / expanded SDF in the temp dir

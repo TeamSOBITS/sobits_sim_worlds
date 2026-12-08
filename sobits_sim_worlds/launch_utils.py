@@ -160,6 +160,25 @@ def is_generated(path):
             and os.path.basename(path).startswith(GENERATED_PREFIX))
 
 
+def cleanup_on_shutdown(*paths):
+    """Launch actions that remove the generated world files among paths (is_generated) when the launch shuts down;
+    [] when there are none."""
+    paths = [p for p in paths if p and is_generated(p)]
+    if not paths:
+        return []
+    from launch.actions import OpaqueFunction, RegisterEventHandler
+    from launch.event_handlers import OnShutdown
+
+    def remove(context):
+        for p in paths:
+            try:
+                os.unlink(p)
+            except FileNotFoundError:
+                pass
+        return []
+    return [RegisterEventHandler(OnShutdown(on_shutdown=[OpaqueFunction(function=remove)]))]
+
+
 def build_gz_resource_path(package_share):
     """GZ_SIM_RESOURCE_PATH for a world of this package: sdf_models.model_roots() of the installed share."""
     return os.pathsep.join(str(p) for p in model_roots(package_share))

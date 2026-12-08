@@ -334,3 +334,18 @@ def test_xacro_failure_raises(tmp_path):
     bad.write_text('<sdf xmlns:xacro="http://www.ros.org/wiki/xacro"><xacro:undefined_macro/></sdf>')
     with pytest.raises(RuntimeError, match='xacro'):
         xacro_expand.expand(bad)
+
+
+
+@pytest.mark.skipif(shutil.which('xacro') is None, reason='needs xacro')
+def test_generated_world_is_removed_at_shutdown():
+    from launch import LaunchContext
+    from launch.events import Shutdown
+    from sobits_sim_worlds import launch_utils
+    path = launch_utils.gz_world_file('rcw2026_arena')
+    assert launch_utils.is_generated(path) and not launch_utils.is_generated(__file__)
+    (register,) = launch_utils.cleanup_on_shutdown(path, __file__)  # only the generated file is handled
+    context = LaunchContext()
+    for action in register.event_handler.handle(Shutdown(), context) or []:
+        action.visit(context)
+    assert not os.path.exists(path) and os.path.exists(__file__)
