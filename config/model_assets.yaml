@@ -4,7 +4,7 @@
 # visibility: private to team-sobits/sobits_sim_assets_private. Entries with confirmed: false are not
 # published until someone confirms them.
 #
-# Fields: source (own | lab | fuel | sketchfab | web | package | unknown), author, license (SPDX id, or 'unknown'),
+# Fields: source (own: made in-house, author = the team or the member | fuel | sketchfab | web | package | unknown), author, license (SPDX id, or 'unknown'),
 #         url (original), title (original name), visibility (public | private), confirmed, changes, note,
 #         package (source: package only: the ROS package with the Gazebo model; only its USD / MJCF exports are
 #         published, for the world layouts that place it, ADR 0006), uri (source: fuel placed by a layout: its Fuel URL)
@@ -35,7 +35,7 @@ bag_black:
     MJCF re-exported (gz-usd build-2505); not on Hugging Face until republished.
 
 book_shelf:
-  source: lab
+  source: own
   author: OnoFumiya
   license: BSD-3-Clause
   visibility: public
@@ -44,7 +44,7 @@ book_shelf:
   note: lab member; not a copy of tmc_wrs_gz / AWS models; licence = package licence
 
 chair:
-  source: lab
+  source: own
   author: OnoFumiya
   license: BSD-3-Clause
   visibility: public
@@ -62,7 +62,7 @@ chair_gray:
   note: generated with Codex 3D; private until the generator's terms are checked
 
 dining_table:
-  source: lab
+  source: own
   author: OnoFumiya
   license: BSD-3-Clause
   visibility: public
@@ -95,7 +95,7 @@ folded_shirt_white:
   note: licence = package licence (BSD-3-Clause)
 
 kachaka_shelf:
-  source: lab
+  source: own
   author: OnoFumiya
   license: BSD-3-Clause
   visibility: public
@@ -184,7 +184,7 @@ pile_of_clothes:
   note: licence = package licence (BSD-3-Clause)
 
 rcjo2025_frame:
-  source: lab
+  source: own
   author: OnoFumiya
   license: BSD-3-Clause
   visibility: public
@@ -371,7 +371,7 @@ rcw26_washing_machine_open:
   note: licence = package licence (BSD-3-Clause)
 
 shelf:
-  source: lab
+  source: own
   author: OnoFumiya
   license: BSD-3-Clause
   visibility: public
@@ -477,7 +477,7 @@ t-shirt_wolf:
   note: licence = package licence (BSD-3-Clause)
 
 trash_box:
-  source: lab
+  source: own
   author: OnoFumiya
   license: BSD-3-Clause
   visibility: public

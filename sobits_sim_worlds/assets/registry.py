@@ -19,7 +19,7 @@ SIMREADY_REQUIRED = ('title', 'author', 'license', 'revision', 'url', 'simulator
 TOXSAM_MANIFEST = toxsam.MANIFEST
 TOXSAM_REQUIRED = ('collection', 'asset', 'revision', 'title', 'author', 'license', 'url', 'confirmed')
 REQUIRED = ('source', 'author', 'license', 'visibility', 'confirmed')
-SOURCES = {'own', 'lab', 'fuel', 'sketchfab', 'web', 'package', 'unknown'}
+SOURCES = {'own', 'fuel', 'sketchfab', 'web', 'package', 'unknown'}
 EXTERNAL = {'fuel', 'sketchfab', 'web', 'package'}  # need url and title for the attribution
 # source: package: a model of another ROS package (field package) that world layouts place; its Gazebo model stays in
 # that package, only its USD / MJCF exports are published (ADR 0006).
