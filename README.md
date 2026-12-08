@@ -372,6 +372,10 @@ Every layout uses one of three shared shells; all of them load the same gz-sim s
 | `rcw2026_arena_infra` | RoboCup@Home 2026 arena, 9 x 9 m (1.25 m walls) | 2.5 m walls, ceiling, lights | `upper`, `lower` (closed, hinged) |
 | `empty_infra` | floor only (`empty`, `restaurant`) | none | none |
 
+Another package can keep its own layouts: it registers their folder with
+`ament_index_register_resource(sobits_sim_worlds_layouts CONTENT "config/worlds")`, and a bare world name is looked up
+here first, then there (sobits_vla_common keeps the private data-collection layouts this way).
+
 Check a layout with `ros2 launch sobits_sim_worlds world.launch.py world:=<world>` (Gazebo). For Isaac Sim and MuJoCo, export
 its shell and models once (`export_sim_formats.py --worlds <world>`); a later layout edit needs no re-export, the launches
 compose again. `scripts/split_world.py` turns a full world xacro into a shell and a layout, and `compare_world_layout.py`,

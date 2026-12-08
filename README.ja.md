@@ -368,6 +368,10 @@ dynamic:                      # 開始時からある自由物体（物理で動
 | `rcw2026_arena_infra` | RoboCup@Home 2026アリーナ，9 x 9 m（壁1.25 m） | 壁2.5 m・天井・照明 | `upper`・`lower`（closed，ヒンジ付き） |
 | `empty_infra` | 床のみ（`empty`・`restaurant`） | なし | なし |
 
+別パッケージも自分のレイアウトを持てる：`ament_index_register_resource(sobits_sim_worlds_layouts CONTENT "config/worlds")`
+でフォルダを登録すると，ワールド名はまずこのパッケージ，次にそこで探される（sobits_vla_commonは非公開のデータ収集用
+レイアウトをこうして持つ）．
+
 確認は`ros2 launch sobits_sim_worlds world.launch.py world:=<world>`（Gazebo）．Isaac SimとMuJoCoでは，シェルとモデルを一度
 エクスポートする（`export_sim_formats.py --worlds <world>`）．以後レイアウトを編集しても再エクスポートは不要で，launchが合成し直す．
 `scripts/split_world.py`は完全なワールドxacroをシェルとレイアウトに分け，`compare_world_layout.py`・`compare_world_mjcf.py`・
