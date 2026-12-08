@@ -11,6 +11,8 @@ HUMAN_RADIUS = 0.35
 HUMAN_WALL_CLEARANCE = 0.25
 HUMAN_HUMAN_CLEARANCE = 0.85
 FLOOR_OBJECT_Z_THRESHOLD = 0.05
+CEILING_Z = 1.8            # collisions wholly above this do not block a person (m)
+OPEN_WORLD_MARGIN = 1.0     # floor around the furniture of a world without walls (m)
 FLOOR_INCLUDE_NAMES = {'floor_plane', 'ground_plane'}
 FRAME_NAME_SUFFIX = '_frame'
 FLOOR_MODEL_URI = 'model://wrc_ground_plane'
@@ -23,36 +25,44 @@ MODEL_FOOTPRINT_OVERRIDES = {
 }
 
 
-def find_floor_and_frame_includes(includes):
-    floor_include = None
-    frame_include = None
+def _is_floor(include):
+    return (include.get('name') in FLOOR_INCLUDE_NAMES or (include.get('name') or '').startswith('floor_plane')
+            or include.get('uri') == FLOOR_MODEL_URI)
 
-    for include in includes:
-        name = include.get('name')
-        uri = include.get('uri')
 
-        if floor_include is None and name in FLOOR_INCLUDE_NAMES:
-            floor_include = include
-        if frame_include is None and name and name.endswith(FRAME_NAME_SUFFIX):
-            frame_include = include
+def _is_frame(include):
+    return (include.get('name') or '').endswith(FRAME_NAME_SUFFIX) or include.get('uri') in FRAME_MODEL_URIS
 
-        if uri == FLOOR_MODEL_URI and floor_include is None:
-            floor_include = include
-        if uri in FRAME_MODEL_URIS and frame_include is None:
-            frame_include = include
 
-    if floor_include is None:
-        raise RuntimeError(
-            'Could not find floor include from the world file. '
-            f'Expected one of names {sorted(FLOOR_INCLUDE_NAMES)} or uri {FLOOR_MODEL_URI}.'
-        )
-    if frame_include is None:
-        raise RuntimeError(
-            'Could not find frame include from the world file. '
-            f'Expected a name ending with {FRAME_NAME_SUFFIX!r} or one of uris {sorted(FRAME_MODEL_URIS)}.'
-        )
+def inline_model_rects(world_path, nested=True):
+    """(min_x, max_x, min_y, max_y) of the box collisions of the models written in the world file itself (the walls
+    and doors of a shell), nested models (doors) included unless nested is False; what is wholly above a person (a ceiling) is left out."""
+    world = ET.parse(world_path).getroot().find('world')
+    rects = []
 
-    return floor_include, frame_include
+    def walk(el, x, y, z, yaw, depth=0):
+        for child in el:
+            if child.tag not in ('model', 'link', 'collision'):
+                continue
+            px, py, pz, _r, _p, pyaw = parse_pose(child.findtext('pose', default=''))
+            cx = x + px * math.cos(yaw) - py * math.sin(yaw)
+            cy = y + px * math.sin(yaw) + py * math.cos(yaw)
+            if child.tag != 'collision':
+                if child.tag != 'model' or depth == 0 or nested:
+                    walk(child, cx, cy, z + pz, yaw + pyaw, depth + (child.tag == 'model'))
+                continue
+            size = child.findtext('geometry/box/size')
+            if size is None:
+                continue
+            sx, sy, sz = (float(v) for v in size.split())
+            if z + pz - sz / 2.0 > CEILING_Z:
+                continue
+            hx, hy = rect_half_extents(sx, sy, yaw + pyaw)
+            rects.append((cx - hx, cx + hx, cy - hy, cy + hy))
+
+    for model in world.findall('model') if world is not None else []:
+        walk([model], 0.0, 0.0, 0.0, 0.0)
+    return rects
 
 
 def transform_rect(center_x, center_y, size_x, size_y, local_yaw, world_pose):
@@ -105,34 +115,30 @@ def model_collision_rects(models_root, model_uri):
 
 
 def build_obstacles_and_bounds(world_file_path, models_root):
+    """(floor bounds (min_x, max_x, min_y, max_y) a person may stand in, obstacle rectangles) of a world file.
+    The bounds are the inside of the walls: the models written in the world (a shell's frame), or an included frame
+    model; a world without walls gives the area of its furniture plus a margin."""
     includes = world_includes(world_file_path)
-    floor_include, frame_include = find_floor_and_frame_includes(includes)
-    obstacles = []
-    floor_bounds = None
+    walls = inline_model_rects(world_file_path, nested=False)  # a door swung open is not the edge of the floor
+    obstacles = inline_model_rects(world_file_path)
+    furniture = []
 
     for include in includes:
-        if not include['name'] or not include['uri']:
-            continue
-        if include is floor_include:
+        if not include['name'] or not include['uri'] or _is_floor(include):
             continue
         if include['pose'][2] > FLOOR_OBJECT_Z_THRESHOLD:
             continue
+        rects = [transform_rect(*rect, include['pose'])
+                 for rect in model_collision_rects(models_root, include['uri'])]
+        (walls if _is_frame(include) else furniture).extend(rects)
+        obstacles.extend(rects)
 
-        rects = model_collision_rects(models_root, include['uri'])
-        transformed = [transform_rect(*rect, include['pose']) for rect in rects]
-
-        if include is frame_include and transformed:
-            min_x = min(rect[0] for rect in transformed) + HUMAN_RADIUS + HUMAN_WALL_CLEARANCE
-            max_x = max(rect[1] for rect in transformed) - HUMAN_RADIUS - HUMAN_WALL_CLEARANCE
-            min_y = min(rect[2] for rect in transformed) + HUMAN_RADIUS + HUMAN_WALL_CLEARANCE
-            max_y = max(rect[3] for rect in transformed) - HUMAN_RADIUS - HUMAN_WALL_CLEARANCE
-            floor_bounds = (min_x, max_x, min_y, max_y)
-
-        obstacles.extend(transformed)
-
-    if floor_bounds is None:
-        raise RuntimeError('Could not infer floor bounds from rcjo2025_frame.')
-
+    inset = HUMAN_RADIUS + HUMAN_WALL_CLEARANCE if walls else -OPEN_WORLD_MARGIN
+    around = walls or furniture
+    if not around:
+        raise RuntimeError('Could not infer floor bounds: %s has no walls and no furniture.' % world_file_path)
+    floor_bounds = (min(r[0] for r in around) + inset, max(r[1] for r in around) - inset,
+                    min(r[2] for r in around) + inset, max(r[3] for r in around) - inset)
     return floor_bounds, obstacles
 
 
