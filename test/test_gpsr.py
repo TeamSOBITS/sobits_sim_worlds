@@ -18,12 +18,11 @@ def test_knowledge_comes_from_the_layout_and_the_catalogue(know):
     assert set(know['rooms']) == {'living room', 'study room', 'dining room', 'bedroom'}
     assert know['rooms']['living room'] == 'living_room'
     assert know['locations']['long table'] == 'living_room#long_table'
-    assert 'bed' in know['locations'] and 'bed' not in know['placement_locations']  # no surface to put things on
+    assert know['placement_locations']['bed'] == 'bedroom#bed'  # the mattress, found from the mesh
     assert set(know['placement_locations']) <= set(know['locations'])
     assert know['objects']['apple'] == ['model://ycb_013_apple'] and len(know['objects']['cups']) > 1
-    assert set(know['categories']) == set(catalog.categories()) and 'apple' in know['categories']['food']
+    assert set(know['categories']) == set(catalog.categories()) and 'apple' in know['categories']['fruits']
     assert gpsr.object_label('ycb_065-a_cups') == 'cups'
-    assert know['objects']['blue box'] == ['primitive://box_to_pick']  # a label written in the catalogue
 
 
 def test_generated_command_names_only_the_world(know):

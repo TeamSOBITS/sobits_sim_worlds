@@ -10,9 +10,15 @@ from sobits_sim_worlds.assets.sdf_models import model_roots, model_sdf
 
 FILE = Path(__file__).resolve().parents[2] / 'config' / 'object_catalog.yaml'
 TODO = 'TODO'
+# plural: singular, as the object lists of RoboCup@Home write them ("# Class fruits (fruit)"); tools is ours
+CATEGORIES = {'drinks': 'drink', 'toys': 'toy', 'fruits': 'fruit', 'snacks': 'snack', 'dishes': 'dish', 'food': 'food',
+              'cleaning_supplies': 'cleaning_supply', 'fabrics': 'fabric', 'tools': 'tool'}
 HEADER = '''# Objects the randomizers may place (random_world.launch.py, GPSR worlds), one per line. The key is a model name
 # (model://<name>) or a full uri (fuel://, primitive://, simready://, toxsam://): any object, not only the YCB set.
-#   category  what a placement area's allowed_categories selects (written here by hand; TODO = not decided, an error)
+#   category  what a placement area's allowed_categories selects, written by hand (TODO = not decided, an error):
+#             an object class of RoboCup@Home (github.com/RoboCupAtHome/Incheon2026 objects/objects.md): drinks, toys,
+#             fruits, snacks, dishes, food, cleaning_supplies, fabrics; plus tools for the YCB tools, which RoboCup
+#             has no class for (catalog.CATEGORIES).
 #   radius    circle around the model origin that holds the object (m): two objects are clear of each other when
 #             their centres are at least radius + radius apart
 #   size      its bounding box x, y, z in the model frame (m); z is its height: it only goes on a surface with
@@ -78,6 +84,9 @@ def problems(path=None):
     for name, e in entries.items():
         if e.get('category') in (None, '', TODO):
             out.append(('error', 'object_catalog: %s has no category' % name))
+        elif e['category'] not in CATEGORIES:
+            out.append(('error', 'object_catalog: %s has category %r; the categories are %s'
+                        % (name, e['category'], ', '.join(CATEGORIES))))
         if not float(e.get('radius', 0.0)) > 0.0 or len(e.get('size') or []) != 3:
             out.append(('error', 'object_catalog: %s has no radius / size (scripts/measure_models.py objects --write)'
                         % name))

@@ -69,11 +69,11 @@ def generate_command(know, category='', seed=None):
         from robocupathome_generator.knowledge import Category, Knowledge
     except ImportError as exc:
         raise RuntimeError(GENERATOR_HINT) from exc
-    plural = {c: _words(c) + ('' if c.endswith('s') else 's') for c in know['categories']}
     k = Knowledge(names=know['names'], locations=list(know['locations']),
                   placement_locations=list(know['placement_locations']), rooms=list(know['rooms']),
-                  objects_by_category={plural[c]: list(o) for c, o in know['categories'].items()},
-                  categories=[Category(singular=_words(c), plural=plural[c]) for c in know['categories']],
+                  objects_by_category={_words(c): list(o) for c, o in know['categories'].items()},
+                  categories=[Category(singular=_words(catalog.CATEGORIES[c]), plural=_words(c))
+                              for c in know['categories']],
                   storages={})
     state = random.getstate()  # the generator draws from the global random
     try:

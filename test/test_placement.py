@@ -16,16 +16,25 @@ def test_every_object_has_a_written_category_and_a_measured_radius():
     assert catalog.problems() == []
     entries = catalog.load()
     assert {catalog.uri_of(n) for n in entries} >= set(catalog.discover_ycb_uris())
-    assert set(catalog.categories()) >= {'food', 'kitchen_item', 'tool', 'shape', 'task_item'}
-    # any uri, not only YCB models: a key is a model name or a full uri
-    assert catalog.entry('primitive://box_to_pick')['category'] == 'shape'
-    assert 'fuel://OpenRobotics/Small Dry Bag Handle' in catalog.uris(['bag'])
-    assert 'model://folded_shirt_white' in catalog.uris(['clothes'])
-    assert catalog.uri_of('ycb_013_apple') == 'model://ycb_013_apple' and catalog.name_of('toxsam://x') == 'toxsam://x'
-    assert catalog.entry('model://ycb_013_apple')['category'] == 'food'
-    assert catalog.entry('model://ycb_048_hammer')['category'] == 'tool'  # not guessed from the name
+    assert set(catalog.categories()) <= set(catalog.CATEGORIES)  # RoboCup@Home classes (and tools)
+    assert set(catalog.categories()) >= {'fruits', 'snacks', 'food', 'dishes', 'cleaning_supplies', 'toys', 'tools'}
+    assert catalog.entry('model://ycb_013_apple')['category'] == 'fruits'
+    assert catalog.entry('model://ycb_048_hammer')['category'] == 'tools'  # not guessed from the name
     assert catalog.uris(['food']) and all(catalog.entry(u)['category'] == 'food' for u in catalog.uris(['food']))
     assert all(catalog.height(catalog.entry(u)) <= 0.1 for u in catalog.uris(max_height=0.1))
+
+
+def test_the_catalogue_takes_any_object_uri(tmp_path):
+    """A key is a model name or a full uri (fuel, primitive, simready, toxsam); a category has to be a known one."""
+    f = tmp_path / 'catalog.yaml'
+    f.write_text('folded_shirt_white: {category: fabrics, label: white shirt, radius: 0.18, size: [0.28, 0.22, 0.05]}\n'
+                 '"primitive://box_to_pick": {category: toys, radius: 0.05, size: [0.075, 0.075, 0.075]}\n'
+                 '"toxsam://toxsam_book": {category: books, radius: 0.1, size: [0.2, 0.15, 0.03]}\n')
+    assert catalog.uris(['fabrics'], path=f) == ['model://folded_shirt_white']
+    assert catalog.uris(['toys'], path=f) == ['primitive://box_to_pick']
+    assert catalog.entry('primitive://box_to_pick', f)['radius'] == 0.05
+    assert catalog.uri_of('ycb_013_apple') == 'model://ycb_013_apple' and catalog.name_of('toxsam://x') == 'toxsam://x'
+    assert ["'books'" in text for _level, text in catalog.problems(f) if 'toxsam_book' in text] == [True]
 
 
 def test_layout_furniture_is_listed_with_its_surfaces():
@@ -105,9 +114,9 @@ def test_a_full_area_hands_over_and_no_room_is_an_error():
 
 
 def test_placement_area_keys_are_checked():
-    assert placement.area_problems({'name': 'a', 'allowed_categories': ['food']}) == []
+    assert placement.area_problems({'name': 'a', 'allowed_categories': ['food', 'fruits']}) == []
     assert 'min_object_spacing' in placement.area_problems({'name': 'a', 'min_object_spacing': 0.1})[0]
-    assert 'snacks' in placement.area_problems({'name': 'a', 'allowed_categories': ['snacks']})[0]
+    assert 'kitchen_item' in placement.area_problems({'name': 'a', 'allowed_categories': ['kitchen_item']})[0]
 
 
 def test_a_random_world_is_a_layout_that_extends_its_base(tmp_path):

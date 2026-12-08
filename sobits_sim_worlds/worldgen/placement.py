@@ -66,8 +66,8 @@ def placement_area_specs(config):
 def area_problems(area):
     """What is wrong with one placement area of a layout (texts)."""
     out = ["unknown key %r (keys: %s)" % (k, ", ".join(sorted(AREA_KEYS))) for k in sorted(set(area) - AREA_KEYS)]
-    known = set(catalog.categories())
-    out += ["unknown category %r (object_catalog has: %s)" % (c, ", ".join(sorted(known)))
+    known = set(catalog.CATEGORIES)
+    out += ["unknown category %r (the categories are: %s)" % (c, ", ".join(sorted(known)))
             for c in area.get("allowed_categories") or [] if c not in known]
     return out
 
