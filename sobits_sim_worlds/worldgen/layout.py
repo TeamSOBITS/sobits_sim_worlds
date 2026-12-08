@@ -300,8 +300,8 @@ def include_xml(model, indent='    '):
     p = model['pose']
     i = indent + '  '
     uri = model['uri']
-    if uri.startswith('fuel://'):  # Gazebo takes the Fuel URL
-        from sobits_sim_worlds.assets import fuel
+    from sobits_sim_worlds.assets import fuel
+    if fuel.is_fuel(uri):  # model://fuel_<name> or fuel://: Gazebo takes the Fuel URL
         uri = fuel.url(uri)
     return (f"{indent}<include>\n{i}<name>{model['name']}</name>\n{i}<uri>{uri}</uri>\n"
             f"{i}<static>{1 if model['static'] else 0}</static>\n"

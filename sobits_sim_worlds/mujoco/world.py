@@ -41,7 +41,7 @@ def model_pose(model_xml, uri):
     sdf2mjcf bakes it into the exported model's bodies, while an <include> pose replaces it (SDFormat), so the
     composer takes it out again. model.sdf: next to the MJCF (simready / toxsam builds) or the model:// dir."""
     candidates = [os.path.join(os.path.dirname(model_xml), 'model.sdf')]
-    if uri.startswith('model://'):
+    if uri.startswith('model://') and not fuel.is_fuel(uri):
         from sobits_sim_worlds.assets.sdf_models import model_roots
         name = uri[len('model://'):].strip('/')
         candidates = [os.path.join(str(r), name, 'model.sdf') for r in model_roots()] + candidates

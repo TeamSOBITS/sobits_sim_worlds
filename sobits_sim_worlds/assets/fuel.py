@@ -1,5 +1,7 @@
 """Gazebo Fuel models included by URL (https://fuel.gazebosim.org/1.0/<owner>/models/<name>[/<version>]), or by the
-short form fuel://<owner>/<name>[/<version>] the world layouts use (url() expands it for Gazebo).
+short form fuel://<owner>/<name>[/<version>], or by the name config/model_assets.yaml registers them under:
+a world layout writes model://fuel_<name> (its entry there has source: fuel and the uri), and url() gives Gazebo
+the Fuel URL.
 
 Gazebo downloads and caches such includes itself; the tools here (converters, world generation, human
 spawning) only understand model://, so they go through this module: local_dir() returns the model's
@@ -12,6 +14,7 @@ owner and name lower-case, as gz-fuel-tools stores them).
 import os
 import re
 import subprocess
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -20,13 +23,31 @@ FUEL_URL = re.compile(r'^https?://(?P<host>[^/]+)/(?P<api>[^/]+)/(?P<owner>[^/]+
 
 
 SCHEME = 'fuel://'
+REGISTRY = Path(__file__).resolve().parents[2] / 'config' / 'model_assets.yaml'
 FUEL_SERVER = 'https://fuel.gazebosim.org/1.0'
 SHORT = re.compile(r'^fuel://(?P<owner>[^/]+)/(?P<name>[^/]+?)(?:/(?P<version>\d+|tip))?/?$')
 
 
+@lru_cache(maxsize=None)
+def _registered(path):
+    """{model name: Fuel uri} of the model registry entries with source: fuel and a uri."""
+    import yaml
+    entries = yaml.safe_load(Path(path).read_text()) or {} if Path(path).is_file() else {}
+    return {name: e['uri'] for name, e in entries.items() if (e or {}).get('source') == 'fuel' and (e or {}).get('uri')}
+
+
+def registered(name):
+    """The Fuel uri config/model_assets.yaml registers a model name with (fuel_fridge -> fuel://OpenRobotics/Fridge),
+    else None."""
+    return _registered(str(REGISTRY)).get(name)
+
+
 def url(uri):
-    """The Fuel model URL of uri: fuel://<owner>/<name>[/<version>] expanded on fuel.gazebosim.org, a URL as it is."""
+    """The Fuel model URL of uri: fuel://<owner>/<name>[/<version>] expanded on fuel.gazebosim.org, model://<name>
+    of a model registered as a Fuel model looked up, a URL (or anything else) as it is."""
     uri = (uri or '').strip()
+    if uri.startswith('model://'):
+        uri = registered(uri[len('model://'):].strip('/')) or uri
     m = SHORT.match(uri)
     if m is None:
         return uri

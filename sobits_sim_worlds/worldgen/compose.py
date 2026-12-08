@@ -75,8 +75,9 @@ def model_uris(lays):
 
 
 def fuel_uris(lays):
-    """{exported name: Fuel uri (fuel:// or URL)} of the Fuel models the layouts place."""
-    return {fuel.model_name(m['uri']): m['uri'].strip() for lay in lays for m in lay.models if fuel.is_fuel(m['uri'])}
+    """{exported name: Fuel URL} of the Fuel models the layouts place (written model://fuel_<name>, fuel:// or as
+    the URL)."""
+    return {fuel.model_name(m['uri']): fuel.url(m['uri']) for lay in lays for m in lay.models if fuel.is_fuel(m['uri'])}
 
 
 def missing_models(fmt, names, root):

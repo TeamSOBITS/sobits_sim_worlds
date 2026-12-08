@@ -391,11 +391,16 @@ def test_fuel_models_are_exported_by_name():
         {'name': 'a', 'uri': url}, {'name': 'b', 'uri': 'model://chair'}, {'name': 'c', 'uri': 'toxsam://x'}])
     assert compose.model_uris([lay]) == ['chair', 'fuel_small_dry_bag_handle']
     assert compose.fuel_uris([lay]) == {'fuel_small_dry_bag_handle': url}
+    named = 'model://fuel_small_dry_bag_handle'  # the name config/model_assets.yaml registers the Fuel model under
+    assert fuel.is_fuel(named) and fuel.url(named) == url and compose.model_name(named) == 'fuel_small_dry_bag_handle'
+    assert not fuel.is_fuel('model://dining_table') and fuel.url('model://dining_table') == 'model://dining_table'
+    assert compose.fuel_uris([layout.load('rcw2026_hri')]) == {'fuel_small_dry_bag_handle': url}
     short = 'fuel://OpenRobotics/Small Dry Bag Handle'
     assert fuel.url(short) == url and fuel.url(short + '/4') == url + '/4' and fuel.url(url) == url
     assert compose.model_name(short) == 'fuel_small_dry_bag_handle'
     m = {'name': 'bag', 'uri': short, 'static': False, 'pose': {k: 0.0 for k in ('x', 'y', 'z', 'roll', 'pitch', 'yaw')}}
     assert '<uri>%s</uri>' % url in layout.include_xml(m)
+    assert '<uri>%s</uri>' % url in layout.include_xml(dict(m, uri=named))
     assert usd_world.model_usd(url, '/m') == '/m/fuel_small_dry_bag_handle/fuel_small_dry_bag_handle.usda'
 
 
