@@ -24,6 +24,7 @@ from pxr import Gf, Sdf, Usd, UsdGeom, UsdPhysics
 from sobits_sim_worlds.importers import simready
 from sobits_sim_worlds.assets import mass_properties
 from sobits_sim_worlds.export import MJCF_MAX_HULL_VERTICES
+from sobits_sim_worlds.geometry import parse_pose
 from sobits_sim_worlds.importers import simready_inertia as inertia
 from sobits_sim_worlds.importers.sim_checks import check_mjcf, check_sdf
 
@@ -206,7 +207,7 @@ def convert_sdf(out, asset, stage, meta, mass_props=None, changes=CHANGES):
                            % (len(links), model.findtext('static')))
     model.set('name', asset)
     pose = links[0].find('pose')
-    link_pose = [float(v) for v in (pose.text.split() if pose is not None and pose.text else [0] * 6)]
+    link_pose = parse_pose(pose.text if pose is not None else None)
     if pose is not None:
         links[0].remove(pose)
     if mass_props is not None:

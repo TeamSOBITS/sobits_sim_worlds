@@ -23,9 +23,9 @@ from pathlib import Path
 import yaml
 
 from sobits_sim_worlds.assets.layout import PKG
+from sobits_sim_worlds.geometry import POSE_FIELDS
 
 SCENES_DIR = PKG / 'config' / 'scenes'
-POSE_FIELDS = ('x', 'y', 'z', 'roll', 'pitch', 'yaw')
 
 _log = logging.getLogger(__name__)
 

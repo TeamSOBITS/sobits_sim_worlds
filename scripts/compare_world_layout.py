@@ -16,6 +16,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the sobits_sim_worlds package of this source tree
+from sobits_sim_worlds.geometry import parse_pose  # noqa: E402
 from sobits_sim_worlds.worldgen import layout, xacro_expand  # noqa: E402
 from split_world import model_static  # noqa: E402
 
@@ -40,7 +41,7 @@ def entities(sdf_text):
             uri = (el.findtext('uri') or '').strip()
             st = el.findtext('static')
             static = st.strip().lower() in ('1', 'true') if st is not None else model_static(uri)
-            pose = tuple(float(v) for v in (el.findtext('pose') or '0 0 0 0 0 0').split())
+            pose = tuple(parse_pose(el.findtext('pose')))
             out[('model', name)] = ('include', uri, static, pose)
         elif el.tag in ('model', 'light', 'actor'):
             out[(el.tag if el.tag != 'model' else 'model', el.get('name'))] = canon(el)

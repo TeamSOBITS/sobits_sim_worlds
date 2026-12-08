@@ -30,11 +30,11 @@ from pathlib import Path
 import yaml
 
 from sobits_sim_worlds.assets.layout import PKG
+from sobits_sim_worlds.geometry import POSE_FIELDS
 
 LAYOUTS_DIR = PKG / 'config' / 'worlds'
 SHELLS_DIR = PKG / 'worlds' / 'shells'
 SHELL_EXT = '.world.xacro'
-POSE_FIELDS = ('x', 'y', 'z', 'roll', 'pitch', 'yaw')
 KINDS = ('static', 'dynamic')
 
 

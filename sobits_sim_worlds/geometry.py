@@ -1,10 +1,12 @@
-"""Rotations shared by the package (standard library only).
+"""Poses and rotations shared by the package (standard library only).
 
 One order everywhere in here: quaternions are (x, y, z, w), as in ROS messages. MuJoCo and USD write (w, x, y, z):
 convert at that edge with to_wxyz / from_wxyz instead of writing another implementation. Roll / pitch / yaw are
 radians about fixed X, Y, Z axes (SDF, URDF and the scene files).
 """
 import math
+
+POSE_FIELDS = ('x', 'y', 'z', 'roll', 'pitch', 'yaw')  # the order of an SDF <pose> and of every pose dict
 
 
 def quat_from_rpy(roll, pitch, yaw):
@@ -45,3 +47,9 @@ def to_wxyz(q):
 
 def from_wxyz(q):
     return (q[1], q[2], q[3], q[0])
+
+
+def parse_pose(text):
+    """An SDF <pose> 'x y z roll pitch yaw' as a list of 6 floats (missing values are 0; None or '' is the origin)."""
+    pose = [float(v) for v in (text or '').split()][:6]
+    return pose + [0.0] * (6 - len(pose))

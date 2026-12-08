@@ -15,6 +15,7 @@ from pathlib import Path
 import numpy as np
 
 from sobits_sim_worlds.assets import mass_properties as mp
+from sobits_sim_worlds.geometry import parse_pose
 
 DEFAULT_MESH_NOTE = 'mesh not read (trimesh not installed)'
 
@@ -23,8 +24,7 @@ DEFAULT_MESH_NOTE = 'mesh not read (trimesh not installed)'
 
 def pose(text):
     """(rotation 3x3, translation) of an SDF <pose> 'x y z roll pitch yaw'."""
-    v = [float(x) for x in (text or '').split()] + [0.0] * 6
-    x, y, z, r, p, w = v[:6]
+    x, y, z, r, p, w = parse_pose(text)
     cr, sr, cp, sp, cy, sy = math.cos(r), math.sin(r), math.cos(p), math.sin(p), math.cos(w), math.sin(w)
     rot = np.array([[cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr],
                     [sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr],

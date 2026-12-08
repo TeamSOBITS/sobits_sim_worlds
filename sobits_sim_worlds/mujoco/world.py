@@ -46,11 +46,7 @@ def model_pose(model_xml, uri):
     for path in candidates:
         if os.path.isfile(path):
             model = ET.parse(path).getroot().find('model')
-            pose = model.find('pose') if model is not None else None
-            if pose is not None and (pose.text or '').strip():
-                vals = [float(v) for v in pose.text.split()]
-                return tuple(vals + [0.0] * (6 - len(vals)))[:6]
-            return (0.0,) * 6
+            return tuple(geometry.parse_pose(model.findtext('pose') if model is not None else None))
     return (0.0,) * 6
 
 

@@ -16,7 +16,7 @@ import os
 import re
 import xml.etree.ElementTree as ET
 
-from sobits_sim_worlds.geometry import quat_from_rpy, to_wxyz
+from sobits_sim_worlds.geometry import parse_pose, quat_from_rpy, to_wxyz
 from sobits_sim_worlds.importers import simready, toxsam
 from sobits_sim_worlds.worldgen import layout
 
@@ -144,7 +144,7 @@ def link_inertials(sdf_path):
         if inertial is None:
             continue
         num = lambda e, tag, d=0.0: float(e.findtext(tag) or d) if e is not None else d  # noqa: E731
-        pose = [float(v) for v in (inertial.findtext('pose') or '').split()] + [0.0] * 6
+        pose = parse_pose(inertial.findtext('pose'))
         tensor = inertial.find('inertia')
         if any(abs(num(tensor, t)) > 1e-12 for t in ('ixy', 'ixz', 'iyz')):
             raise ValueError('%s link %s: a static model made dynamic needs a diagonal inertia (ixy / ixz / iyz)'

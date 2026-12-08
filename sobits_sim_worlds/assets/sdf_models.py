@@ -11,6 +11,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from sobits_sim_worlds.assets import fuel, layout
+from sobits_sim_worlds.geometry import parse_pose  # noqa: F401  (re-exported: humans, placement)
 
 # Packages whose models/ the worlds include, after this package's own.
 OTHER_MODEL_PACKAGES = {
@@ -83,12 +84,6 @@ def resolve_uri(uri, roots=None, download=True):
             return sdf
     raise RuntimeError(f'No model SDF was found for {uri}. Checked:\n  - '
                        + '\n  - '.join(str(p) for p in checked))
-
-
-def parse_pose(text):
-    """<pose> text as 6 floats (missing values are 0)."""
-    pose = [float(v) for v in (text or '').split()]
-    return pose + [0.0] * (6 - len(pose))
 
 
 def world_includes(world_path):

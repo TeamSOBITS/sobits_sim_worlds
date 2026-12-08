@@ -19,14 +19,13 @@ import math
 import random
 from typing import Any, Callable, Dict, List, Optional
 
-from sobits_sim_worlds.geometry import quat_from_rpy
+from sobits_sim_worlds.geometry import POSE_FIELDS, quat_from_rpy
 
 
 
 SetPoseFn = Callable[[str, float, float, float, float, float, float, float], bool]
 RemoveFn = Callable[[str], bool]
 
-POSE_FIELDS = ('x', 'y', 'z', 'roll', 'pitch', 'yaw')
 
 
 def rpy_to_quat(roll: float, pitch: float, yaw: float):
