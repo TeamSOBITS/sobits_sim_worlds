@@ -60,15 +60,17 @@
 ## 概要
 
 SOBITSロボット用のシミュレーションワールドと家具モデル．一度書いたワールドを3つのシミュレータで使う．
-ワールドはGazeboモデル（`models/`）で組んだxacroファイル（`worlds/*.world.xacro`）である．Gazebo Harmonicはそのまま実行し，
-`scripts/export_sim_formats.py`が同じワールドとモデルをIsaac Sim用のUSDとMuJoCo用のMJCFに変換する．上の画像は1つのアリーナを
-3つのシミュレータで同じカメラ姿勢から描画したもの．
+ワールドは**シェル**（`worlds/shells/<shell>.world.xacro`：壁・床・ドア・照明・物理設定）と**レイアウト**
+（`config/worlds/<world>.yaml`：そこに置く家具と物体）の組で，Gazeboモデル（`models/`）から作る
+（[ADR 0006](docs/adr/0006-world-layouts.md)）．各シミュレータは起動時にワールドを合成する．Gazebo Harmonicはシェルを展開して
+モデルをincludeし，`scripts/export_sim_formats.py`がシェルとモデルをIsaac Sim用のUSDとMuJoCo用のMJCFに変換して，
+そこでも同じ方法でレイアウトを組み立てる．上の画像は1つのアリーナを3つのシミュレータで同じカメラ姿勢から描画したもの．
 
 | シミュレータ | 形式 | 出所 |
 | --- | --- | --- |
-| Gazebo Harmonic | SDF | `worlds/*.world.xacro`（起動時に展開，`world.launch.py`） |
-| Isaac Sim 6.1 | USD | `export/usd/`（`export_sim_formats.py`＋`postprocess_usd.py`） |
-| MuJoCo 3.8 | MJCF | `export/mjcf/`（`export_sim_formats.py`）．起動時にロボットと結合（`mujoco_scene.py`） |
+| Gazebo Harmonic | SDF | 起動時にシェルのxacroを展開し，レイアウトのモデルをinclude（`world.launch.py`） |
+| Isaac Sim 6.1 | USD | `export/usd/shells/`＋`export/usd/models/`を起動時に合成（`export_sim_formats.py`＋`postprocess_usd.py`） |
+| MuJoCo 3.8 | MJCF | `export/mjcf/shells/`＋`export/mjcf/models/`を起動時に合成し，ロボットと結合（`mujoco_scene.py`） |
 
 ロボットのbringup（sobit_home，sobit_light，sobit_pro）は共通のlaunch層[sobits_sim_worlds.sim_launch](sobits_sim_worlds/sim_launch.py)を
 使うため，シミュレータの切り替えは引数1つで済み，ワールド・スポーン姿勢・センサフラグの名前は変わらない：
@@ -90,6 +92,7 @@ ros2 launch sobit_light_bringup sim_minimal.launch.py simulator:=gz     world_mo
 現在は以下の機能に対応している．
 
 - Gazebo（SDF）・Isaac Sim（USD）・MuJoCo（MJCF）で共通のワールドと，3つ全てに使えるロボットごとの`sim_minimal`
+- シェルと，固定家具・動く物体を並べたYAMLレイアウトによるワールド（`extends` / `remove`で派生）．起動時に合成
 - ワールドごとのxacro引数（`world_args`．例：rcw2026_hriの各席に座る人）
 - 固定の家具レイアウトを持つWorldの起動
 - YCB物体のランダム配置
@@ -161,7 +164,7 @@ ros2 launch sobit_light_bringup sim_minimal.launch.py simulator:=gz     world_mo
 
 ### 固定Worldを起動
 
-[world.launch.py](launch/world.launch.py)を`world`引数付きで起動する：[このフォルダ](worlds/)のワールド名（例：`rcw2026_arena`），`wrs`，`small_house`，または絶対パス．xacroの展開，`GZ_SIM_RESOURCE_PATH`の設定（`~/.bashrc`の行は不要）を行い，ros_gz_simの`gzserver`でワールドを実行する．`gzserver`は[simulation_interfaces](https://github.com/ros-simulation/simulation_interfaces)を`/gzserver`以下で提供する（spawn，delete，エンティティ状態，一時停止，リセット；`sobits_sim_worlds.sim_control.SceneClient`を参照）．`headless:=true`でなければGUIは`gz sim -g`で接続する．`paused:=true`で起動後に一時停止する（再開は`ros2 run sobits_sim_worlds sim_state.py play`）．
+[world.launch.py](launch/world.launch.py)を`world`引数付きで起動する：[config/worlds](config/worlds/)のレイアウト名（例：`rcw2026_arena`），[worlds/](worlds/)のワールドファイル，`wrs`，`small_house`，または絶対パス．レイアウトの合成（シェル＋モデル．レイアウト自身の`closed:`が`closed:=`より優先），xacroの展開，`GZ_SIM_RESOURCE_PATH`の設定（`~/.bashrc`の行は不要）を行い，ros_gz_simの`gzserver`でワールドを実行する．`gzserver`は[simulation_interfaces](https://github.com/ros-simulation/simulation_interfaces)を`/gzserver`以下で提供する（spawn，delete，エンティティ状態，一時停止，リセット；`sobits_sim_worlds.sim_control.SceneClient`を参照）．`headless:=true`でなければGUIは`gz sim -g`で接続する．`paused:=true`で起動後に一時停止する（再開は`ros2 run sobits_sim_worlds sim_state.py play`）．
 
 ```sh
 $ ros2 launch sobits_sim_worlds world.launch.py world:=rcw2026_arena closed:=true
@@ -169,7 +172,7 @@ $ ros2 launch sobits_sim_worlds world.launch.py world:=rcw2026_arena closed:=tru
 
 `world_args`でWorldに追加のxacro引数を渡せる（空白区切りの`name:=value`）．rcw2026_hriは席ごとに引数を持つ
 （`person_sofa`・`person_chair_left`・`person_chair_right`・`person_sofa_leather_left`・`person_sofa_leather_right`）．
-値は座る人のモデル名，空席は`none`．使えるモデルはWorldファイルに記載．
+値は座る人のモデル名，空席は`none`．使えるモデルはシェルに記載．
 
 ```sh
 $ ros2 launch sobits_sim_worlds world.launch.py world:=rcw2026_hri world_args:="person_sofa:=owada_sitting person_chair_right:=none"
@@ -207,7 +210,7 @@ $ ros2 launch sobits_sim_worlds random_world.launch.py
 
 | Argument | Description |
 | --- | --- |
-| `base_world` | ベースとなるworldファイル |
+| `base_world` | ベースとなるWorld：レイアウト名（先に合成）またはworldファイル |
 | `placement_config` | 配置面YAML |
 | `models_root` | YCBモデルのルートディレクトリ |
 | `seed` | ランダムシード |
@@ -336,6 +339,30 @@ $ ros2 param set /random_world_manager seed ""
 
 [TODO] GUIによって簡単に家具を配置できるようにする．
 
+### ワールドのレイアウトを書く
+
+家具と物体はレイアウト`config/worlds/<world>.yaml`，建物はシェル`worlds/shells/<shell>.world.xacro`（壁・床・ドア・照明・
+物理設定，および`closed`の天井などxacro引数に依存する部分）に書く．既存の建物での新しい配置はYAMLファイル1つで済む．
+
+```yaml
+shell: rcw2026_arena          # worlds/shells/rcw2026_arena.world.xacro
+closed: false                 # 任意：シェルのclosed引数を固定（無ければlaunchのclosed:= / world_closed）
+static:                       # 家具：ワールド読込時から存在し，動かない
+  bedroom_bed: {uri: model://rcw26_bed, pose: {x: 1.174, y: 0.644, z: 0.0, yaw: 0.0}}
+dynamic:                      # 開始時からある自由物体（物理で動く）
+  bed_cushion: {uri: model://rcw26_cushion, pose: {x: 0.869, y: 0.656, z: 0.47, yaw: 1.0472}}
+```
+
+派生は別のレイアウトから始める：`extends: rcw2026_arena`，`remove: [bed_cushion]`．書いたモデルは親の同名モデルを置き換えるか
+追加される．uriは`model://`・`simready://`・`toxsam://`，姿勢はx / y / z［m］とroll / pitch / yaw［rad］．複数のレイアウトで
+シェルを共有できる（`rcjo2025_arena_infra`は`rcjo2025_arena`と`precomp2025_arena`が使う）．ワールド名がシェル自身の名前の
+シェルでは，合成したワールドがレイアウトの名前になる．
+
+確認は`ros2 launch sobits_sim_worlds world.launch.py world:=<world>`（Gazebo）．Isaac SimとMuJoCoでは，シェルとモデルを一度
+エクスポートする（`export_sim_formats.py --worlds <world>`）．以後レイアウトを編集しても再エクスポートは不要で，launchが合成し直す．
+`scripts/split_world.py`は完全なワールドxacroをシェルとレイアウトに分け，`compare_world_layout.py`・`compare_world_mjcf.py`・
+`compare_world_usd.py`は合成したワールドを古いエクスポートと比較する．
+
 ### 配置エリアYAMLを作成
 
 配置エリアは[config/scenes](config/scenes/)以下のシーンファイルの`placement_areas`で指定する（リセット用プリセットと同じシーン仕様，ADR 0003）．
@@ -389,9 +416,9 @@ GPSRタスクで追加される人モデルも，同様に対象の部屋の周�
 <!-- Worldと家具モデル -->
 ## Worldと家具モデル
 
-WorldファイルはXacro（`.world.xacro`）として[worlds/](worlds/)に，家具モデルは
-[models/](models/)に格納されている．Worldは直接（固定レイアウト）起動することも，
-ランダム配置launchのベースWorldとして渡すこともできる．モデルは2系統に分かれる．
+シェルは[worlds/shells/](worlds/shells/)，レイアウトは[config/worlds/](config/worlds/)，家具モデルは
+[models/](models/)に格納されている．レイアウトは直接（固定家具）起動することも，ランダム配置launchのベースWorldとして
+渡すこともできる．[worlds/](worlds/)にはレイアウトでないワールド（と保存したランダムWorld）を置く．モデルは2系統に分かれる．
 
 - **レガシー/共有モデル**（接頭辞なし）：`dining_table`・`shelf`・`kachaka_shelf`など，
   および`tmc_wrs_gz_worlds`の`wrc_long_table`・`wrc_tall_table`．従来のアリーナやランダム配置システムで使用．
@@ -433,7 +460,7 @@ WorldファイルはXacro（`.world.xacro`）として[worlds/](worlds/)に，�
    パッケージ化する．GLBは**Y-up**かつ単位正規化されているため，`model.sdf`で
    `roll=1.5708`（Y-up→Z-up）と一様な`<scale> = 目標高さ / GLBのY方向寸法`を適用し，
    コリジョン/ビジュアルを`高さ/2`だけ持ち上げて床に接地させる．
-3. Worldから`<uri>model://rcw26_<name></uri>`で参照する．
+3. レイアウトに`uri: model://rcw26_<name>`で置く．
 
 > [!NOTE]
 > 床にはカスタムのplaneを自作せず，既存の`wrc_ground_plane`モデルをincludeすること．
@@ -447,10 +474,10 @@ WorldファイルはXacro（`.world.xacro`）として[worlds/](worlds/)に，�
 <!-- マイルストーン -->
 ## USD（Isaac Sim）・MJCF（MuJoCo）へのエクスポート
 
-[scripts/export_sim_formats.py](scripts/export_sim_formats.py)は各`.world.xacro`
+[scripts/export_sim_formats.py](scripts/export_sim_formats.py)は各レイアウトのシェル
 （`closed:=false|true`）をSDFに展開し，本パッケージの`models/`，`tmc_wrs_gz_worlds/models`，
-`gz_human_sim/models`をリソースパスとして`sdf2usd`（gz-usd）と`sdf2mjcf`（gz-mujoco）を
-実行する．失敗しても処理は継続し，最後にサマリ表を表示する．失敗があれば終了コードは非ゼロ．
+`gz_human_sim/models`をリソースパスとして，シェルとレイアウトが置く全モデルに`sdf2usd`（gz-usd）と
+`sdf2mjcf`（gz-mujoco）を実行して，ワールドを合成する（`empty`などレイアウトでないワールドはそのまま変換）．失敗しても処理は継続し，最後にサマリ表を表示する．失敗があれば終了コードは非ゼロ．
 
 ```bash
 USD_PATH=/opt/openusd-25.05 SDF2USD_BIN=<path>/gz-usd/build-2505/bin/sdf2usd \
@@ -473,10 +500,14 @@ python3 scripts/export_sim_formats.py --closed both --models --out export
 変換は並列実行（`--jobs N`，既定は最大4）．ただしワールドのUSDは全て共有の`usd/materials/`に書き込むため，1つずつ実行する．
 
 ```
-export/sdf/<world>[_closed].sdf            展開済みSDF
-export/usd/<world>[_closed].usda           （+ materials/ テクスチャ）
-export/mjcf/<world>[_closed]/<world>.xml   （+ assets/）
-export/usd/models/<m>/<m>.usda, export/mjcf/models/<m>/<m>.xml   （--models指定時）
+export/layouts/<world>.yaml                 ワールドのレイアウト（extendsを解決した平坦な形）
+export/sdf/shells/<shell>[_closed].sdf      展開済みシェルSDF
+export/usd/shells/<shell>[_closed].usda     （+ shells/materials/ テクスチャ）
+export/mjcf/shells/<shell>[_closed]/<shell>[_closed].xml   （+ assets/）
+export/usd/models/<m>/<m>.usda, export/mjcf/models/<m>/<m>.xml   （レイアウトが置くモデルと--models）
+export/sdf/<world>[_closed].sdf             合成したワールド（worldgen/compose.py．launchも合成する）
+export/usd/<world>[_closed].usda
+export/mjcf/<world>[_closed]/<world>.xml
 ```
 
 このレイアウト（とデータセットID）は`sobits_sim_worlds/assets/layout.py`（標準ライブラリのみ）に一元化されており，export・import・
@@ -498,17 +529,19 @@ python3 scripts/download_sim_assets.py --formats usd --worlds rcw2026_arena --mo
 python3 scripts/publish_sim_assets.py --tag v1      # HF_TOKENまたは`hf auth login`が必要．--dry-runで一覧のみ
 ```
 
-どちらも既定のデータセットは`team-sobits/sobits_sim_assets`（`--repo-id`）．公開されるのは`export/sdf/<world>.sdf`のある
-ワールド，`config/model_assets.yaml`でpublicのモデル，`export/robots/<robot>.json`のあるロボットのみ（バックアップや
-`scene_*.xml`は対象外）．データセットにまだ無いファイルはNEWと表示され，`--allow-new`が必要．
+どちらも既定のデータセットは`team-sobits/sobits_sim_assets`（`--repo-id`）．ワールドはレイアウト（ADR 0006）で，公開されるのは
+git管理下の各レイアウト（`export/layouts/<world>.yaml`）とそのシェル・置かれるモデル，`config/model_assets.yaml`でpublicの
+モデル，`export/robots/<robot>.json`のあるロボットのみ（合成済みワールド，バックアップ，`scene_*.xml`は対象外）．
+データセットにまだ無いファイルはNEWと表示され，`--allow-new`が必要．`--prune`はエクスポートしなくなったファイルを
+データセットから削除する．ダウンロードはレイアウト，次にそのシェルとモデルを取得し，`export/`（上記のパス）にワールドを合成する．
+`rcw2026_hri`と`restaurant`は公開しない（`UNPUBLISHED_WORLDS`）．
 公開時はデータセットカード[docs/hf_dataset_card.md](docs/hf_dataset_card.md)を
 `export/README.md`にコピーし，
 `export/MANIFEST.json`（日付・gitのSHA・実行コマンド・個数・サイズ）を書き出し，`_renders/`とログは除外する．
 ダウンロードは`--formats usd,mjcf,sdf`，`--worlds`，`--models`で絞り込め，`--revision`（ブランチ/タグ）と
 `--force`も指定できる．公開リポジトリならトークン不要．
 データ収集用ワールド（`rcjo2026_data_collection`，`rcw2026_data_collection`．`sobits_sim_worlds/assets/layout.py`の
-`PRIVATE_WORLDS`）は非公開データセットにのみある：`download_sim_assets.py --repo-id team-sobits/sobits_sim_assets_private
---worlds <名前>`で取得し，`publish_sim_assets.py --private-worlds`で公開する．
+`PRIVATE_WORLDS`）は非公開データセット専用（`publish_sim_assets.py --private-worlds`．レイアウトとしてはまだアップロードしていない）．
 
 **モデル**　モデルフォルダ（`models/<model>/`：SDF・config・メッシュ・テクスチャ）はgitに置かず
 Hugging Faceに置く．`config/model_assets.yaml`に従い，公開モデルは`team-sobits/sobits_sim_assets`，
@@ -689,6 +722,8 @@ $ <src>/urdf2usd_ros/scripts/isaac_sim.sh --headless
 
 - [x] 固定家具をベースにしたランダムYCB配置
 - [x] `gz_human_sim`による人モデルスポーン
+- [x] Gazebo・Isaac Sim・MuJoCoで共通のワールド，simulation_interfacesによる実行時のシーン操作
+- [x] シェルとYAMLレイアウトによるワールド，起動時に合成（ADR 0006）
 - [ ] GUIベースの家具配置編集
 
 現時点のバッグや新規機能の依頼を確認するために[Issueページ][issues-url] をご覧ください．

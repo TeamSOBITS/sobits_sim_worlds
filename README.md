@@ -60,15 +60,18 @@
 ## Overview
 
 Simulation worlds and furniture models for the SOBITS robots, written once and used in three simulators.
-The worlds are xacro files (`worlds/*.world.xacro`) built from Gazebo models (`models/`). Gazebo Harmonic runs them directly;
-`scripts/export_sim_formats.py` converts the same worlds and models to USD for Isaac Sim and MJCF for MuJoCo. The picture above
-is one arena rendered by all three from the same camera pose.
+A world is a **shell** (`worlds/shells/<shell>.world.xacro`: walls, floor, doors, lights, physics) plus a **layout**
+(`config/worlds/<world>.yaml`: the furniture and objects placed in it), built from Gazebo models (`models/`)
+([ADR 0006](docs/adr/0006-world-layouts.md)). Each simulator composes the world when it starts: Gazebo Harmonic expands the
+shell and includes the models; `scripts/export_sim_formats.py` converts the shells and models to USD for Isaac Sim and MJCF
+for MuJoCo, where the layout is put together the same way. The picture above is one arena rendered by all three from the
+same camera pose.
 
 | Simulator | Format | Where it comes from |
 | --- | --- | --- |
-| Gazebo Harmonic | SDF | `worlds/*.world.xacro`, expanded at launch (`world.launch.py`) |
-| Isaac Sim 6.1 | USD | `export/usd/` (`export_sim_formats.py` + `postprocess_usd.py`) |
-| MuJoCo 3.8 | MJCF | `export/mjcf/` (`export_sim_formats.py`), merged with the robot at launch (`mujoco_scene.py`) |
+| Gazebo Harmonic | SDF | shell xacro expanded + layout models included at launch (`world.launch.py`) |
+| Isaac Sim 6.1 | USD | `export/usd/shells/` + `export/usd/models/`, composed at launch (`export_sim_formats.py` + `postprocess_usd.py`) |
+| MuJoCo 3.8 | MJCF | `export/mjcf/shells/` + `export/mjcf/models/`, composed at launch and merged with the robot (`mujoco_scene.py`) |
 
 The robot bringups (sobit_home, sobit_light, sobit_pro) share one launch layer, [sobits_sim_worlds.sim_launch](sobits_sim_worlds/sim_launch.py),
 so switching simulators is one argument; world, spawn pose and sensor flags keep their names:
@@ -91,6 +94,7 @@ holds them (`scripts/download_models.py`, `scripts/download_sim_assets.py`), wit
 The following features are currently supported:
 
 - One world source for Gazebo (SDF), Isaac Sim (USD) and MuJoCo (MJCF), and one `sim_minimal` launch per robot for all three
+- Worlds as a shell plus a YAML layout of static furniture and dynamic objects (`extends` / `remove` variants), composed at load
 - Xacro arguments per world (`world_args`, e.g. who sits on each seat of rcw2026_hri)
 - Launching worlds with fixed furniture layouts
 - Random placement of YCB objects
@@ -162,7 +166,7 @@ First prepare the following environment, then proceed to the installation step.
 
 ### Launch a Fixed World
 
-Launch [world.launch.py](launch/world.launch.py) with the `world` argument: a world name from [this folder](worlds/) (e.g. `rcw2026_arena`), `wrs`, `small_house`, or an absolute path. It expands xacro, sets `GZ_SIM_RESOURCE_PATH` (no `~/.bashrc` line needed) and runs the world in ros_gz_sim `gzserver`, which serves [simulation_interfaces](https://github.com/ros-simulation/simulation_interfaces) under `/gzserver` (spawn, delete, entity state, pause, reset; see `sobits_sim_worlds.sim_control.SceneClient`). The GUI attaches with `gz sim -g` unless `headless:=true`; `paused:=true` pauses the world once it is up (`ros2 run sobits_sim_worlds sim_state.py play` resumes it).
+Launch [world.launch.py](launch/world.launch.py) with the `world` argument: a layout name from [config/worlds](config/worlds/) (e.g. `rcw2026_arena`), a world file from [worlds/](worlds/), `wrs`, `small_house`, or an absolute path. It composes a layout (shell + models; a layout's own `closed:` wins over `closed:=`), expands xacro, sets `GZ_SIM_RESOURCE_PATH` (no `~/.bashrc` line needed) and runs the world in ros_gz_sim `gzserver`, which serves [simulation_interfaces](https://github.com/ros-simulation/simulation_interfaces) under `/gzserver` (spawn, delete, entity state, pause, reset; see `sobits_sim_worlds.sim_control.SceneClient`). The GUI attaches with `gz sim -g` unless `headless:=true`; `paused:=true` pauses the world once it is up (`ros2 run sobits_sim_worlds sim_state.py play` resumes it).
 
 ```sh
 $ ros2 launch sobits_sim_worlds world.launch.py world:=rcw2026_arena closed:=true
@@ -170,7 +174,7 @@ $ ros2 launch sobits_sim_worlds world.launch.py world:=rcw2026_arena closed:=tru
 
 `world_args` passes more xacro args to the world, space separated `name:=value`. rcw2026_hri takes one per seat
 (`person_sofa`, `person_chair_left`, `person_chair_right`, `person_sofa_leather_left`, `person_sofa_leather_right`):
-a seated person model, or `none` for a free seat; the world file lists the person models.
+a seated person model, or `none` for a free seat; its shell lists the person models.
 
 ```sh
 $ ros2 launch sobits_sim_worlds world.launch.py world:=rcw2026_hri world_args:="person_sofa:=owada_sitting person_chair_right:=none"
@@ -208,7 +212,7 @@ The main arguments are as follows.
 
 | Argument | Description |
 | --- | --- |
-| `base_world` | Base world file |
+| `base_world` | Base world: a layout name (composed first) or a world file |
 | `placement_config` | Placement-surface YAML |
 | `models_root` | Root directory of the YCB models |
 | `seed` | Random seed |
@@ -337,6 +341,31 @@ How to create a new world.
 
 [TODO] Make it easy to place furniture through a GUI.
 
+### Write a World Layout
+
+Furniture and objects are a layout, `config/worlds/<world>.yaml`; the building is a shell,
+`worlds/shells/<shell>.world.xacro` (walls, floor, doors, lights, physics, and anything that depends on xacro args such as the
+`closed` ceiling). A new arrangement in an existing building is only a YAML file:
+
+```yaml
+shell: rcw2026_arena          # worlds/shells/rcw2026_arena.world.xacro
+closed: false                 # optional: fix the shell's closed arg (else the launch's closed:= / world_closed)
+static:                       # furniture: part of the world when it loads, never moves
+  bedroom_bed: {uri: model://rcw26_bed, pose: {x: 1.174, y: 0.644, z: 0.0, yaw: 0.0}}
+dynamic:                      # free bodies present at start (physics moves them)
+  bed_cushion: {uri: model://rcw26_cushion, pose: {x: 0.869, y: 0.656, z: 0.47, yaw: 1.0472}}
+```
+
+A variant starts from another layout: `extends: rcw2026_arena`, `remove: [bed_cushion]`, and the models it lists replace
+or add to the parent's. A uri is `model://`, `simready://` or `toxsam://`; a pose takes x / y / z in metres and roll / pitch /
+yaw in radians. Several layouts can share a shell (`rcjo2025_arena_infra` serves `rcjo2025_arena` and `precomp2025_arena`):
+a shell whose world is named after itself gives the composed world the layout's name.
+
+Check a layout with `ros2 launch sobits_sim_worlds world.launch.py world:=<world>` (Gazebo). For Isaac Sim and MuJoCo, export
+its shell and models once (`export_sim_formats.py --worlds <world>`); a later layout edit needs no re-export, the launches
+compose again. `scripts/split_world.py` turns a full world xacro into a shell and a layout, and `compare_world_layout.py`,
+`compare_world_mjcf.py`, `compare_world_usd.py` compare a composed world with an old export.
+
 ### Create a Placement-Area YAML
 
 Placement areas are the `placement_areas` of a scene file under [config/scenes](config/scenes/) (one scene spec with the reset presets, ADR 0003).
@@ -390,9 +419,9 @@ People added by GPSR tasks are likewise placed around the target room while avoi
 <!-- Worlds and furniture models -->
 ## Worlds and Furniture Models
 
-World files live in [worlds/](worlds/) and furniture models in [models/](models/).
-Worlds are written as `.world.xacro` and can be launched directly (fixed layout) or fed to
-the random-placement launch as a base world. The models fall into two families:
+Shells live in [worlds/shells/](worlds/shells/), layouts in [config/worlds/](config/worlds/) and furniture models in
+[models/](models/). A layout can be launched directly (fixed furniture) or fed to the random-placement launch as a base
+world; [worlds/](worlds/) keeps the worlds that are not layouts (and random worlds you save). The models fall into two families:
 
 - **Legacy / shared models** (unprefixed) such as `dining_table`, `shelf`, `kachaka_shelf`,
   plus `wrc_long_table`, `wrc_tall_table` from `tmc_wrs_gz_worlds` — used by the older arenas and by
@@ -438,7 +467,7 @@ The source GLBs live in `real_furniture/` (untracked). To add one:
    `meshes/<name>.glb`. GLBs are **Y-up** and unit-normalized, so `model.sdf` applies
    `roll=1.5708` (Y-up -> Z-up) and a uniform `<scale> = target_height / GLB_Y_extent`,
    with the collision/visual raised by `height/2` to rest on the floor.
-3. Reference it in a world with `<uri>model://rcw26_<name></uri>`.
+3. Place it in a layout with `uri: model://rcw26_<name>`.
 
 > [!NOTE]
 > For the floor, include the existing `wrc_ground_plane` model rather than authoring a
@@ -452,10 +481,10 @@ The source GLBs live in `real_furniture/` (untracked). To add one:
 <!-- Milestones -->
 ## Exporting to USD (Isaac Sim) and MJCF (MuJoCo)
 
-[scripts/export_sim_formats.py](scripts/export_sim_formats.py) expands each `.world.xacro`
-(`closed:=false|true`) to SDF, then runs `sdf2usd` (gz-usd) and `sdf2mjcf` (gz-mujoco) with
-this package's `models/`, `tmc_wrs_gz_worlds/models` and `gz_human_sim/models` as resource
-paths. Failures do not stop the run; a summary table is printed and the exit code is non-zero
+[scripts/export_sim_formats.py](scripts/export_sim_formats.py) expands each layout's shell
+(`closed:=false|true`) to SDF, then runs `sdf2usd` (gz-usd) and `sdf2mjcf` (gz-mujoco) on it and on every model the layouts
+place, with this package's `models/`, `tmc_wrs_gz_worlds/models` and `gz_human_sim/models` as resource paths, and composes
+the worlds (worlds that are not layouts, such as `empty`, are converted whole). Failures do not stop the run; a summary table is printed and the exit code is non-zero
 if any target failed.
 
 ```bash
@@ -712,6 +741,8 @@ For the robot bringup command, see [Run on Isaac Sim](../sobit_home/README.md#ru
 
 - [x] Random YCB placement on top of fixed furniture
 - [x] Human-model spawning via `gz_human_sim`
+- [x] One world source for Gazebo, Isaac Sim and MuJoCo; runtime scene control through simulation_interfaces
+- [x] Worlds as shells plus YAML layouts, composed at load (ADR 0006)
 - [ ] GUI-based furniture placement editing
 
 See the [Issues page][issues-url] to check current bugs and feature requests.
