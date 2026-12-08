@@ -369,7 +369,7 @@ dynamic:                      # free bodies present at start (physics moves them
 ```
 
 A variant starts from another layout: `extends: rcw2026_arena`, `remove: [bed_cushion]`, and the models it lists replace
-or add to the parent's. A uri is `model://`, `fuel://<owner>/<model>` (a Gazebo Fuel model, e.g. `fuel://OpenRobotics/Fridge`), `simready://`, `toxsam://` or `primitive://<name>` (a box, cylinder
+or add to the parent's. A uri is `model://<name>` (a model folder, or a Gazebo Fuel model by the name `config/model_assets.yaml` registers it under: `model://fuel_fridge` is `fuel://OpenRobotics/Fridge` there, and Gazebo downloads it), `simready://`, `toxsam://` or `primitive://<name>` (a box, cylinder
 or sphere from `config/primitive_models.yaml`, written for each simulator on first use and never uploaded); one that resolves to
 `none` (through `args`) is left out. A pose takes x / y / z in metres and roll / pitch / yaw in radians.
 

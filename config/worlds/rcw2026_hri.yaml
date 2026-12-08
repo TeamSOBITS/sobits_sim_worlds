@@ -28,4 +28,4 @@ static:
   person_standing_near_door: {uri: "model://owada_standing_2", pose: {x: -5.8, y: 1.5, z: 0, yaw: 0}}
 dynamic:
   laundry_basket: {uri: "model://laundry_basket", pose: {x: 4.30848, y: -3.65584, z: 0}}
-  bag: {uri: "fuel://OpenRobotics/Small Dry Bag Handle", pose: {x: -5.40941, y: 2.5021, z: 0.023547, yaw: -1.57}}
+  bag: {uri: "model://fuel_small_dry_bag_handle", pose: {x: -5.40941, y: 2.5021, z: 0.023547, yaw: -1.57}}
