@@ -1,0 +1,88 @@
+"""GPSR worlds (worldgen.gpsr): what a command may name, the LLM plan checked against it, and the world layout."""
+import json
+
+import pytest
+
+from sobits_sim_worlds.worldgen import catalog, gpsr, layout, placement
+
+BASE = 'rcjo2025_arena'
+COMMAND = 'Locate a kitchen item in the living room then take it and bring it to Charlie in the study room'
+
+
+@pytest.fixture(scope='module')
+def know():
+    return gpsr.knowledge(BASE)
+
+
+def test_knowledge_comes_from_the_layout_and_the_catalogue(know):
+    assert set(know['rooms']) == {'living room', 'study room', 'dining room', 'bedroom'}
+    assert know['rooms']['living room'] == 'living_room'
+    assert know['locations']['long table'] == 'living_room#long_table'
+    assert 'bed' in know['locations'] and 'bed' not in know['placement_locations']  # no surface to put things on
+    assert set(know['placement_locations']) <= set(know['locations'])
+    assert know['objects']['apple'] == ['model://ycb_013_apple'] and len(know['objects']['cups']) > 1
+    assert set(know['categories']) == set(catalog.categories()) and 'apple' in know['categories']['food']
+    assert gpsr.object_label('ycb_065-a_cups') == 'cups'
+
+
+def test_generated_command_names_only_the_world(know):
+    pytest.importorskip('robocupathome_generator')
+    command = gpsr.generate_command(know, 'objects', seed=5)
+    assert command == gpsr.generate_command(know, 'objects', seed=5) and command[0].isupper()
+
+
+def test_generator_missing_says_how_to_install(know, monkeypatch):
+    import sys
+    monkeypatch.setitem(sys.modules, 'robocupathome_generator.gpsr_commands', None)
+    with pytest.raises(RuntimeError, match='pip install'):
+        gpsr.generate_command(know)
+
+
+def test_plan_is_checked_against_the_world(know):
+    answer = '```json\n%s\n```' % json.dumps({
+        'object_spawns': [{'object_name': 'Mug', 'target_location': 'living_room#long_table'}], 'human_spawns': []})
+    plan = gpsr.parse_plan(answer, know, COMMAND)
+    assert plan['object_spawns'] == [{'object_name': 'mug', 'target_location': 'long table'}]
+    assert plan['human_spawns'] == [{'target_room': 'study room', 'count': 1}]  # Charlie: added from the command
+    assert gpsr.parse_plan('{}', know, 'Tell me how many foods there are on the shelf')['human_spawns'] == []
+    with pytest.raises(RuntimeError, match="the object 'unicorn'"):
+        gpsr.parse_plan('{"object_spawns": [{"object_name": "unicorn", "target_location": "shelf"}]}', know)
+    with pytest.raises(RuntimeError, match='not JSON'):
+        gpsr.parse_plan('sure! here is the plan', know)
+    assert COMMAND in gpsr.build_prompt(COMMAND, know) and '"long table"' in gpsr.build_prompt(COMMAND, know)
+
+
+def test_plan_becomes_a_world_layout(know, tmp_path):
+    plan = {'object_spawns': [{'object_name': 'mug', 'target_location': 'long table'},
+                              {'object_name': 'apple', 'target_location': 'long table'}],
+            'human_spawns': [{'target_room': 'study room', 'count': 1}]}
+    sdf = tmp_path / 'base.sdf'
+    sdf.write_text(layout.compose_sdf(layout.load(BASE)))
+    specs = gpsr.plan_specs(plan, BASE, know, seed=1, world_sdf=str(sdf))
+    assert specs == gpsr.plan_specs(plan, BASE, know, seed=1, world_sdf=str(sdf))
+    assert [(s['name'], s['static']) for s in specs] == [
+        ('gpsr_mug_01', False), ('gpsr_apple_02', False), ('gpsr_person_01', True)]
+    assert specs[0]['uri'] == 'model://ycb_025_mug' and specs[2]['uri'] == gpsr.PERSON_MODEL
+    table = next(m for m in layout.load(BASE).models if m['name'] == 'living_room#long_table')
+    assert all(abs(s['pose'][0] - table['pose']['x']) < 0.7 and abs(s['pose'][1] - table['pose']['y']) < 0.7
+               and s['pose'][2] == pytest.approx(0.4 + placement.DROP) for s in specs[:2])
+    (tmp_path / 'gpsr_x.yaml').write_text(placement.layout_text(BASE, specs, 'GPSR command: ' + COMMAND))
+    lay = layout.load(str(tmp_path / 'gpsr_x.yaml'))
+    assert lay.base == BASE and [m['name'] for m in lay.static][-1] == 'gpsr_person_01'
+    assert [m['name'] for m in lay.dynamic][-2:] == ['gpsr_mug_01', 'gpsr_apple_02']
+    with pytest.raises(RuntimeError, match='needs world_sdf'):
+        gpsr.plan_specs(plan, BASE, know, seed=1)
+
+
+def test_people_stand_inside_the_walls_of_the_shell(tmp_path):
+    """The arena frame is written in the shell (no included frame model): its walls bound the floor."""
+    from sobits_sim_worlds.assets.layout import MODELS_DIR
+    from sobits_sim_worlds.worldgen import humans
+    sdf = tmp_path / 'base.sdf'
+    sdf.write_text(layout.compose_sdf(layout.load(BASE)))
+    (x0, x1, y0, y1), obstacles = humans.build_obstacles_and_bounds(str(sdf), str(MODELS_DIR))
+    assert 6.0 < x1 - x0 < 10.1 and 4.0 < y1 - y0 < 8.2 and len(humans.inline_model_rects(str(sdf))) > 4
+    poses = humans.generate_human_spawn_poses(str(sdf), str(MODELS_DIR), 3, '7')
+    assert len(poses) == 3 and poses == humans.generate_human_spawn_poses(str(sdf), str(MODELS_DIR), 3, '7')
+    assert all(x0 <= x <= x1 and y0 <= y <= y1 and not humans.point_collides(x, y, obstacles, humans.HUMAN_RADIUS)
+               for x, y, _z, _yaw in poses)
