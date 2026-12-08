@@ -44,6 +44,7 @@
      door_upper / door_lower set one), the layouts' doors: key. -->
 <sdf version="1.10" xmlns:xacro="http://www.ros.org/wiki/xacro">
   <xacro:include filename="$(find sobits_sim_worlds)/worlds/include/world_common.xacro"/>
+  <xacro:include filename="$(find sobits_sim_worlds)/worlds/include/sun.xacro"/>
   <xacro:include filename="$(find sobits_sim_worlds)/worlds/include/wood_floor.xacro"/>
 
   <world name='rcw2026_arena_infra'>
@@ -64,6 +65,7 @@
     <!-- Plugins, physics, scene, sun and the 20 x 20 m floor (covers the staging area outside the doors, where the
          robot starts at x ~ -5.8): worlds/include/world_common.xacro -->
     <xacro:world_common ambient="0.3 0.3 0.3 1"/>
+    <xacro:sun/>  <!-- the light: the shell's own -->
     <xacro:wood_floor/>  <!-- the floor to look at: visual only -->
 
     <!-- ════════════════════════════════════════════════════════════════════ -->

@@ -11,6 +11,7 @@
   <xacro:arg name="door_lower" default="$(arg doors)"/>
   <xacro:property name="closed" value="$(arg closed)"/>
   <xacro:include filename="$(find sobits_sim_worlds)/worlds/include/world_common.xacro"/>
+  <xacro:include filename="$(find sobits_sim_worlds)/worlds/include/sun.xacro"/>
   <xacro:include filename="$(find sobits_sim_worlds)/worlds/include/wood_floor.xacro"/>
 
   <!-- The arena: walls (rcjo2025_frame), ceiling and lights; the 2 entrance doors. models/rcjo2025_frame is the
@@ -134,6 +135,7 @@
 
   <world name='rcjo2025_arena_infra'>
     <xacro:world_common/>
+    <xacro:sun/>  <!-- the light: the shell's own -->
     <xacro:wood_floor/>  <!-- the floor to look at: visual only -->
     <xacro:rcjo2025_frame name="rcjo2025_frame" wall_h="${2.5 if closed else 0.8}" ceiling="${closed}" lights="${closed}"/>
     <xacro:rcjo2025_doors front_x="-5.0" upper="$(arg door_upper)" lower="$(arg door_lower)"/>

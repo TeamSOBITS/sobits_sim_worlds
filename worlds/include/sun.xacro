@@ -1,0 +1,28 @@
+<?xml version="1.0" ?>
+<!--
+  The sun a shell is lit by, as one macro: a directional light that casts shadows. A shell adds its own lights next
+  to it (the ceiling lights of a closed arena) or leaves it out. The Isaac Sim export adds its sky dome light to the
+  worlds that have this sun (export.usd_postprocess).
+
+    <xacro:include filename="$(find sobits_sim_worlds)/worlds/include/sun.xacro"/>
+    <world name="my_infra">
+      <xacro:world_common/>
+      <xacro:sun/>
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:macro name="sun">
+    <light type="directional" name="sun">
+      <cast_shadows>true</cast_shadows>
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.8 0.8 0.8 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <attenuation>
+        <range>1000</range>
+        <constant>0.9</constant>
+        <linear>0.01</linear>
+        <quadratic>0.001</quadratic>
+      </attenuation>
+      <direction>-0.5 0.1 -0.9</direction>
+    </light>
+  </xacro:macro>
+</robot>

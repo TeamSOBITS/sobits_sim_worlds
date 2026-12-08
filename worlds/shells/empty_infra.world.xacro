@@ -4,8 +4,10 @@
      No closed variant: there is nothing to close. -->
 <sdf version="1.10" xmlns:xacro="http://www.ros.org/wiki/xacro">
   <xacro:include filename="$(find sobits_sim_worlds)/worlds/include/world_common.xacro"/>
+  <xacro:include filename="$(find sobits_sim_worlds)/worlds/include/sun.xacro"/>
 
   <world name='empty_infra'>
     <xacro:world_common/>
+    <xacro:sun/>  <!-- the light: the shell's own -->
   </world>
 </sdf>
