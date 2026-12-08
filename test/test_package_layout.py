@@ -160,7 +160,7 @@ def test_model_files_skip_backups(tmp_path):
 
 
 def test_simready_credits_cover_the_scenes():
-    """Every simready:// uri in config/scenes/ is credited in config/simready_assets.yaml (CC-BY-4.0, ADR 0004)."""
+    """Every simready:// uri in config/tasks/ is credited in config/simready_assets.yaml (CC-BY-4.0, ADR 0004)."""
     entries = registry.load(registry.SIMREADY_MANIFEST)
     uris = registry.scene_simready_uris()
     assert uris, 'no scene uses a SimReady asset (simready_demo.yaml should)'

@@ -1,7 +1,7 @@
 # ToxSam models our scenes can use (ADR 0005): toxsam://<name> builds <name> from this recipe on first use
 # (importers.toxsam, scripts/import_toxsam.py) into <asset root>/toxsam/<name>/. They are never uploaded to our
 # Hugging Face datasets: the GLB comes from ToxSam/cc0-models-Polygonal-Mind at the pinned revision every time.
-# check_model_assets.py checks every entry and fails when a toxsam:// uri in config/scenes/ has none.
+# check_model_assets.py checks every entry and fails when a toxsam:// uri in config/tasks/ has none.
 #
 # Fields: collection (ToxSam collection id), asset (its name), revision (cc0-models-Polygonal-Mind commit),
 #         exactly one real size: height | length (largest extent) | scale (the GLBs have game scale); mass (kg)

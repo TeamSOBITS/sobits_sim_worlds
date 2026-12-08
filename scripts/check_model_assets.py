@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Check config/model_assets.yaml against models/: every model has an entry and every entry a model; and
-config/simready_assets.yaml against config/scenes/: every simready:// uri a scene uses is credited (ADR 0004);
+config/simready_assets.yaml against config/tasks/: every simready:// uri a scene uses is credited (ADR 0004);
 config/toxsam_assets.yaml: valid recipes, and every toxsam:// uri a scene uses has a confirmed one (ADR 0005);
 and the <inertial> of every dynamic link in models/ (assets.model_inertia).
 

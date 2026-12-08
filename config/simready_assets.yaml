@@ -1,7 +1,7 @@
 # NVIDIA SimReady assets our scenes use (ADR 0004). They are fetched from nvidia/simready-assets on first use
 # (importers.simready) and never re-hosted; this file is their CC-BY-4.0 attribution: title, author, licence,
 # source at the pinned revision, and what we change. check_model_assets.py fails when a simready:// uri in
-# config/scenes/ has no entry here (or names another revision).
+# config/tasks/ has no entry here (or names another revision).
 #
 # Fields: title, author, license (SPDX), revision (dataset commit), url, simulators (where the import works:
 #         isaac, mujoco, gz; an isaac-only asset lists isaac), changes, note; optional inertia: the mass

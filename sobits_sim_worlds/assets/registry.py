@@ -14,7 +14,7 @@ from sobits_sim_worlds.importers import simready, toxsam
 
 MANIFEST = layout.PKG / 'config' / 'model_assets.yaml'
 SIMREADY_MANIFEST = layout.PKG / 'config' / 'simready_assets.yaml'
-SCENES_DIR = layout.PKG / 'config' / 'scenes'
+SCENES_DIR = layout.PKG / 'config' / 'tasks'
 SIMREADY_REQUIRED = ('title', 'author', 'license', 'revision', 'url', 'simulators')
 TOXSAM_MANIFEST = toxsam.MANIFEST
 TOXSAM_REQUIRED = ('collection', 'asset', 'revision', 'title', 'author', 'license', 'url', 'confirmed')
@@ -74,7 +74,7 @@ def local_models(models_dir=layout.MODELS_DIR):
 
 
 def scene_uris(scheme, scenes_dir=SCENES_DIR):
-    """{uri: [scene file names]} of every uri: <scheme>... in config/scenes/*.yaml."""
+    """{uri: [scene file names]} of every uri: <scheme>... in config/tasks/*.yaml."""
     found = {}
 
     def walk(node, name):
@@ -93,12 +93,12 @@ def scene_uris(scheme, scenes_dir=SCENES_DIR):
 
 
 def scene_simready_uris(scenes_dir=SCENES_DIR):
-    """{simready uri: [scene file names]} of every uri: simready://... in config/scenes/*.yaml."""
+    """{simready uri: [scene file names]} of every uri: simready://... in config/tasks/*.yaml."""
     return scene_uris(simready.SCHEME, scenes_dir)
 
 
 def scene_toxsam_uris(scenes_dir=SCENES_DIR):
-    """{toxsam uri: [scene file names]} of every uri: toxsam://... in config/scenes/*.yaml."""
+    """{toxsam uri: [scene file names]} of every uri: toxsam://... in config/tasks/*.yaml."""
     return scene_uris(toxsam.SCHEME, scenes_dir)
 
 
