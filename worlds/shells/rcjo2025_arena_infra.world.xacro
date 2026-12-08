@@ -1,138 +1,22 @@
 <?xml version="1.0" ?>
-<!-- Shell of the RoboCup Japan Open 2025 arena (ADR 0006): walls, floor, lights. Shared by the layouts
-     config/worlds/rcjo2025_arena.yaml and precomp2025_arena.yaml (their furniture and objects); a composed world
-     takes the layout's name (the world below is named after this shell). -->
-<sdf version="1.8" xmlns:xacro="http://www.ros.org/wiki/xacro">
-  <!-- TODO: allow xacro -->
-  <xacro:arg name="fast_physics" default="true" />
-  <xacro:arg name="trofast_knob" default="true" />
-  <xacro:arg name="highrtf" default="false" />
-  <!-- closed:=true -> 2.5 m walls + ceiling + lights;
-       false keeps the original open 0.8 m frame. -->
-  <xacro:arg name="closed" default="false" />
-  <xacro:property name="closed" value="$(arg closed)" />
-  <xacro:include filename="$(find sobits_sim_worlds)/worlds/include/rcjo2025_frame.xacro" />
+<!-- The RoboCup Japan Open 2025 arena: 10 x 8.1 m, 4 rooms, 2 entrance doors in the front (-X) wall.
+     Infra shell (ADR 0006): shared by every layout with shell: rcjo2025_arena_infra; a composed world takes its layout's name.
+     closed:=true -> 2.5 m walls + ceiling + ceiling lights (0.8 m walls otherwise).
+     doors:=open|closed (both entrance doors; door_upper / door_lower set one), the layouts' doors: key. -->
+<sdf version="1.10" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:arg name="closed" default="false"/>
+  <xacro:arg name="doors" default="open"/>
+  <xacro:arg name="door_upper" default="$(arg doors)"/>
+  <xacro:arg name="door_lower" default="$(arg doors)"/>
+  <xacro:property name="closed" value="$(arg closed)"/>
+  <xacro:include filename="$(find sobits_sim_worlds)/worlds/include/world_common.xacro"/>
+  <xacro:include filename="$(find sobits_sim_worlds)/worlds/include/rcjo2025_frame.xacro"/>
 
   <world name='rcjo2025_arena_infra'>
-    <plugin
-        filename="gz-sim-physics-system"
-        name="gz::sim::systems::Physics">
-    </plugin>
-
-    <plugin
-        filename="gz-sim-user-commands-system"
-        name="gz::sim::systems::UserCommands">
-    </plugin>
-
-    <plugin
-        filename="gz-sim-scene-broadcaster-system"
-        name="gz::sim::systems::SceneBroadcaster">
-    </plugin>
-
-    <plugin
-        filename="gz-sim-sensors-system"
-        name="gz::sim::systems::Sensors">
-    </plugin>
-
-    <scene>
-      <grid>false</grid>
-    </scene>
-
-    <!-- <plugin
-        filename="EntityTree"
-        name="Entity tree">
-    </plugin> -->
-
-    <!-- Scene Manager -->
-    <!-- <plugin filename="GzSceneManager" name="Scene Manager">
-      <gz-gui>
-        <property key="resizable" type="bool">false</property>
-        <property key="width" type="double">5</property>
-        <property key="height" type="double">5</property>
-        <property key="state" type="string">floating</property>
-        <property key="showTitleBar" type="bool">false</property>
-      </gz-gui>
-    </plugin> -->
-
-    <!-- World control -->
-    <!-- <plugin filename="WorldControl" name="World control">
-      <gz-gui>
-        <title>World control</title>
-        <property type="bool" key="showTitleBar">false</property>
-        <property type="bool" key="resizable">false</property>
-        <property type="double" key="height">72</property>
-        <property type="double" key="width">121</property>
-        <property type="double" key="z">1</property>
-
-        <property type="string" key="state">floating</property>
-        <anchors target="3D View">
-        <line own="left" target="left"/>
-        <line own="bottom" target="bottom"/>
-        </anchors>
-      </gz-gui>
-
-      <play_pause>true</play_pause>
-      <step>true</step>
-      <start_paused>true</start_paused>
-      <service>/world/world_demo/control</service>
-      <stats_topic>/world/world_demo/stats</stats_topic>
-    </plugin> -->
-
-    <physics name="4ms" type="ignored">
-        <max_step_size>0.004</max_step_size>
-        <real_time_update_rate>250</real_time_update_rate>
-        <real_time_factor>1.0</real_time_factor>
-    </physics>
-    
-    <!--light-->
-    <light type="directional" name="sun">
-      <cast_shadows>true</cast_shadows>
-      <pose relative_to=''>0 0 10 0 0 0</pose>
-      <diffuse>0.8 0.8 0.8 1</diffuse>
-      <specular>0.2 0.2 0.2 1</specular>
-      <attenuation>
-          <range>1000</range>
-          <constant>0.9</constant>
-          <linear>0.01</linear>
-          <quadratic>0.001</quadratic>
-      </attenuation>
-      <direction>-0.5 0.1 -0.9</direction>
-    </light>
-
-    <!--gravity-->
-    <gravity>0 0 -9.8</gravity>
-
-    <!-- Import models -->
-    <!-- Global Models -->
-    <include>
-      <name>floor_plane_fl</name>
-      <static>1</static>
-      <uri>model://wrc_ground_plane</uri>
-      <pose relative_to=''>5 5 0 0 0 0</pose>
-    </include>
-    <include>
-      <name>floor_plane_fr</name>
-      <static>1</static>
-      <uri>model://wrc_ground_plane</uri>
-      <pose relative_to=''>5 -5 0 0 0 0</pose>
-    </include>
-    <include>
-      <name>floor_plane_bl</name>
-      <static>1</static>
-      <uri>model://wrc_ground_plane</uri>
-      <pose relative_to=''>-5 5 0 0 0 0</pose>
-    </include>
-    <include>
-      <name>floor_plane_br</name>
-      <static>1</static>
-      <uri>model://wrc_ground_plane</uri>
-      <pose relative_to=''>-5 -5 0 0 0 0</pose>
-    </include>
-
-    <xacro:rcjo2025_frame name="rcjo2025_frame"
-                          wall_h="${2.5 if closed else 0.8}"
-                          ceiling="${closed}" lights="${closed}"/>
+    <xacro:world_common/>
+    <xacro:rcjo2025_frame name="rcjo2025_frame" wall_h="${2.5 if closed else 0.8}" ceiling="${closed}" lights="${closed}"
+                          half_x="5.0" half_y="4.05"/>
+    <xacro:rcjo2025_doors front_x="-5.0" upper="$(arg door_upper)" lower="$(arg door_lower)"/>
     <!-- RANDOM_YCB_OBJECTS -->
-
   </world>
 </sdf>

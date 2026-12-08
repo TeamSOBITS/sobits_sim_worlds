@@ -14,7 +14,7 @@
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
 
   <xacro:macro name="rcjo2025_frame"
-               params="name:=rcjo2025_frame wall_h:=0.8 ceiling:=false lights:=false">
+               params="name:=rcjo2025_frame wall_h:=0.8 ceiling:=false lights:=false half_x:=5.0 half_y:=4.05">
 
     <!-- Slab centre and the derived ceiling/lamp heights. -->
     <xacro:property name="cz"      value="${wall_h/2.0}"/>
@@ -23,6 +23,10 @@
     <xacro:property name="ceil_t"  value="0.1"/>
     <xacro:property name="ceil_cz" value="${wall_h + ceil_t/2.0}"/>
     <xacro:property name="lamp_z"  value="${wall_h - 0.1}"/>
+    <!-- Outer box: the front wall (with the two door gaps, y 1..2 and -3..-2) at x = -half_x, the back wall at
+         +half_x, the side walls at y = +/-half_y. The defaults are the RCJ arena (10 x 8.1 m); the interior
+         partitions and the door gaps do not move with it (pnp_challenge_infra: half_x 7, half_y 6.05). -->
+    <xacro:property name="in_y" value="${half_y - 0.05}"/>
 
     <!-- One wall slab: X/Y from the floor plan, Z from wall_h. -->
     <xacro:macro name="frame_wall" params="wname x y yaw sx sy">
@@ -49,12 +53,14 @@
         </inertial>
 
         <!-- Outer perimeter. -->
-        <xacro:frame_wall wname="wall_front_left"   x="-5.0" y="3.0"   yaw="0.0"  sx="0.1" sy="2.0"/>
-        <xacro:frame_wall wname="wall_front_center" x="-5.0" y="-0.5"  yaw="0.0"  sx="0.1" sy="3.0"/>
-        <xacro:frame_wall wname="wall_front_right"  x="-5.0" y="-3.5"  yaw="0.0"  sx="0.1" sy="1.0"/>
-        <xacro:frame_wall wname="wall_side_right"   x="0.0"  y="-4.05" yaw="1.57" sx="0.1" sy="10.1"/>
-        <xacro:frame_wall wname="wall_side_left"    x="0.0"  y="4.05"  yaw="1.57" sx="0.1" sy="10.1"/>
-        <xacro:frame_wall wname="wall_back"         x="5.0"  y="0.0"   yaw="0.0"  sx="0.1" sy="8.0"/>
+        <xacro:frame_wall wname="wall_front_left"   x="${-half_x}" y="${round((2.0 + in_y) / 2, 4)}"  yaw="0.0"
+                          sx="0.1" sy="${round(in_y - 2.0, 4)}"/>
+        <xacro:frame_wall wname="wall_front_center" x="${-half_x}" y="-0.5"  yaw="0.0"  sx="0.1" sy="3.0"/>
+        <xacro:frame_wall wname="wall_front_right"  x="${-half_x}" y="${round(-(3.0 + in_y) / 2, 4)}" yaw="0.0"
+                          sx="0.1" sy="${round(in_y - 3.0, 4)}"/>
+        <xacro:frame_wall wname="wall_side_right"   x="0.0"  y="${-half_y}" yaw="1.57" sx="0.1" sy="${round(2 * half_x + 0.1, 4)}"/>
+        <xacro:frame_wall wname="wall_side_left"    x="0.0"  y="${half_y}"  yaw="1.57" sx="0.1" sy="${round(2 * half_x + 0.1, 4)}"/>
+        <xacro:frame_wall wname="wall_back"         x="${half_x}"  y="0.0"   yaw="0.0"  sx="0.1" sy="${round(2 * in_y, 4)}"/>
 
         <!-- Interior partitions. -->
         <xacro:frame_wall wname="inside_wall_side_left"             x="0.0"    y="3.5"  yaw="0.0"  sx="0.1" sy="1.0"/>
@@ -70,11 +76,11 @@
         <xacro:if value="${ceiling}">
           <collision name="ceiling">
             <pose>0.0 0.0 ${ceil_cz} 0.0 0.0 0.0</pose>
-            <geometry><box><size>10.1 8.2 ${ceil_t}</size></box></geometry>
+            <geometry><box><size>${round(2 * half_x + 0.1, 4)} ${round(2 * half_y + 0.1, 4)} ${ceil_t}</size></box></geometry>
           </collision>
           <visual name="ceiling_v">
             <pose>0.0 0.0 ${ceil_cz} 0.0 0.0 0.0</pose>
-            <geometry><box><size>10.1 8.2 ${ceil_t}</size></box></geometry>
+            <geometry><box><size>${round(2 * half_x + 0.1, 4)} ${round(2 * half_y + 0.1, 4)} ${ceil_t}</size></box></geometry>
             <material>
               <ambient>${struct_c}</ambient>
               <diffuse>${struct_c}</diffuse>
@@ -101,14 +107,43 @@
             </light>
           </xacro:macro>
 
-          <xacro:frame_light lname="ceiling_light_fl" x="-3.0" y="2.0"/>
-          <xacro:frame_light lname="ceiling_light_fr" x="-3.0" y="-2.0"/>
-          <xacro:frame_light lname="ceiling_light_cl" x="0.0"  y="2.0"/>
-          <xacro:frame_light lname="ceiling_light_cr" x="0.0"  y="-2.0"/>
-          <xacro:frame_light lname="ceiling_light_bl" x="3.0"  y="2.0"/>
-          <xacro:frame_light lname="ceiling_light_br" x="3.0"  y="-2.0"/>
+          <xacro:property name="lx" value="${round(0.6 * half_x, 4)}"/>
+          <xacro:property name="ly" value="${round(half_y * 2.0 / 4.05, 4)}"/>
+          <xacro:frame_light lname="ceiling_light_fl" x="${-lx}" y="${ly}"/>
+          <xacro:frame_light lname="ceiling_light_fr" x="${-lx}" y="${-ly}"/>
+          <xacro:frame_light lname="ceiling_light_cl" x="0.0"  y="${ly}"/>
+          <xacro:frame_light lname="ceiling_light_cr" x="0.0"  y="${-ly}"/>
+          <xacro:frame_light lname="ceiling_light_bl" x="${lx}"  y="${ly}"/>
+          <xacro:frame_light lname="ceiling_light_br" x="${lx}"  y="${-ly}"/>
         </xacro:if>
       </link>
     </model>
+  </xacro:macro>
+
+  <!-- The two entrance doors in the front-wall gaps (y 1..2: upper, -3..-2: lower) at x = front_x: static 0.9 x 0.05
+       x 2.0 m panels. closed fills the gap; open is swung out of the arena about its hinge, clear of the gap. -->
+  <xacro:macro name="rcjo2025_doors" params="front_x:=-5.0 upper:=open lower:=open">
+    <xacro:macro name="door_panel" params="dname state closed_y open_y">
+      <model name="${dname}">
+        <static>true</static>
+        <xacro:if value="${state == 'closed'}"><pose>${front_x} ${closed_y} 1.0 0 0 1.5708</pose></xacro:if>
+        <xacro:if value="${state == 'open'}"><pose>${round(front_x - 0.44631, 5)} ${open_y} 1.0 0 0 -2.52716</pose></xacro:if>
+        <link name="panel">
+          <collision name="col">
+            <geometry><box><size>0.9 0.05 2.0</size></box></geometry>
+          </collision>
+          <visual name="vis">
+            <geometry><box><size>0.9 0.05 2.0</size></box></geometry>
+            <material>
+              <ambient>0.72 0.52 0.32 1</ambient>
+              <diffuse>0.72 0.52 0.32 1</diffuse>
+              <specular>0.1 0.1 0.1 1</specular>
+            </material>
+          </visual>
+        </link>
+      </model>
+    </xacro:macro>
+    <xacro:door_panel dname="arena_door_upper" state="${upper}" closed_y="1.5" open_y="0.73143"/>
+    <xacro:door_panel dname="arena_door_lower" state="${lower}" closed_y="-2.5" open_y="-3.26"/>
   </xacro:macro>
 </robot>
