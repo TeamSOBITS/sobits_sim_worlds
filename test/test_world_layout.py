@@ -493,4 +493,4 @@ def test_every_shell_has_the_same_sky():
     shells = sorted((Path(__file__).resolve().parents[1] / 'worlds' / 'shells').glob('*.world.xacro'))
     skies = {ET.fromstring(subprocess.run(['xacro', str(s)], capture_output=True, text=True, check=True).stdout)
              .findtext('world/scene/background') for s in shells}
-    assert skies == {'0.8 0.85 0.9 1'}
+    assert skies == {'0.3 0.55 0.85 1'}

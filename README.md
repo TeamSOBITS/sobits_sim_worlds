@@ -556,9 +556,10 @@ The source GLBs live in `real_furniture/` (untracked). To add one:
 > material needs its `<diffuse>` term (a bare `<plane>` + `albedo_map` renders black).
 
 > [!NOTE]
-> The sky colour is one value too: `world_common.xacro`'s `sky` (`0.8 0.85 0.9`), written as the SDF's
+> The sky colour is one value too: `world_common.xacro`'s `sky` (`0.3 0.55 0.85`, a clear blue), written as the SDF's
 > `<scene><background>`. Gazebo draws it as the background, and the export copies it to MuJoCo (a flat skybox) and
-> Isaac Sim (the colour of the sky dome light).
+> Isaac Sim (the colour of the sky dome light). The lights are each shell's own: `<xacro:sun/>`
+> (`worlds/include/sun.xacro`), plus the ceiling lights of a closed arena.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 

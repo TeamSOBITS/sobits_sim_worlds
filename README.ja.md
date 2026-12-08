@@ -540,8 +540,9 @@ GPSRタスクの人モデルも，同様に対象の部屋の周辺で衝突回�
 > （素の`<plane>`＋`albedo_map`は黒く表示される）．
 
 > [!NOTE]
-> 空の色も1つの値である．`world_common.xacro`の`sky`（`0.8 0.85 0.9`）がSDFの`<scene><background>`になり，
+> 空の色も1つの値である．`world_common.xacro`の`sky`（`0.3 0.55 0.85`，澄んだ青）がSDFの`<scene><background>`になり，
 > Gazeboは背景として描画し，エクスポートがMuJoCo（単色のskybox）とIsaac Sim（空のドームライトの色）に写す．
+> 照明は各シェルが持つ：`<xacro:sun/>`（`worlds/include/sun.xacro`）と，closedのアリーナの天井ライト．
 
 <p align="right">(<a href="#readme-top">上に戻る</a>)</p>
 

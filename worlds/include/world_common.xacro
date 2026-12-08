@@ -1,7 +1,8 @@
 <?xml version="1.0" ?>
 <!--
   What every infra shell (worlds/shells/*_infra.world.xacro) shares, as one macro: the gz-sim systems, the physics
-  step, gravity, the scene, the sun and the floor's collision plane with its friction (ground_plane, no visual).
+  step, gravity, the scene with the sky colour, and the floor's collision plane with its friction (ground_plane, no
+  visual). Lights are the shell's own: <xacro:sun/> (worlds/include/sun.xacro), ceiling lights when closed.
   The floor a shell shows is its own: <xacro:wood_floor/> (worlds/include/wood_floor.xacro) or other visual-only
   models; empty_infra shows none.
 
@@ -15,7 +16,7 @@
   floor_mu / floor_mu2: the floor's friction coefficients (ODE mu, mu2), the one place the floor's friction is set.
 -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
-  <xacro:macro name="world_common" params="ambient:='' sky:='0.8 0.85 0.9 1' floor_mu:=100 floor_mu2:=50">
+  <xacro:macro name="world_common" params="ambient:='' sky:='0.3 0.55 0.85 1' floor_mu:=100 floor_mu2:=50">
     <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
     <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
     <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
@@ -37,20 +38,6 @@
     </physics>
 
     <gravity>0 0 -9.8</gravity>
-
-    <light type="directional" name="sun">
-      <cast_shadows>true</cast_shadows>
-      <pose>0 0 10 0 0 0</pose>
-      <diffuse>0.8 0.8 0.8 1</diffuse>
-      <specular>0.2 0.2 0.2 1</specular>
-      <attenuation>
-        <range>1000</range>
-        <constant>0.9</constant>
-        <linear>0.01</linear>
-        <quadratic>0.001</quadratic>
-      </attenuation>
-      <direction>-0.5 0.1 -0.9</direction>
-    </light>
 
     <!-- The floor's collision, in every simulator: one plane at z = 0 with the friction given here, and nothing to
          see. What the floor looks like is the shell's own (wood_floor.xacro, or its own visual-only models). -->

@@ -21,7 +21,7 @@ SLEEP_ATTR = 'physxArticulation:sleepThreshold'
 FLOOR_PREFIXES = ('floor_plane', 'ground_plane')
 FLOOR_COLLIDER = 'floor_collision'
 SKY = 'sky'
-SKY_COLOR = (0.8, 0.85, 0.9)  # world_common.xacro's default sky, when the world's SDF is not at hand; untextured
+SKY_COLOR = (0.3, 0.55, 0.85)  # world_common.xacro's default sky, when the world's SDF is not at hand; untextured
 SKY_INTENSITY = 600.0
 
 
