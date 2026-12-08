@@ -6,6 +6,7 @@ physics and plugins. config/worlds/<world>.yaml lists the models placed in it:
   shell: rcw2026_arena        # worlds/shells/rcw2026_arena.world.xacro
   closed: false               # optional default of the shell's `closed` xacro arg
   extends: rcw2026_arena      # optional: start from another layout (its shell, closed and models)
+  base: rcw2026_arena         # written by dump() for a flat copy of a variant: the root of its extends chain
   remove: [bed_cushion]       # optional, with extends: drop these models of the parent
   static:                     # furniture: part of the world when it loads, never moves
     bedroom_bed: {uri: model://rcw26_bed, pose: {x: 1.174, y: 0.644, z: 0.0, yaw: 0.0}}
@@ -43,6 +44,7 @@ class Layout:
     path: Path
     shell: str = ''
     closed: object = None                          # None: the shell's default
+    base: str = ''                                 # root of the extends chain ('' = this layout)
     models: list = field(default_factory=list)     # [{'name', 'uri', 'pose', 'static'}], in file order
 
     @property
@@ -131,7 +133,7 @@ def load(world, layouts_dir=None, _seen=()):
     if path in _seen:
         raise ValueError('layout %s extends itself (%s)' % (path.stem, ' -> '.join(p.stem for p in _seen)))
     doc = yaml.safe_load(path.read_text()) or {}
-    unknown = set(doc) - {'shell', 'closed', 'extends', 'remove'} - set(KINDS)
+    unknown = set(doc) - {'shell', 'closed', 'extends', 'remove', 'base'} - set(KINDS)
     if unknown:
         raise ValueError('%s: unknown keys %s' % (path.name, sorted(unknown)))
     models = _models(doc, path.name)
@@ -146,18 +148,23 @@ def load(world, layouts_dir=None, _seen=()):
         models = [m for m in parent.models if m['name'] not in removed | own] + models
         shell = doc.get('shell') or parent.shell
         closed = doc['closed'] if 'closed' in doc else parent.closed
+        base = parent.base or parent.name
     else:
         if doc.get('remove'):
             raise ValueError('%s: remove needs extends' % path.name)
         shell, closed = doc.get('shell'), doc.get('closed')
+        base = doc.get('base') or ''  # a flat copy (dump) keeps its root
     if not shell:
         raise ValueError('%s: no shell' % path.name)
-    return Layout(name=path.stem, path=path, shell=str(shell), closed=closed, models=models)
+    return Layout(name=path.stem, path=path, shell=str(shell), closed=closed, models=models,
+                  base='' if base == path.stem else str(base))
 
 
 def dump(lay):
     """YAML text of a layout with extends resolved (the dataset copy, layouts/<world>.yaml)."""
     doc = {'shell': lay.shell}
+    if lay.base:
+        doc['base'] = lay.base
     if lay.closed is not None:
         doc['closed'] = bool(lay.closed)
     for kind in KINDS:
@@ -194,8 +201,10 @@ def expand_shell(layout, closed=None, xacro_args=None, shells_dir=None):
 
 
 def world_name(layout, shell_world):
-    """The composed world's name: the layout's when the shell's world (shell_world) is named after the shell."""
-    return layout.name if shell_world == layout.shell else shell_world
+    """The composed world's name: when the shell's world (shell_world) is named after the shell (a shared shell), the
+    name of the layout at the root of the extends chain (a variant keeps its parent's world name, topics and prim
+    paths); else the shell's world name."""
+    return (layout.base or layout.name) if shell_world == layout.shell else shell_world
 
 
 def compose_sdf(layout, closed=None, xacro_args=None, shells_dir=None, shell=None):

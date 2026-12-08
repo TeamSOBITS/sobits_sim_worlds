@@ -307,7 +307,8 @@ def test_dump_round_trip(dirs, tmp_path):
     out = tmp_path / 'flat'
     write(out, 'variant.yaml', layout.dump(var))
     flat = layout.load('variant', out)  # no extends left: loads on its own
-    assert (flat.shell, flat.closed, flat.models) == (var.shell, var.closed, var.models)
+    assert (flat.shell, flat.closed, flat.models, flat.base) == (var.shell, var.closed, var.models, var.base)
+    assert var.base == 'base'  # 'variant' extends 'base': the flat copy keeps its root
 
 
 def test_shared_shell_takes_layout_name(tmp_path):
@@ -317,6 +318,8 @@ def test_shared_shell_takes_layout_name(tmp_path):
     assert "<world name='w'>" in layout.compose_sdf(lay, shell=text)  # a shell named after itself: the layout's name
     other = layout.Layout(name='w', path=tmp_path, shell='hri', models=[])
     assert "<world name='arena_infra'>" in layout.compose_sdf(other, shell=text)  # another world name is kept
+    variant = layout.Layout(name='w_can', path=tmp_path, shell='arena_infra', models=[], base='w')
+    assert "<world name='w'>" in layout.compose_sdf(variant, shell=text)  # a variant keeps its root's name
     shell = tmp_path / 'shells' / 'arena_infra.usda'
     write(shell.parent, shell.name, '#usda 1.0\n(\n    defaultPrim = "arena_infra"\n)\n\ndef "arena_infra"\n{\n}\n')
     out = (tmp_path / 'w.usda')
