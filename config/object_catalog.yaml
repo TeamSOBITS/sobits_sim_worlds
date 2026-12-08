@@ -1,11 +1,17 @@
-# Objects the randomizers may place (random_world.launch.py, GPSR worlds), one model:// name per line.
+# Objects the randomizers may place (random_world.launch.py, GPSR worlds), one per line. The key is a model name
+# (model://<name>) or a full uri (fuel://, primitive://, simready://, toxsam://): any object, not only the YCB set.
 #   category  what a placement area's allowed_categories selects (written here by hand; TODO = not decided, an error)
 #   radius    circle around the model origin that holds the object (m): two objects are clear of each other when
 #             their centres are at least radius + radius apart
 #   size      its bounding box x, y, z in the model frame (m); z is its height: it only goes on a surface with
 #             that much clearance
+#   label     what a GPSR command calls it (default: from the name, ycb_013_apple -> apple)
 #   bottom    z of its lowest point when the model origin is not at its bottom (m)
 # radius / size / bottom are measured: scripts/measure_models.py objects --write (keeps the categories).
+bag_black: {bottom: 0.002, category: bag, label: black bag, radius: 0.166, size: [0.186, 0.27, 0.4]}
+folded_shirt_green: {bottom: -0.025, category: clothes, label: green shirt, radius: 0.178, size: [0.28, 0.22, 0.05]}
+folded_shirt_white: {bottom: -0.025, category: clothes, label: white shirt, radius: 0.178, size: [0.28, 0.22, 0.05]}
+rcw26_cushion: {category: household, label: cushion, radius: 0.367, size: [0.339, 0.65, 0.297]}
 ycb_001_cheez-it: {category: food, radius: 0.087, size: [0.071, 0.163, 0.213]}
 ycb_002_sugar_box: {category: food, radius: 0.05, size: [0.049, 0.094, 0.176]}
 ycb_003_jell-o_chocolate_pudding_box: {category: food, radius: 0.067, size: [0.132, 0.121, 0.038]}
@@ -86,3 +92,5 @@ ycb_073-e_lego_duplo: {category: task_item, radius: 0.05, size: [0.069, 0.099, 0
 ycb_073-f_lego_duplo: {category: task_item, radius: 0.022, size: [0.036, 0.036, 0.043]}
 ycb_073-g_lego_duplo: {category: task_item, radius: 0.213, size: [0.133, 0.304, 0.059]}
 ycb_077_rubiks_cube: {category: task_item, radius: 0.04, size: [0.075, 0.076, 0.058]}
+"fuel://OpenRobotics/Small Dry Bag Handle": {bottom: -0.014, category: bag, label: dry bag, radius: 0.104, size: [0.159, 0.159, 0.295]}
+"primitive://box_to_pick": {bottom: -0.037, category: shape, label: blue box, radius: 0.053, size: [0.075, 0.075, 0.075]}

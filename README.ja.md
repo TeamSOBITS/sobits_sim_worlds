@@ -420,13 +420,14 @@ placement_areas:
   面は追従する．`python3 scripts/measure_models.py surfaces <model> --write`がモデルのコリジョンから
   （平らで上向きの空いた長方形を）見つける（`trimesh`が必要）．`manual: true`のエントリは書かれたまま残り，
   面のないモデルは`surfaces: {}`として載せる．
-- **[config/object_catalog.yaml](config/object_catalog.yaml)**：置ける物体の一覧．`category`（手で書く．名前から
+- **[config/object_catalog.yaml](config/object_catalog.yaml)**：置ける物体の一覧（YCBセットのほか，`model://`・`fuel://`・
+  `primitive://`・`simready://`・`toxsam://`の物体も1行ずつ追加できる）．`category`（手で書く．名前から
   推測しない．YCBセットのfood・kitchen_item・tool・shape・task_item），`radius`，バウンディングボックス`size`を持つ．
   `python3 scripts/measure_models.py objects --write`がradiusとsizeを測り，新しい`ycb_*`モデルをカテゴリ`TODO`で追加する．
 
 2つの物体は，中心間の距離が`radius + radius + gap`以上のとき重ならないとみなす．ワールドリセット
 （`SceneResetter`，タスクのモデルの`radius`）と同じ規則である（`sobits_sim_worlds/randomization/clearance.py`）．
-物体は面の内側に収まり，棚板には高さに足りるclearanceがある場合のみ置かれる．
+物体は面の内側に収まり，バウンディングボックスが収まる面にのみ，棚板には高さに足りるclearanceがある場合のみ置かれる．
 `scripts/check_model_assets.py`は，カテゴリのない物体，カタログにない`ycb_*`モデル，`model_surfaces.yaml`にない
 レイアウトの静的モデル，モデルにない面を指す配置エリアをエラーにする．
 

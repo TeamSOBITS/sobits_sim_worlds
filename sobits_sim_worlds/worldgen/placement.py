@@ -151,9 +151,13 @@ def sample_pose_with_rng(area, placed, rng, radius=0.0):
 
 
 def eligible_uris(area, uris=None):
-    """The catalogue objects an area takes: its allowed_categories, and no taller than the surface's clearance."""
+    """The catalogue objects an area takes: its allowed_categories, no taller than the surface's clearance, and
+    with a bounding box that fits on the surface (a cushion does not go on a shelf board)."""
     clear = area["rect"].get("clearance")
     found = catalog.uris(area.get("allowed_categories"), None if clear is None else clear - 0.02)
+    room = sorted(area["rect"].get("size") or [math.inf, math.inf])
+    found = [u for u in found
+             if all(side <= space for side, space in zip(sorted((catalog.entry(u).get("size") or [0, 0])[:2]), room))]
     return found if uris is None else [u for u in found if u in set(uris)]
 
 

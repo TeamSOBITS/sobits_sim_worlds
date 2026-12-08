@@ -425,14 +425,16 @@ Where things can stand and what can be placed are two files, shared by the rando
   model, so a surface follows furniture that is moved or turned. `python3 scripts/measure_models.py surfaces
   <model> --write` finds them from the model's collisions (flat, upward, free rectangles; needs `trimesh`); an entry
   with `manual: true` is kept as written, and a model without a surface is listed with `surfaces: {}`.
-- **[config/object_catalog.yaml](config/object_catalog.yaml)**: every object that may be placed, with its `category`
+- **[config/object_catalog.yaml](config/object_catalog.yaml)**: every object that may be placed (the YCB set, and any
+  other `model://`, `fuel://`, `primitive://`, `simready://` or `toxsam://` object: one line each), with its `category`
   (written by hand, never guessed from the name; the YCB set's food, kitchen_item, tool, shape, task_item), its
   `radius` and its bounding box `size`. `python3 scripts/measure_models.py objects --write` measures radius and size
   and adds new `ycb_*` models with category `TODO`.
 
 Two objects are clear of each other when their centres are at least `radius + radius + gap` apart: the same rule
 the world reset (`SceneResetter`, `radius` of a task's model) uses (`sobits_sim_worlds/randomization/clearance.py`).
-An object stays inside its surface, and only goes on a shelf board with enough clearance for its height.
+An object stays inside its surface, only goes on a surface its bounding box fits on, and only on a shelf board
+with enough clearance for its height.
 `scripts/check_model_assets.py` fails when an object has no category, a `ycb_*` model is not in the catalogue, a
 static model of a layout is not in `model_surfaces.yaml`, or a placement area names a surface its model does not have.
 

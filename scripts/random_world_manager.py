@@ -173,9 +173,13 @@ class RandomWorldManager(Node):
     def _spawn_layout(self, layout_specs):
         spawned_names = []
         for spec in layout_specs:
-            sdf = build_spawn_sdf(spec['uri'], spec['name'], is_static=spec.get('static', False))
             x, y, z, yaw = spec['pose']
-            if not self._scene.spawn(spec['name'], '', from_pose(build_pose(x, y, z, yaw)), resource_string=sdf):
+            if spec['uri'].startswith(('model://', 'fuel://', 'http')):  # its SDF, as a free body (or static)
+                sdf = build_spawn_sdf(spec['uri'], spec['name'], is_static=spec.get('static', False))
+                done = self._scene.spawn(spec['name'], '', from_pose(build_pose(x, y, z, yaw)), resource_string=sdf)
+            else:  # primitive://, simready://, toxsam://: built for Gazebo on first use
+                done = self._scene.spawn(spec['name'], spec['uri'], from_pose(build_pose(x, y, z, yaw)))
+            if not done:
                 raise RuntimeError(f'Failed to spawn entity {spec["name"]!r}.')
             spawned_names.append(spec['name'])
         return spawned_names

@@ -10,12 +10,14 @@ from sobits_sim_worlds.assets.sdf_models import model_roots, model_sdf
 
 FILE = Path(__file__).resolve().parents[2] / 'config' / 'object_catalog.yaml'
 TODO = 'TODO'
-HEADER = '''# Objects the randomizers may place (random_world.launch.py, GPSR worlds), one model:// name per line.
+HEADER = '''# Objects the randomizers may place (random_world.launch.py, GPSR worlds), one per line. The key is a model name
+# (model://<name>) or a full uri (fuel://, primitive://, simready://, toxsam://): any object, not only the YCB set.
 #   category  what a placement area's allowed_categories selects (written here by hand; TODO = not decided, an error)
 #   radius    circle around the model origin that holds the object (m): two objects are clear of each other when
 #             their centres are at least radius + radius apart
 #   size      its bounding box x, y, z in the model frame (m); z is its height: it only goes on a surface with
 #             that much clearance
+#   label     what a GPSR command calls it (default: from the name, ycb_013_apple -> apple)
 #   bottom    z of its lowest point when the model origin is not at its bottom (m)
 # radius / size / bottom are measured: scripts/measure_models.py objects --write (keeps the categories).'''
 
@@ -36,7 +38,13 @@ def height(e):
 
 
 def name_of(uri):
+    """The catalogue key of a uri: the model name of model://<name>, else the uri itself."""
     return uri[len('model://'):].strip('/') if uri.startswith('model://') else uri
+
+
+def uri_of(key):
+    """The uri of a catalogue key: a full uri as it is, else model://<key>."""
+    return key if '://' in key else 'model://' + key
 
 
 def entry(uri, path=None):
@@ -46,7 +54,7 @@ def entry(uri, path=None):
 def uris(categories=None, max_height=None, path=None):
     """model:// uris of the catalogue, of the given categories and no taller than max_height."""
     allowed = set(categories) if categories else None
-    return sorted('model://' + n for n, e in load(path).items()
+    return sorted(uri_of(n) for n, e in load(path).items()
                   if (allowed is None or e.get('category') in allowed)
                   and (max_height is None or height(e) <= max_height))
 

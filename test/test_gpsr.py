@@ -23,6 +23,7 @@ def test_knowledge_comes_from_the_layout_and_the_catalogue(know):
     assert know['objects']['apple'] == ['model://ycb_013_apple'] and len(know['objects']['cups']) > 1
     assert set(know['categories']) == set(catalog.categories()) and 'apple' in know['categories']['food']
     assert gpsr.object_label('ycb_065-a_cups') == 'cups'
+    assert know['objects']['blue box'] == ['primitive://box_to_pick']  # a label written in the catalogue
 
 
 def test_generated_command_names_only_the_world(know):

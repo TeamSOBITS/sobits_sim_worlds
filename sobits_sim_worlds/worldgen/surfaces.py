@@ -74,7 +74,8 @@ def surface(uri, name=None, path=None):
 
 def world_rect(pose, s, edge_margin=0.0):
     """A surface of a model at pose ({x, y, z, yaw} or 6 floats) as a rectangle in the world:
-    {x, y, yaw, hx, hy, z, clearance}; hx / hy are the half sides left inside edge_margin."""
+    {x, y, yaw, hx, hy, z, clearance, size}; hx / hy are the half sides left inside edge_margin, size the whole
+    surface."""
     if not isinstance(pose, dict):
         pose = dict(zip(('x', 'y', 'z', 'roll', 'pitch', 'yaw'), pose))
     yaw = float(pose.get('yaw', 0.0)) + float(s.get('yaw', 0.0))
@@ -85,7 +86,7 @@ def world_rect(pose, s, edge_margin=0.0):
         raise ValueError('edge_margin %s leaves nothing of a %s x %s surface' % (edge_margin, *s['size']))
     return {'x': float(pose.get('x', 0.0)) + c * cx - sn * cy, 'y': float(pose.get('y', 0.0)) + sn * cx + c * cy,
             'yaw': yaw, 'hx': hx, 'hy': hy, 'z': float(pose.get('z', 0.0)) + float(s['z']),
-            'clearance': s.get('clearance')}
+            'clearance': s.get('clearance'), 'size': list(s['size'])}
 
 
 def sample(rect, rng):

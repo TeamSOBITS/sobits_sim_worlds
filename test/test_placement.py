@@ -15,8 +15,13 @@ WORLDS = [n for n in layout.names() if layout.load(n).placement_areas]
 def test_every_object_has_a_written_category_and_a_measured_radius():
     assert catalog.problems() == []
     entries = catalog.load()
-    assert {'model://' + n for n in entries} >= set(catalog.discover_ycb_uris())
-    assert set(catalog.categories()) == {'food', 'kitchen_item', 'tool', 'shape', 'task_item'}
+    assert {catalog.uri_of(n) for n in entries} >= set(catalog.discover_ycb_uris())
+    assert set(catalog.categories()) >= {'food', 'kitchen_item', 'tool', 'shape', 'task_item'}
+    # any uri, not only YCB models: a key is a model name or a full uri
+    assert catalog.entry('primitive://box_to_pick')['category'] == 'shape'
+    assert 'fuel://OpenRobotics/Small Dry Bag Handle' in catalog.uris(['bag'])
+    assert 'model://folded_shirt_white' in catalog.uris(['clothes'])
+    assert catalog.uri_of('ycb_013_apple') == 'model://ycb_013_apple' and catalog.name_of('toxsam://x') == 'toxsam://x'
     assert catalog.entry('model://ycb_013_apple')['category'] == 'food'
     assert catalog.entry('model://ycb_048_hammer')['category'] == 'tool'  # not guessed from the name
     assert catalog.uris(['food']) and all(catalog.entry(u)['category'] == 'food' for u in catalog.uris(['food']))
@@ -77,9 +82,10 @@ def test_random_objects_stand_on_their_surface_clear_of_each_other(world):
             u = math.cos(-r['yaw']) * (x - r['x']) - math.sin(-r['yaw']) * (y - r['y'])
             v = math.sin(-r['yaw']) * (x - r['x']) + math.cos(-r['yaw']) * (y - r['y'])
             assert abs(u) <= r['hx'] + 1e-9 and abs(v) <= r['hy'] + 1e-9
-            assert z == pytest.approx(r['z'] + placement.DROP) and s['static'] is False
+            assert z == pytest.approx(r['z'] + placement.DROP - e.get('bottom', 0.0)) and s['static'] is False
             assert not area['allowed_categories'] or e['category'] in area['allowed_categories']
             assert r['clearance'] is None or catalog.height(e) <= r['clearance']
+            assert all(a <= b for a, b in zip(sorted(e['size'][:2]), sorted(r['size'])))  # it fits on the surface
             for px, py, pr in on[s['area_key']]:
                 assert math.hypot(x - px, y - py) >= pr + e['radius'] + placement.GAP - 1e-9
             on[s['area_key']].append((x, y, e['radius']))

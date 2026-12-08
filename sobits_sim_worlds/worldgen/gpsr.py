@@ -30,7 +30,7 @@ def _words(name):
 
 def object_label(model):
     """What a catalogue object is called in a command: ycb_013_apple -> apple, ycb_065-a_cups -> cups."""
-    return _words(re.sub(r'^ycb_\d+(-[a-z])?_', '', model))
+    return _words(re.sub(r'^ycb_\d+(-[a-z])?_', '', model.split('://')[-1].split('/')[-1])).lower()
 
 
 def knowledge(base):
@@ -54,8 +54,8 @@ def knowledge(base):
             placement_locations[label] = m['name']
     objects, categories = {}, {}
     for model, e in sorted(catalog.load().items()):
-        label = object_label(model)
-        objects.setdefault(label, []).append('model://' + model)
+        label = e.get('label') or object_label(model)
+        objects.setdefault(label, []).append(catalog.uri_of(model))
         if label not in categories.setdefault(e['category'], []):
             categories[e['category']].append(label)
     return {'names': list(NAMES), 'rooms': rooms, 'locations': locations, 'placement_locations': placement_locations,

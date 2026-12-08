@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Measure models for the randomizers (needs trimesh; run it after adding or changing a model):
 
-  measure_models.py objects [--write]              radius / size of every object of config/object_catalog.yaml,
-                                                   and new ycb_* models added with category TODO
+  measure_models.py objects [--write]              radius / size of every object of config/object_catalog.yaml
+                                                   (any uri), and new ycb_* models added with category TODO
   measure_models.py surfaces <model>... [--write]  the flat places of furniture models where objects can stand ->
                                                    config/model_surfaces.yaml (entries with manual: true are kept)
   measure_models.py surfaces --layouts [--write]   the same for every static model the world layouts place
@@ -68,10 +68,29 @@ def _geometry(geom, sdf_path):
     return None
 
 
+def sdf_of(uri):
+    """(SDF root element, the file's path) of any object uri: a model:// or fuel:// model, a primitive:// recipe, a
+    simready:// or toxsam:// model that was built once for Gazebo (FileNotFoundError when it was not)."""
+    from sobits_sim_worlds.importers import primitive, simready, toxsam
+    if primitive.is_primitive(uri):
+        text = primitive.model_sdf(primitive.parse_uri(uri))
+        text = text if '<sdf' in text else '<sdf version="1.10">%s</sdf>' % text
+        return ET.fromstring(text), Path('.')
+    for importer in (simready, toxsam):
+        if uri.startswith(importer.__name__.rsplit('.', 1)[1] + '://'):
+            parsed = importer.parse_uri(uri)
+            path = importer.sim_file('gz', parsed[0] if isinstance(parsed, tuple) else parsed)
+            if not path.is_file():
+                raise FileNotFoundError('%s is not built yet (%s)' % (uri, path))
+            return ET.parse(path).getroot(), path
+    path = Path(sdf_models.resolve_uri(uri, download=False))
+    return ET.parse(path).getroot(), path
+
+
 def model_parts(uri, kinds=('collision', 'visual')):
     """[(name, is_box, mesh in the model frame)] of the first kind of geometry the model has."""
-    sdf_path = Path(sdf_models.resolve_uri(uri, download=False))
-    model = ET.parse(sdf_path).getroot().find('model')
+    root, sdf_path = sdf_of(uri)
+    model = root.find('model')
     for kind in kinds:
         parts = []
         for link in model.findall('link'):
@@ -182,9 +201,15 @@ def cmd_objects(args):
     for uri in catalog.discover_ycb_uris():
         entries.setdefault(uri[len('model://'):], {'category': 'TODO'})
     lines = [catalog.HEADER]
-    for name in sorted(entries):
-        e = {'category': entries[name].get('category', 'TODO'), **measure_object('model://' + name)}
-        lines.append('%s: %s' % (name, _flow(e)))
+    for name in sorted(entries, key=lambda n: ('://' in n, n)):
+        e = dict(entries[name])
+        try:
+            e = {**{k: v for k, v in e.items() if k not in ('radius', 'size', 'bottom')},
+                 **measure_object(catalog.uri_of(name))}
+        except FileNotFoundError as exc:  # a simready / toxsam model not built here: its values are kept
+            print('%s: not measured, %s' % (name, exc), file=sys.stderr)
+        e = {'category': e.pop('category', 'TODO'), **e}
+        lines.append('%s: %s' % ('"%s"' % name if '://' in name else name, _flow(e)))
     text = '\n'.join(lines) + '\n'
     if args.write:
         catalog.FILE.write_text(text)
