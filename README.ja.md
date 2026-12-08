@@ -31,14 +31,14 @@
       <ul>
         <li><a href="#固定worldを起動">固定Worldを起動</a></li>
         <li><a href="#ランダムworldを起動">ランダムWorldを起動</a></li>
-        <li><a href="#gpsrタスクのworldを作る">GPSRタスクのWorldを作る</a></li>
+        <li><a href="#gpsrコマンドのタスクを作る">GPSRコマンドのタスクを作る</a></li>
         <li><a href="#ランタイムでランダムworldを再生成">ランタイムでランダムWorldを再生成</a></li>
       </ul>
     </li>
     <li>
     <a href="#新しいWorld作成">新しいWorld作成</a>
       <ul>
-        <li><a href="#配置エリアを定義">配置エリアを定義</a></li>
+        <li><a href="#ランダム物体を置く">ランダム物体を置く</a></li>
         <li><a href="#ランダム生成launchを使う">ランダム生成launchを使う</a></li>
       </ul>
     </li>
@@ -62,7 +62,7 @@
 
 SOBITSロボット用のシミュレーションワールドと家具モデル．一度書いたワールドを3つのシミュレータで使う．
 ワールドは**シェル**（`worlds/shells/<shell>.world.xacro`：壁・床・ドア・照明・物理設定）と**レイアウト**
-（`config/worlds/<world>.yaml`：そこに置く家具と物体）の組で，Gazeboモデル（`models/`）から作る
+（`config/worlds/<world>.yaml`：そこに置く家具．物体はタスクが持つ）の組で，Gazeboモデル（`models/`）から作る
 （[ADR 0006](docs/adr/0006-world-layouts.md)）．各シミュレータは起動時にワールドを合成する．Gazebo Harmonicはシェルを展開して
 モデルをincludeし，`scripts/export_sim_formats.py`がシェルとモデルをIsaac Sim用のUSDとMuJoCo用のMJCFに変換して，
 そこでも同じ方法でレイアウトを組み立てる．上の画像は1つのアリーナを3つのシミュレータで同じカメラ姿勢から描画したもの．
@@ -97,13 +97,13 @@ ros2 launch sobit_light_bringup sim_minimal.launch.py simulator:=gz     world_mo
 - ワールドごとのxacro引数（`world_args`．例：rcw2026_hriの各席に座る人）
 - 固定の家具レイアウトを持つWorldの起動
 - カタログの物体（YCB）を家具面に動的物体としてランダム配置
-- YAMLによる配置面設定
+- タスクの`random:`ブロックによるランダム物体（既定は全家具面，または列挙した面）．リセット・起動ごとに引き直す
 - 家具モデルの`model.sdf`からの配置面サイズ・高さ推定
 - 棚の`plate1` / `plate2` / `plate3`のような複数面指定
-- `allowed_categories`による物体カテゴリ制限
+- `categories`による物体カテゴリ制限
 - `human_count`による`gz_human_sim`人モデルの自動スポーン
-- GPSRコマンド用のワールドレイアウト（RoboCup@Home CommandGenerator + LLMの計画）
-- 生成したWorldの保存
+- GPSRコマンド用のタスク（RoboCup@Home CommandGenerator + LLMの計画）
+- 生成した物体のタスクとしての保存
 - ROS 2サービスによるランダム物体のランタイム再生成
 
 > [!TODO]
@@ -200,7 +200,7 @@ SOBITSのロボット（sobit_home，sobit_light，sobit_pro）の`sim_minimal`�
 
 ### ランダムWorldを起動
 
-[random_world.launch.py](launch/random_world.launch.py)を用いることで，固定家具をベースに物体と人をランダム配置したWorldを生成して起動できる．物体は[config/object_catalog.yaml](config/object_catalog.yaml)から選ばれ，[config/model_surfaces.yaml](config/model_surfaces.yaml)の家具面に置かれる．物体は動的（押せる・把持できる）で，静的なのは家具のみ．
+[random_world.launch.py](launch/random_world.launch.py)を用いることで，固定家具の上に物体と人をランダム配置したWorldを起動できる．物体は[config/object_catalog.yaml](config/object_catalog.yaml)から選ばれ，[config/model_surfaces.yaml](config/model_surfaces.yaml)の家具面に置かれる．物体は動的（押せる・把持できる）で，静的なのは家具のみ．置き場所はタスクの`random:`ブロックで決まる（[ランダム物体を置く](#ランダム物体を置く)を参照）．launchはこれを一度引き，物体をタスクとして書き出し，`world.launch.py world:=<base_world> task:=<そのタスク>`でGazeboを起動する．
 
 ```sh
 $ ros2 launch sobits_sim_worlds random_world.launch.py
@@ -210,14 +210,14 @@ $ ros2 launch sobits_sim_worlds random_world.launch.py
 
 | Argument | Description |
 | --- | --- |
-| `base_world` | 物体を追加するワールドレイアウト（`config/worlds`の名前） |
-| `placement_config` | 配置エリアの取得元．空ならベースワールドのレイアウト自身の`placement_areas` |
-| `seed` | ランダムシード（同じシードなら同じWorld） |
-| `object_count` | ランダム配置する物体数 |
+| `base_world` | 物体を追加するワールドレイアウト（`config/worlds`の名前）．既定はタスクのワールド，なければ`rcjo2025_arena` |
+| `task` | 物体を置く`random:`ブロックを持つタスク，`<task>[:<preset>]`．既定は`<base_world>_random`（あれば），なければワールドの全家具面 |
+| `seed` | ランダムシード（同じシードなら同じ物体）．空ならタスクのもの |
+| `object_count` | ランダム配置する物体数．空ならタスクの`count` |
 | `human_count` | 生成する人モデル数 |
 | `human_model` | `person_standing` などの人モデル名 |
-| `save_world` | 生成したWorldをワールドレイアウトとして保存するかどうか |
-| `output_world_name` | 保存するレイアウト名：`config/worlds/<name>.yaml` |
+| `save_task` | 生成した物体をタスクとして保存するかどうか |
+| `output_task_name` | 保存するタスク名：`config/tasks/<name>.yaml` |
 
 例:
 
@@ -228,27 +228,27 @@ $ ros2 launch sobits_sim_worlds random_world.launch.py \
     seed:=42
 ```
 
-生成worldを保存する例:
+生成した物体を保存する例:
 
 ```sh
 $ ros2 launch sobits_sim_worlds random_world.launch.py \
-    save_world:=true \
-    output_world_name:=rcjo2025_version_1
+    save_task:=true \
+    output_task_name:=rcjo2025_version_1
 ```
 
-この場合，`config/worlds/rcjo2025_version_1.yaml`に保存される．ベースワールドを継承し，配置した物体を列挙した
-ワールドレイアウトであり，Gazebo・Isaac Sim・MuJoCoで他のWorldと同じように使える．
+この場合，`config/tasks/rcjo2025_version_1.yaml`に保存される．ベースワールド用のタスクで，各物体は家具の面の上に
+立つ（`on_surface`）ので家具に追従する．ワールドとタスクは別ファイルのままで，Gazebo・Isaac Sim・MuJoCoで一緒に起動する．
 
 ```sh
-$ ros2 launch sobits_sim_worlds world.launch.py world:=rcjo2025_version_1
+$ ros2 launch sobits_sim_worlds world.launch.py world:=rcjo2025_arena task:=rcjo2025_version_1
 ```
 
-`scripts/generate_worlds.py --base-world <world> --object-count 10 --seed 3 --output <file>.yaml`は，何も起動せずに
-同じレイアウトを書き出す．
+`scripts/generate_random_task.py --world <world> [--task <task>] --object-count 10 --seed 3 --output <file>.yaml`は，
+何も起動せずに同じタスクを書き出す．
 
-### GPSRタスクのWorldを作る
+### GPSRコマンドのタスクを作る
 
-[scripts/generate_gpsr_world.py](scripts/generate_gpsr_world.py)は，GPSRコマンドに必要なワールドレイアウトを書き出す．
+[scripts/generate_gpsr_task.py](scripts/generate_gpsr_task.py)は，GPSRコマンドがベースワールドに必要とするタスクを書き出す．
 
 1. コマンドは[RoboCup@Home CommandGenerator](https://github.com/RoboCupAtHome/CommandGenerator)
    （`pip install --no-deps git+https://github.com/RoboCupAtHome/CommandGenerator`）で生成する．ベースワールドの部屋・家具と，
@@ -258,17 +258,19 @@ $ ros2 launch sobits_sim_worlds world.launch.py world:=rcjo2025_version_1
    省略すると起動中のサーバを使う），またはOpenAI互換エンドポイントのURL（Ollamaなら
    `http://localhost:11434/v1/chat/completions`．llama.cpp・vLLM・Groq・OpenAIも可．APIキーは`$LLM_API_KEY`から読む）．
    `--plan <file>.json`で回答をファイルから読み，`--print-prompt`で質問文を表示する．
-3. 回答をWorldと照合し，物体を指定の家具の上に（動的に），人をその部屋の空いた床に置き，`config/worlds/<name>.yaml`
-   として書き出す．
+3. 回答をWorldと照合し，物体を指定の家具の面の上に（動的に，`on_surface`），人をその部屋の空いた床に
+   （ワールド座標の`static: true`モデルとして）置き，`world: <ベースワールド>`のタスク`config/tasks/<name>.yaml`
+   （または`--output`）として書き出す．
 
 ```sh
-$ python3 scripts/generate_gpsr_world.py --base-world rcjo2025_arena --name gpsr_1 --category objects \
+$ python3 scripts/generate_gpsr_task.py --base-world rcjo2025_arena --name gpsr_1 --category objects \
     --llm ollama_action --llm-model qwen3:14b
 command: Locate a kitchen item in the living room then take it and bring it to Charlie in the study room
-$ ros2 launch sobits_sim_worlds world.launch.py world:=gpsr_1
+$ ros2 launch sobits_sim_worlds world.launch.py world:=rcjo2025_arena task:=gpsr_1
 ```
 
-人は静的モデル（`--person-model`）として置かれる．follow系タスクでは，代わりに
+人は静的モデル（`--person-model`）として置かれる（ワールドリセットではGazeboで静的にスポーンし，Isaac SimとMuJoCoでは
+アセットのまま）．follow系タスクでは，代わりに
 `ros2 launch gz_human_sim spawn_human.launch.py enable_teleop:=true`で操作できる人をスポーンする．
 
 ### ランタイムでランダムWorldを再生成
@@ -315,7 +317,7 @@ $ ros2 param set /random_world_manager object_count 20
 $ ros2 service call /random_world/regenerate std_srvs/srv/Trigger {}
 ```
 
-非決定的な再生成に戻す場合:
+タスクのシードに戻す場合（タスクにもなければ再生成ごとに別の物体になる）:
 
 ```sh
 $ ros2 param set /random_world_manager seed ""
@@ -325,8 +327,9 @@ $ ros2 param set /random_world_manager seed ""
 
 | Parameter | Description |
 | --- | --- |
-| `seed` | 空文字なら非決定的，再現したいときは整数文字列を指定 |
-| `object_count` | 再生成時に配置する物体数 |
+| `seed` | 空文字ならタスクのシード（なければ非決定的），再現したいときは整数文字列を指定 |
+| `object_count` | 再生成時に配置する物体数（`-1`ならタスクの`count`） |
+| `task` | 引く`random:`ブロックのタスク（空なら`<base_world>_random`，なければ既定の全家具面） |
 | `pause_physics_during_reconfigure` | 削除・再スポーン中に物理演算を停止するか |
 
 > [!IMPORTANT]
@@ -349,7 +352,7 @@ $ ros2 param set /random_world_manager seed ""
 
 ### ワールドのレイアウトを書く
 
-家具と物体はレイアウト`config/worlds/<world>.yaml`，建物はシェル`worlds/shells/<shell>.world.xacro`（壁・床・ドア・照明・
+家具はレイアウト`config/worlds/<world>.yaml`，建物はシェル`worlds/shells/<shell>.world.xacro`（壁・床・ドア・照明・
 物理設定，および`closed`の天井などxacro引数に依存する部分）に書く．既存の建物での新しい配置はYAMLファイル1つで済む．
 
 ```yaml
@@ -410,40 +413,56 @@ apple:
 確認は`ros2 launch sobits_sim_worlds world.launch.py world:=<world>`（Gazebo）．Isaac SimとMuJoCoでは，シェルとモデルを一度
 エクスポートする（`export_sim_formats.py --worlds <world>`）．以後レイアウトを編集しても再エクスポートは不要で，launchが合成し直す．
 
-### 配置エリアを定義
+### ランダム物体を置く
 
-配置エリアはワールドレイアウト`config/worlds/<world>.yaml`の`placement_areas`キーに書く（pnp_challenge・rcjo2025_arena・
-precomp2025_arenaにある）．名前はそのレイアウト自身の家具を指す．
+ランダム物体はワールドではなくタスクのものである：`config/tasks/<task>.yaml`のプリセットに`random:`ブロックを書く．
+`config/tasks/<world>_random.yaml`はpnp_challenge・rcjo2025_arena・precomp2025_arenaのランダム物体を持ち（以前レイアウトが
+`placement_areas`として列挙していた面），`random_world.launch.py`は既定でこれを使う．
 
 例:
 
 ```yaml
-placement_areas:
-  - name: living_room#long_table
-    edge_margin: 0.08
-
-  - name: study_room#shelf
-    surface_name: plate1
-    # allowed_categories: [kitchen_item]
-    edge_margin: 0.05
+world: rcjo2025_arena
+presets:
+  default:
+    models: {...}                # 任意：他のタスクと同じ固定モデル（ランダム物体はこれを避ける）
+    random:
+      count: 15                  # 整数，または毎回引く[lo, hi]
+      seed: 3                    # 任意：毎回同じ物体
+      categories: [food, fruits] # 任意：全ての面に共通のconfig/object_catalog.yamlのカテゴリ
+      surfaces:                  # 任意．既定はワールドの全家具面
+        - {model: "living_room#long_table", edge_margin: 0.08, categories: [food, snacks], weight: 2.0}
+        - {model: "study_room#shelf", surface: plate1}
 ```
 
-主なキーは以下の通り．
+`random:`のキーは以下の通り．
 
 | Key | Description |
 | --- | --- |
-| `name` | レイアウトのモデル（家具）名 |
-| `surface_name` | `config/model_surfaces.yaml`にあるそのモデルの面．未指定時は`top`（なければ最も高い面） |
-| `edge_margin` | 面の端から除外する安全マージン[m] |
+| `count` | 物体数，または毎回引く`[lo, hi]`（既定15） |
+| `seed` | 毎回同じ物体にするシード（既定は毎回別の物体） |
+| `prefix` | エンティティ名`<prefix>_01`，`<prefix>_02`，...（既定`random`） |
+| `categories` | 許可する`config/object_catalog.yaml`のカテゴリ．未指定時は全カテゴリ |
+| `edge_margin` | 面の端から除外する安全マージン[m]（既定0.05） |
 | `gap` | 物体間に半径に加えて空ける隙間[m]（既定0.01） |
-| `allowed_categories` | 許可する`config/object_catalog.yaml`のカテゴリ．未指定時は全カテゴリ |
-| `selection_weight` | 物体がこのエリアに置かれる相対的な確率（既定1．2なら2倍） |
-| `max_objects` | その面に置ける最大物体数 |
+| `max_height` | `surfaces`がないとき，床からこれより高い面[m]を除く（既定1.6） |
+| `surfaces` | 使う面（下記）．既定はワールドの全モデルの全ての面 |
 
-置ける場所と置ける物体は2つのファイルで定義し，ランダムWorldとGPSR Worldで共有する．
+`surfaces`の各要素は`model`（ワールドレイアウトのモデル），`surface`（`config/model_surfaces.yaml`にあるそのモデルの面．
+既定は`top`，なければ最も高い面），`edge_margin`・`gap`・`categories`（ブロックの値を上書き），`weight`（物体がそこに
+置かれる相対的な確率．既定1），`max_objects`を持つ．`surfaces`がないとき，`config/model_surfaces.yaml`で
+`objects: false`の印があるモデル（椅子・ソファ・ベッド・ゴミ箱）は除かれる．タスクが`surfaces`で名指しすれば使われる．
+未知のキーやカテゴリ，ワールドにないモデル，モデルにない面はエラーになる．
+
+ブロックは，それぞれ面の上に立つ（`on_surface`，面の中心からの姿勢）物体に展開される．launchがタスクを指定したとき
+（`world.launch.py task:=`）に一度，ワールドリセットのたびにもう一度引く（`SceneResetter`：リセットごとに別の物体，
+`seed`があれば同じ物体．前回のランダム物体は削除または移動し，シミュレータ上の今の家具の位置に置く）．
+
+置ける場所と置ける物体は2つのファイルで定義し，ランダム物体とGPSRタスクで共有する．
 
 - **[config/model_surfaces.yaml](config/model_surfaces.yaml)**：家具モデルごとの面を，モデル座標系の長方形
-  （`center`・`size`・`z`，棚板の上の`clearance`）で持つ．Worldはモデルを置くだけなので，家具を動かしても回しても
+  （`center`・`size`・`z`，棚板の上の`clearance`）で持つ．`objects: false`は，タスクが名指ししたときだけランダム物体を
+  置くモデルの印（手で書く．再スキャンでも残る）．Worldはモデルを置くだけなので，家具を動かしても回しても
   面は追従する．`python3 scripts/measure_models.py surfaces <model> --write`がモデルのコリジョンから
   （平らで上向きの空いた長方形で，ビジュアルでも平らなものを）見つける（`trimesh`，DAEメッシュには`pycollada`が必要）．
   手書きのエントリはなく，面のないモデル（人・植物・TV）は`surfaces: {}`になる．
@@ -457,11 +476,13 @@ placement_areas:
 タスクのモデルは`radius`を省略でき，その場合はuriのカタログの値を使う（カタログにない物体は0）．
 物体は面の内側に収まり，バウンディングボックスが収まる面にのみ，棚板には高さに足りるclearanceがある場合のみ置かれる．
 `scripts/check_model_assets.py`は，カテゴリのない物体，カタログにない`ycb_*`モデル，`model_surfaces.yaml`にない
-レイアウトの静的モデル，モデルにない面を指す配置エリアをエラーにする．
+レイアウトの静的モデル，誤った`random:`ブロックや，ワールドにないモデル・モデルにない面を（`on_surface`・`surfaces`で）
+指すタスクをエラーにする．
 
 ### ランダム生成launchを使う
 
-配置エリアを持つレイアウトをベースワールドにして起動する（`placement_config:=`で別のレイアウトや`placement_areas`を持つYAMLも指定できる）．
+ベースワールドを指定して起動する．`<world>_random`タスクがあればそれを，`task:=`で別のタスクを使い，どちらもなければ
+ワールドの家具の既定の全ての面を使う．
 
 ```sh
 $ ros2 launch sobits_sim_worlds random_world.launch.py \
@@ -471,7 +492,7 @@ $ ros2 launch sobits_sim_worlds random_world.launch.py \
 ```
 
 人モデルは壁の内側の空いた床から自動サンプリングされ，家具と重ならないように配置される．
-GPSR Worldの人モデルも，同様に対象の部屋の周辺で衝突回避しながら配置される．
+GPSRタスクの人モデルも，同様に対象の部屋の周辺で衝突回避しながら配置される．
 
 
 <!-- Worldと家具モデル -->
@@ -479,7 +500,7 @@ GPSR Worldの人モデルも，同様に対象の部屋の周辺で衝突回避�
 
 シェルは[worlds/shells/](worlds/shells/)，レイアウトは[config/worlds/](config/worlds/)，家具モデルは
 [models/](models/)に格納されている．レイアウトは直接（固定家具）起動することも，ランダム配置launchのベースWorldとして
-渡すこともできる．[worlds/](worlds/)にはシェルとその共通マクロだけを置く（保存したランダムWorldはレイアウトになる）．モデルは2系統に分かれる．
+渡すこともできる．[worlds/](worlds/)にはシェルとその共通マクロだけを置く（保存したランダム物体はタスクになる）．モデルは2系統に分かれる．
 
 - **レガシー/共有モデル**（接頭辞なし）：`dining_table`・`shelf`・`kachaka_shelf`など，
   および`tmc_wrs_gz_worlds`の`wrc_long_table`・`wrc_tall_table`．従来のアリーナやランダム配置システムで使用．

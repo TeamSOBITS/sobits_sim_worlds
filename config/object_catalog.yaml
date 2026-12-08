@@ -1,6 +1,6 @@
-# Objects the randomizers may place (random_world.launch.py, GPSR worlds), one per line. The key is a model name
+# Objects the randomizers may place (a task's random: block, GPSR tasks), one per line. The key is a model name
 # (model://<name>) or a full uri (fuel://, primitive://, simready://, toxsam://): any object, not only the YCB set.
-#   category  what a placement area's allowed_categories selects, written by hand (TODO = not decided, an error):
+#   category  what the categories of a task's random: block select, written by hand (TODO = not decided, an error):
 #             an object class of RoboCup@Home (github.com/RoboCupAtHome/Incheon2026 objects/objects.md): drinks, toys,
 #             fruits, snacks, dishes, food, cleaning_supplies, fabrics; plus tools for the YCB tools, which RoboCup
 #             has no class for (catalog.CATEGORIES).

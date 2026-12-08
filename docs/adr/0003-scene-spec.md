@@ -93,3 +93,33 @@ sobits_sim_worlds/
 - The six YUBI tasks (simulator-specific assets: `usd/models/...`, `_staging_*`) and their reset baselines moved to
   sobits_vla_tools (`sobits_vla_common/config/tasks/`), which names them `sobits_vla_common/<task>`. The tasks here
   use only simulator-independent uris (`model://`, `simready://`, `toxsam://`).
+
+## Amendment: random objects are a task's random: block (user, 2026-12-08)
+
+Supersedes "Placement areas belong to the world" above and resolves the consequence "merging them (presets that draw
+from areas) is left for when a task needs it".
+
+- A world holds furniture only; a task holds everything an experiment places or varies: objects, people,
+  randomization. Worlds and tasks stay separate files; a task names its world with `world:`.
+- A preset may have `random: {count, seed, prefix, categories, edge_margin, gap, max_height, surfaces: [{model,
+  surface, edge_margin, gap, categories, weight, max_objects}]}` (`worldgen/placement.py`). `count` is an int or
+  `[lo, hi]`; defaults: 15 objects, prefix `random`, edge margin 0.05 m, gap 0.01 m. Without `surfaces`, every surface
+  of every model of the world is used, except models marked `objects: false` in `config/model_surfaces.yaml` (chairs,
+  sofas, beds, the trash box: a task may still name them) and surfaces higher than `max_height` (1.6 m above the
+  floor). Unknown keys or categories, a model the world lacks or a surface the model lacks are errors
+  (`check_model_assets.py` checks every task on a layout, its `on_surface` models too).
+- `placement.expand` turns the block into task models `{name, uri, on_surface: {model, surface}, pose}`, the pose
+  local to the surface centre (`geometry.to_frame`, the inverse of `in_frame`), with the rules of the random worlds
+  (fit by bounding box and clearance, centre inset by max(edge margin, radius), radius + radius + gap, a full surface
+  hands over, 5 mm drop above the surface minus the catalogue `bottom`). The preset's fixed models are obstacles.
+- A launch with `task:=` draws the block once (its seed, else anew) and composes the objects like other task models.
+  `SceneResetter.reset` draws a new set per reset (the same set with a seed) on the furniture where the simulator has
+  it, removes the previous random objects that are not drawn again (and respawns a name drawn with another uri), and
+  hands the set to `WorldResetter` as extra models without `randomize`, so presets without `random:` draw exactly
+  as before (the recorded baselines are unchanged).
+- A task model may be `static: true` (the people of a GPSR task): a launch composes it static; a reset spawns it
+  static in Gazebo (an SDF with `<static>`, model:// uris), as its asset is in Isaac Sim and MuJoCo (the MuJoCo pool
+  bodies are free bodies).
+- The placement areas of pnp_challenge, precomp2025_arena and rcjo2025_arena moved to
+  `config/tasks/<world>_random.yaml` (count 15; keys renamed: `name` -> `model`, `surface_name` -> `surface`,
+  `allowed_categories` -> `categories`, `selection_weight` -> `weight`).

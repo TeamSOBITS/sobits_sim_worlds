@@ -120,7 +120,22 @@ Runtime objects already come from YAML (`config/scenes/*.yaml`, ADR 0003) and ar
   `world_task:=` in the robots' sim launches, `<task>[:<preset>]`) composes the preset's objects into the world, so
   they are there from the start in every simulator (`scene.spec.add_to_world`).
 - A test fails when a layout places an object of `config/object_catalog.yaml`.
-- Open: random and GPSR worlds are still written as layouts that extend the base world and add objects.
+- Resolved 2026-12-08 (next amendment): random and GPSR objects are tasks, no longer layouts that extend the base
+  world.
+
+## Amendment: random and GPSR objects are tasks (user, 2026-12-08)
+
+- A layout has no `placement_areas` any more: where random objects go is the `random:` block of a task (ADR 0003,
+  `worldgen/placement.py`); a layout that still has the key is warned about and the key ignored. The areas of
+  pnp_challenge, precomp2025_arena and rcjo2025_arena are `config/tasks/<world>_random.yaml`.
+- Without a surface list, random objects use every surface of the world's furniture but those of models marked
+  `objects: false` in `config/model_surfaces.yaml` (seats, beds, the trash box; policy kept by
+  `measure_models.py surfaces --write`) and surfaces above 1.6 m.
+- `random_world.launch.py` takes `task:=` (default `<base_world>_random`, else the default surfaces) instead of
+  `placement_config:=`, and `save_task:=` / `output_task_name:=` (a task in `config/tasks`) instead of `save_world:=` /
+  `output_world_name:=`; it starts Gazebo with `world.launch.py world:=<base_world> task:=<the drawn task>`.
+  `scripts/generate_worlds.py` is `scripts/generate_random_task.py`, `scripts/generate_gpsr_world.py` is
+  `scripts/generate_gpsr_task.py`; both write tasks (objects with `on_surface`, people `static: true`).
 
 ## Consequences
 
@@ -131,10 +146,11 @@ Runtime objects already come from YAML (`config/scenes/*.yaml`, ADR 0003) and ar
   must not map to the same prim name.
 - A static model placed dynamic needs a diagonal inertia in its SDF (the USD composer says so otherwise).
 - A symlink install keeps links to deleted world files; `known_worlds` skips them.
-- Random worlds and GPSR worlds are layouts too (2026-12-08): `random_world.launch.py` and
-  `scripts/generate_gpsr_world.py` write a layout that `extends` the base world and lists the placed objects under
-  `dynamic` (people of a GPSR world under `static`), so a generated world loads in every simulator and no world SDF
-  is edited. What can be placed is `config/object_catalog.yaml` (category written by hand, radius and bounding box
-  measured); where is `config/model_surfaces.yaml` (the surfaces of a furniture model, in the model frame), which a
-  layout's `placement_areas` name. Objects are free bodies; only furniture is static. One overlap rule, radius +
-  radius, serves the random worlds and the world reset (`randomization/clearance.py`).
+- Random objects and GPSR objects are tasks (amended 2026-12-08; first written as layouts that `extends` the base
+  world): `random_world.launch.py`, `scripts/generate_random_task.py` and `scripts/generate_gpsr_task.py` write a task
+  for the base world, which a launch composes into the world (`task:=`) in every simulator, so no world SDF is
+  edited and the world stays furniture only. What can be placed is `config/object_catalog.yaml` (category written by
+  hand, radius and bounding box measured); where is `config/model_surfaces.yaml` (the surfaces of a furniture model,
+  in the model frame), which a task's `random:` block and `on_surface` name. Objects are free bodies; furniture and
+  the people of a GPSR task are static. One overlap rule, radius + radius, serves the random objects and the world
+  reset (`randomization/clearance.py`).

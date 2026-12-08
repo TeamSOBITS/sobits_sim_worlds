@@ -13,9 +13,9 @@ TODO = 'TODO'
 # plural: singular, as the object lists of RoboCup@Home write them ("# Class fruits (fruit)"); tools is ours
 CATEGORIES = {'drinks': 'drink', 'toys': 'toy', 'fruits': 'fruit', 'snacks': 'snack', 'dishes': 'dish', 'food': 'food',
               'cleaning_supplies': 'cleaning_supply', 'fabrics': 'fabric', 'tools': 'tool'}
-HEADER = '''# Objects the randomizers may place (random_world.launch.py, GPSR worlds), one per line. The key is a model name
+HEADER = '''# Objects the randomizers may place (a task's random: block, GPSR tasks), one per line. The key is a model name
 # (model://<name>) or a full uri (fuel://, primitive://, simready://, toxsam://): any object, not only the YCB set.
-#   category  what a placement area's allowed_categories selects, written by hand (TODO = not decided, an error):
+#   category  what the categories of a task's random: block select, written by hand (TODO = not decided, an error):
 #             an object class of RoboCup@Home (github.com/RoboCupAtHome/Incheon2026 objects/objects.md): drinks, toys,
 #             fruits, snacks, dishes, food, cleaning_supplies, fabrics; plus tools for the YCB tools, which RoboCup
 #             has no class for (catalog.CATEGORIES).

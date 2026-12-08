@@ -31,14 +31,14 @@
       <ul>
         <li><a href="#launch-a-fixed-world">Launch a Fixed World</a></li>
         <li><a href="#launch-a-random-world">Launch a Random World</a></li>
-        <li><a href="#make-the-world-of-a-gpsr-task">Make the World of a GPSR Task</a></li>
+        <li><a href="#make-the-task-of-a-gpsr-command">Make the Task of a GPSR Command</a></li>
         <li><a href="#regenerate-a-random-world-at-runtime">Regenerate a Random World at Runtime</a></li>
       </ul>
     </li>
     <li>
     <a href="#creating-a-new-world">Creating a New World</a>
       <ul>
-        <li><a href="#define-placement-areas">Define Placement Areas</a></li>
+        <li><a href="#place-random-objects">Place Random Objects</a></li>
         <li><a href="#use-the-random-generation-launch">Use the Random-Generation Launch</a></li>
       </ul>
     </li>
@@ -62,7 +62,7 @@
 
 Simulation worlds and furniture models for the SOBITS robots, written once and used in three simulators.
 A world is a **shell** (`worlds/shells/<shell>.world.xacro`: walls, floor, doors, lights, physics) plus a **layout**
-(`config/worlds/<world>.yaml`: the furniture and objects placed in it), built from Gazebo models (`models/`)
+(`config/worlds/<world>.yaml`: the furniture placed in it; the objects are a task's), built from Gazebo models (`models/`)
 ([ADR 0006](docs/adr/0006-world-layouts.md)). Each simulator composes the world when it starts: Gazebo Harmonic expands the
 shell and includes the models; `scripts/export_sim_formats.py` converts the shells and models to USD for Isaac Sim and MJCF
 for MuJoCo, where the layout is put together the same way. The picture above is one arena rendered by all three from the
@@ -99,13 +99,13 @@ The following features are currently supported:
 - Xacro arguments per world (`world_args`, e.g. who sits on each seat of rcw2026_hri)
 - Launching worlds with fixed furniture layouts
 - Random placement of catalogued objects (YCB) on furniture surfaces, as free bodies
-- Placement-surface configuration via YAML
+- Random objects as a task's `random:` block (every furniture surface by default, or the surfaces it lists), drawn anew per reset or launch
 - Placement-surface size/height estimation from a furniture model's `model.sdf`
 - Multi-surface specification for shelves (e.g. `plate1` / `plate2` / `plate3`)
-- Object-category restriction via `allowed_categories`
+- Object-category restriction via `categories`
 - Automatic spawning of `gz_human_sim` human models via `human_count`
-- World layouts for GPSR commands (RoboCup@Home CommandGenerator + an LLM plan)
-- Saving generated worlds
+- Tasks for GPSR commands (RoboCup@Home CommandGenerator + an LLM plan)
+- Saving the generated objects as a task
 - Runtime regeneration of random objects via ROS 2 services
 
 > [!TODO]
@@ -203,7 +203,7 @@ Module and sensor flags follow the same naming on every robot: `enable_mobile_ba
 
 ### Launch a Random World
 
-Using [random_world.launch.py](launch/random_world.launch.py), you can generate and launch a world that randomly places objects and people on top of the fixed furniture base. The objects come from [config/object_catalog.yaml](config/object_catalog.yaml), stand on the furniture surfaces of [config/model_surfaces.yaml](config/model_surfaces.yaml), and are free bodies (they can be pushed and picked up; only furniture is static).
+Using [random_world.launch.py](launch/random_world.launch.py), you can launch a world with objects and people placed at random on its fixed furniture. The objects come from [config/object_catalog.yaml](config/object_catalog.yaml), stand on the furniture surfaces of [config/model_surfaces.yaml](config/model_surfaces.yaml), and are free bodies (they can be pushed and picked up; only furniture is static). Where they go is the `random:` block of a task (see [Place Random Objects](#place-random-objects)); the launch draws it once, writes the objects as a task and starts Gazebo with `world.launch.py world:=<base_world> task:=<that task>`.
 
 ```sh
 $ ros2 launch sobits_sim_worlds random_world.launch.py
@@ -213,14 +213,14 @@ The main arguments are as follows.
 
 | Argument | Description |
 | --- | --- |
-| `base_world` | World layout to add objects to (a name of `config/worlds`) |
-| `placement_config` | Where the placement areas come from; empty = the base world layout's own `placement_areas` |
-| `seed` | Random seed (the same seed gives the same world) |
-| `object_count` | Number of objects to place randomly |
+| `base_world` | World layout to add objects to (a name of `config/worlds`); default: the task's world, else `rcjo2025_arena` |
+| `task` | Task whose `random:` block places the objects, `<task>[:<preset>]`; default: `<base_world>_random` when it exists, else every surface of the world's furniture |
+| `seed` | Random seed (the same seed gives the same objects); empty = the task's |
+| `object_count` | Number of objects to place randomly; empty = the task's `count` |
 | `human_count` | Number of human models to spawn |
 | `human_model` | Human model name, e.g. `person_standing` |
-| `save_world` | Keep the generated world as a world layout |
-| `output_world_name` | Name of the saved layout: `config/worlds/<name>.yaml` |
+| `save_task` | Keep the generated objects as a task |
+| `output_task_name` | Name of the saved task: `config/tasks/<name>.yaml` |
 
 Example:
 
@@ -231,27 +231,28 @@ $ ros2 launch sobits_sim_worlds random_world.launch.py \
     seed:=42
 ```
 
-Example that saves the generated world:
+Example that saves the generated objects:
 
 ```sh
 $ ros2 launch sobits_sim_worlds random_world.launch.py \
-    save_world:=true \
-    output_world_name:=rcjo2025_version_1
+    save_task:=true \
+    output_task_name:=rcjo2025_version_1
 ```
 
-In this case it is saved to `config/worlds/rcjo2025_version_1.yaml`: a world layout that extends the base world and
-lists the placed objects. It is a world like any other, in Gazebo, Isaac Sim and MuJoCo:
+In this case they are saved to `config/tasks/rcjo2025_version_1.yaml`: a task for the base world whose objects each
+stand on a furniture surface (`on_surface`), so they follow the furniture. The world and the task stay two files; launch
+them together, in Gazebo, Isaac Sim and MuJoCo:
 
 ```sh
-$ ros2 launch sobits_sim_worlds world.launch.py world:=rcjo2025_version_1
+$ ros2 launch sobits_sim_worlds world.launch.py world:=rcjo2025_arena task:=rcjo2025_version_1
 ```
 
-`scripts/generate_worlds.py --base-world <world> --object-count 10 --seed 3 --output <file>.yaml` writes such a
-layout without launching anything.
+`scripts/generate_random_task.py --world <world> [--task <task>] --object-count 10 --seed 3 --output <file>.yaml`
+writes such a task without launching anything.
 
-### Make the World of a GPSR Task
+### Make the Task of a GPSR Command
 
-[scripts/generate_gpsr_world.py](scripts/generate_gpsr_world.py) writes the world layout a GPSR command needs:
+[scripts/generate_gpsr_task.py](scripts/generate_gpsr_task.py) writes the task a GPSR command needs in a base world:
 
 1. The command comes from the [RoboCup@Home CommandGenerator](https://github.com/RoboCupAtHome/CommandGenerator)
    (`pip install --no-deps git+https://github.com/RoboCupAtHome/CommandGenerator`), which is given the rooms and
@@ -262,17 +263,19 @@ layout without launching anything.
    or any other; without `--llm` the one that is running is used), or the URL of an OpenAI-compatible endpoint
    (`http://localhost:11434/v1/chat/completions` for Ollama; llama.cpp, vLLM, Groq, OpenAI; the API key is read from
    `$LLM_API_KEY`). `--plan <file>.json` reads the answer from a file instead, and `--print-prompt` shows the question.
-3. The answer is checked against the world, the objects are placed on the furniture named (free bodies) and the
-   people on free floor of their room, and the result is written as `config/worlds/<name>.yaml`.
+3. The answer is checked against the world, the objects are placed on the furniture named (free bodies standing on
+   its surface, `on_surface`) and the people on free floor of their room (`static: true` models at a world pose), and
+   the result is written as the task `config/tasks/<name>.yaml` (or `--output`) for `world: <base world>`.
 
 ```sh
-$ python3 scripts/generate_gpsr_world.py --base-world rcjo2025_arena --name gpsr_1 --category objects \
+$ python3 scripts/generate_gpsr_task.py --base-world rcjo2025_arena --name gpsr_1 --category objects \
     --llm ollama_action --llm-model qwen3:14b
 command: Locate a kitchen item in the living room then take it and bring it to Charlie in the study room
-$ ros2 launch sobits_sim_worlds world.launch.py world:=gpsr_1
+$ ros2 launch sobits_sim_worlds world.launch.py world:=rcjo2025_arena task:=gpsr_1
 ```
 
-People are placed as static models (`--person-model`). For a follow-type task, spawn a person you can drive with
+People are placed as static models (`--person-model`; a world reset spawns them static in Gazebo, as their asset is in
+Isaac Sim and MuJoCo). For a follow-type task, spawn a person you can drive with
 `ros2 launch gz_human_sim spawn_human.launch.py enable_teleop:=true` instead.
 
 ### Regenerate a Random World at Runtime
@@ -319,7 +322,7 @@ $ ros2 param set /random_world_manager object_count 20
 $ ros2 service call /random_world/regenerate std_srvs/srv/Trigger {}
 ```
 
-To return to non-deterministic regeneration:
+To return to the task's seed (none: a new set at every regeneration):
 
 ```sh
 $ ros2 param set /random_world_manager seed ""
@@ -329,8 +332,9 @@ Main runtime parameters:
 
 | Parameter | Description |
 | --- | --- |
-| `seed` | Non-deterministic when empty; specify an integer string to reproduce a layout |
-| `object_count` | Number of objects placed on regeneration |
+| `seed` | The task's seed when empty (none: non-deterministic); specify an integer string to reproduce a set |
+| `object_count` | Number of objects placed on regeneration (`-1` = the task's `count`) |
+| `task` | Task whose `random:` block is drawn (empty: `<base_world>_random`, else every default surface) |
 | `pause_physics_during_reconfigure` | Whether to pause physics during deletion/re-spawning |
 
 > [!IMPORTANT]
@@ -353,7 +357,7 @@ How to create a new world.
 
 ### Write a World Layout
 
-Furniture and objects are a layout, `config/worlds/<world>.yaml`; the building is a shell,
+Furniture is a layout, `config/worlds/<world>.yaml`; the building is a shell,
 `worlds/shells/<shell>.world.xacro` (walls, floor, doors, lights, physics, and anything that depends on xacro args such as the
 `closed` ceiling). A new arrangement in an existing building is only a YAML file:
 
@@ -416,40 +420,58 @@ Check a layout with `ros2 launch sobits_sim_worlds world.launch.py world:=<world
 its shell and models once (`export_sim_formats.py --worlds <world>`); a later layout edit needs no re-export, the launches
 compose again.
 
-### Define Placement Areas
+### Place Random Objects
 
-Placement areas are a key of the world layout, `config/worlds/<world>.yaml` (pnp_challenge, rcjo2025_arena and
-precomp2025_arena have them). They name the layout's own furniture.
+Random objects belong to a task, not to the world: a preset of `config/tasks/<task>.yaml` may have a `random:` block.
+`config/tasks/<world>_random.yaml` holds the random objects of pnp_challenge, rcjo2025_arena and precomp2025_arena
+(the surfaces their layouts used to list as `placement_areas`), and `random_world.launch.py` uses it by default.
 
 Example:
 
 ```yaml
-placement_areas:
-  - name: living_room#long_table
-    edge_margin: 0.08
-
-  - name: study_room#shelf
-    surface_name: plate1
-    # allowed_categories: [kitchen_item]
-    edge_margin: 0.05
+world: rcjo2025_arena
+presets:
+  default:
+    models: {...}                # optional fixed models, as in any task (the random objects keep clear of them)
+    random:
+      count: 15                  # an int, or [lo, hi] drawn each time
+      seed: 3                    # optional: the same objects every time
+      categories: [food, fruits] # optional: default categories of config/object_catalog.yaml for every surface
+      surfaces:                  # optional; default: every surface of the world's furniture
+        - {model: "living_room#long_table", edge_margin: 0.08, categories: [food, snacks], weight: 2.0}
+        - {model: "study_room#shelf", surface: plate1}
 ```
 
-The main keys are as follows.
+The keys of `random:` are as follows.
 
 | Key | Description |
 | --- | --- |
-| `name` | A model of the layout (the furniture) |
-| `surface_name` | A surface of that model in `config/model_surfaces.yaml`; defaults to `top` (else its highest) |
-| `edge_margin` | Safety margin [m] excluded from the surface edge |
+| `count` | Number of objects, or `[lo, hi]` drawn each time (default 15) |
+| `seed` | Seed for the same objects every time (default: a new set each time) |
+| `prefix` | Entity names `<prefix>_01`, `<prefix>_02`, ... (default `random`) |
+| `categories` | Categories of `config/object_catalog.yaml` allowed; all if unspecified |
+| `edge_margin` | Safety margin [m] excluded from the surface edges (default 0.05) |
 | `gap` | Free space [m] kept between two objects, on top of their radii (default 0.01) |
-| `allowed_categories` | Categories of `config/object_catalog.yaml` allowed here; all if unspecified |
-| `selection_weight` | Relative chance that an object goes to this area (default 1; 2 = twice as likely) |
-| `max_objects` | Maximum number of objects that can be placed on the surface |
+| `max_height` | Without `surfaces`: surfaces higher than this above the floor [m] are left out (default 1.6) |
+| `surfaces` | The surfaces to use (below); default: every surface of every model of the world |
 
-Where things can stand and what can be placed are two files, shared by the random worlds and the GPSR worlds:
+An entry of `surfaces` takes `model` (a model of the world layout), `surface` (a surface of that model in
+`config/model_surfaces.yaml`; default `top`, else its highest), and `edge_margin`, `gap`, `categories` (override the
+block's), `weight` (relative chance that an object goes there, default 1) and `max_objects`. Without `surfaces`, a model
+marked `objects: false` in `config/model_surfaces.yaml` (chairs, sofas, beds, the trash box) is left out; a task that
+names it in `surfaces` uses it. An unknown key or category, a model the world does not have or a surface the model does
+not have is an error.
+
+The block is drawn into objects that each stand on a surface (`on_surface`, pose from the surface centre): once when a
+launch names the task (`world.launch.py task:=`), and again at every world reset (`SceneResetter`: a new set each
+reset, the same set with a `seed`; the previous random objects are removed or moved, on the furniture where the
+simulator has it).
+
+Where things can stand and what can be placed are two files, shared by the random objects and the GPSR tasks:
 
 - **[config/model_surfaces.yaml](config/model_surfaces.yaml)**: for each furniture model, its surfaces as rectangles
-  in the model frame (`center`, `size`, `z`, and the `clearance` above a shelf board). The world only places the
+  in the model frame (`center`, `size`, `z`, and the `clearance` above a shelf board), and `objects: false` for a
+  model random objects only go on when a task names it (written by hand; a rescan keeps it). The world only places the
   model, so a surface follows furniture that is moved or turned. `python3 scripts/measure_models.py surfaces
   <model> --write` finds them from the model's collisions (flat, upward, free rectangles that are flat in the
   visual too; needs `trimesh`, and `pycollada` for DAE meshes). Nothing is written by hand: a model without a
@@ -467,12 +489,13 @@ A task's model may leave `radius` out: it is then the catalogue's one for its ur
 An object stays inside its surface, only goes on a surface its bounding box fits on, and only on a shelf board
 with enough clearance for its height.
 `scripts/check_model_assets.py` fails when an object has no category, a `ycb_*` model is not in the catalogue, a
-static model of a layout is not in `model_surfaces.yaml`, or a placement area names a surface its model does not have.
+static model of a layout is not in `model_surfaces.yaml`, or a task has a bad `random:` block or names (`on_surface`,
+`surfaces`) a model its world does not have or a surface that model does not have.
 
 ### Use the Random-Generation Launch
 
-Launch with a base world whose layout has placement areas (`placement_config:=` takes another layout or a YAML file
-with `placement_areas`).
+Launch with a base world; its `<world>_random` task is used when it exists, `task:=` names another one, and without
+either every default surface of the world's furniture is used.
 
 ```sh
 $ ros2 launch sobits_sim_worlds random_world.launch.py \
@@ -482,7 +505,7 @@ $ ros2 launch sobits_sim_worlds random_world.launch.py \
 ```
 
 Human models are automatically sampled from the free floor inside the walls and placed so they do not overlap furniture.
-People of a GPSR world are likewise placed around the target room while avoiding collisions.
+People of a GPSR task are likewise placed around the target room while avoiding collisions.
 
 
 <!-- Worlds and furniture models -->
@@ -490,7 +513,7 @@ People of a GPSR world are likewise placed around the target room while avoiding
 
 Shells live in [worlds/shells/](worlds/shells/), layouts in [config/worlds/](config/worlds/) and furniture models in
 [models/](models/). A layout can be launched directly (fixed furniture) or fed to the random-placement launch as a base
-world; [worlds/](worlds/) keeps only the shells and their shared macros (a random world you save is a layout). The models fall into two families:
+world; [worlds/](worlds/) keeps only the shells and their shared macros (random objects you save are a task). The models fall into two families:
 
 - **Legacy / shared models** (unprefixed) such as `dining_table`, `shelf`, `kachaka_shelf`,
   plus `wrc_long_table`, `wrc_tall_table` from `tmc_wrs_gz_worlds` — used by the older arenas and by

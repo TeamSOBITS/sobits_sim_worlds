@@ -209,7 +209,7 @@ def plan_models(plan, base, know, seed=None, person_model=PERSON_MODEL, world_sd
         from sobits_sim_worlds.assets.layout import MODELS_DIR
         from sobits_sim_worlds.worldgen.humans import generate_human_spawn_poses_near_room
         if world_sdf is None:
-            raise RuntimeError('the plan has people: plan_specs needs world_sdf')
+            raise RuntimeError('the plan has people: plan_models needs world_sdf')
         poses = generate_human_spawn_poses_near_room(world_sdf, str(MODELS_DIR), know['rooms'][spawn['target_room']],
                                                      spawn['count'], '' if seed is None else '%s:%d' % (seed, people))
         for x, y, z, yaw in poses:
