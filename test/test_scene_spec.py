@@ -62,7 +62,11 @@ class FakeClient:
 
     def remove(self, name):
         self.calls.append(('remove', name))
+        self.poses.pop(name, None)
         return True
+
+    def entities(self):
+        return list(self.poses)
 
 
 class Node:
@@ -218,35 +222,58 @@ def test_a_reset_draws_new_random_objects(tmp_path):
     f.write_text(RANDOM_SCENE)
     client = FakeClient()
     r = SceneResetter(Node(), 'gz', spec.load(f), client=client)
-    names = ['random_%02d' % i for i in range(1, 5)]
+    def objects(prefix='random'):
+        return {n: p for n, p in client.poses.items() if n.startswith(prefix + '_')}
 
+    client.poses['random_ycb_013_apple_9'] = ('model://ycb_013_apple', None)  # left by a launch with task:=
     result = r.reset('shuffled')
-    assert result.success and result.models_placed == ['robot'] + names
-    assert [c for c in client.calls if c[0] == 'spawn'] == [('spawn', n, client.poses[n][0]) for n in names]
-    assert all(client.poses[n][1][2] > 0.3 for n in names)  # on the tables, not on the floor
-    first = {n: client.poses[n] for n in names}
+    first = objects()
+    assert result.success and result.models_placed == ['robot'] + list(first) and len(first) == 4
+    assert ('remove', 'random_ycb_013_apple_9') in client.calls  # what was there and is not drawn goes
+    assert [c for c in client.calls if c[0] == 'spawn'] == [('spawn', n, first[n][0]) for n in first]
+    from sobits_sim_worlds.worldgen import placement
+    assert placement.entity_uris(first) == {uri: [n] for n, (uri, _) in sorted(first.items())} or all(
+        n in placement.entity_uris(first)[uri] for n, (uri, _) in first.items())  # a name says its model
+    assert all(n.replace('_', 'a').isalnum() for n in first)  # a valid name in every simulator (USD prim)
+    assert all(pose[2] > 0.3 for _, pose in first.values())  # on the tables, not on the floor
 
     client.calls.clear()
     assert r.reset('shuffled').success
-    assert {n: client.poses[n] for n in names} != first  # a new set
-    for n in names:  # same object again: moved; another one under that name: removed and spawned
+    second = objects()
+    assert second != first and len(second) == 4  # a new set
+    for n in set(first) | set(second):  # drawn again: moved; not drawn again: removed; new: spawned
         mine = [c for c in client.calls if c[1] == n]
-        assert mine in ([('set_pose', n)], [('remove', n), ('spawn', n, client.poses[n][0])])
-        assert (mine == [('set_pose', n)]) == (client.poses[n][0] == first[n][0])
+        want = [('set_pose', n)] if n in first and n in second else (
+            [('remove', n)] if n in first else [('spawn', n, second[n][0])])
+        assert mine == want
 
     client.calls.clear()
     assert r.reset('seeded').success
-    assert sorted(c for c in client.calls if c[0] == 'remove') == [('remove', n) for n in names]
-    seeded = {n: client.poses[n] for n in ('seeded_01', 'seeded_02', 'seeded_03')}
+    assert sorted(c for c in client.calls if c[0] == 'remove') == sorted(('remove', n) for n in second)
+    seeded = objects('seeded')
+    assert len(seeded) == 3
     client.calls.clear()
     assert r.reset('seeded').success
     assert client.calls == [('set_pose', n) for n in seeded]  # the same set: only moved, to the same poses
-    assert {n: client.poses[n] for n in seeded} == seeded
+    assert objects('seeded') == seeded
 
     client.calls.clear()
     assert r.reset('plain').success
-    assert client.calls == [('remove', 'seeded_01'), ('remove', 'seeded_02'), ('remove', 'seeded_03'),
-                            ('set_pose', 'robot')]
+    assert client.calls == [('remove', n) for n in seeded] + [('set_pose', 'robot')]
+
+    # MuJoCo: no object can be added to a running scene; a reset re-draws among those compiled into it
+    client = FakeClient()
+    r = SceneResetter(Node(), 'mujoco', spec.load(f), client=client)
+    assert not r.reset('shuffled').success  # none compiled in: says how to launch
+    compiled = ['random_ycb_013_apple_1', 'random_ycb_025_mug_1', 'random_ycb_011_banana_1']
+    for n in compiled:
+        client.poses[n] = (None, None)
+    for _ in range(4):
+        client.calls.clear()
+        assert r.reset('shuffled').success
+        placed = {c[1] for c in client.calls if c[0] in ('spawn', 'set_pose')} - {'robot'}
+        assert placed and placed <= set(compiled)
+        client.poses.update({n: (None, None) for n in compiled})  # MuJoCo parks: the bodies stay in the scene
 
 
 def test_a_static_model_is_spawned_static_in_gazebo(tmp_path):

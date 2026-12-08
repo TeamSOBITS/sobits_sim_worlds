@@ -7,8 +7,9 @@ the node in another thread.
 
 A preset with a random: block (worldgen.placement) draws a new set of random objects at every reset (with its seed,
 the same set every time), on the furniture where the simulator has it now; they are placed after the preset's
-models, which they keep clear of. The random objects of the previous reset that are not drawn again, or are drawn
-under the same name with another uri, are removed first (and spawned again). Presets without random: are sampled
+models, which they keep clear of. A random object is named <prefix>_<model>_<n>, so an entity keeps its model; the
+random objects of the previous reset that are not drawn again are removed first (Gazebo deletes, Isaac Sim parks).
+MuJoCo cannot add objects to a running scene: there a reset re-draws among the random objects compiled into it. Presets without random: are sampled
 exactly as before (the random draws of WorldResetter do not change).
 
 A model with static: true (a person of a GPSR task) is spawned static in Gazebo (an SDF with <static>, for a
@@ -48,15 +49,14 @@ class SceneResetter:
         drawn = []
         if isinstance(data, dict) and 'random' in data:
             try:
-                drawn = self.scene.random_entries(name, live_fn=self._live)
+                drawn = self.scene.random_entries(name, live_fn=self._live, names=self._compiled(data['random']))
             except Exception as exc:  # a bad random: block, or no room
                 return ResetResult(False, 'Preset {!r}: random objects: {}'.format(name, exc))
         new = {e['name']: e['uri'] for e in drawn}
-        for old, uri in list(self._random.items()):
-            if new.get(old) != uri:  # not drawn again, or another object under that name: removed (and respawned)
+        for old in list(self._random):
+            if old not in new:  # not drawn again (a name says its model: it never comes back as another object)
                 self._remove(old)
-                if old not in new:
-                    self._uris.pop(old, None)
+                self._uris.pop(old, None)
         for e in drawn:
             self._uris[e['name']] = e['uri']
         self._random = new
@@ -65,6 +65,29 @@ class SceneResetter:
             presets = dict(presets, **{name: dict(data, models=list(data['models']) + drawn)})
         self._scene['presets'] = presets
         return self._resetter.reset(name)
+
+    def _compiled(self, block):
+        """The random objects the simulator already has ({uri: [entity names]}: from a launch with world_task:=, or
+        an earlier run): those this reset does not draw are removed. Returned for MuJoCo only, which cannot add
+        objects to a running scene: there a reset re-draws among the objects compiled into it (None elsewhere: any
+        catalogue object may be drawn and is spawned)."""
+        from sobits_sim_worlds.worldgen import placement
+        prefix = block.get('prefix', placement.DEFAULT_PREFIX) if isinstance(block, dict) else placement.DEFAULT_PREFIX
+        there = list(self.client.entities() or ())
+        there += list(getattr(self.client, 'world_models', dict)())  # Isaac Sim lists a world file's models apart
+        names = placement.entity_uris(there, prefix)
+        for uri, found in names.items():
+            for name in found:
+                if name not in self._uris:
+                    self.client.register(name, uri)
+                self._random.setdefault(name, uri)
+                self._uris.setdefault(name, uri)
+        if self.sim != 'mujoco':
+            return None
+        if not names:
+            raise RuntimeError('the MuJoCo scene has no %s_<model>_<n> objects: launch it with world_task:=<task> '
+                               '(or scene_objects)' % prefix)
+        return names
 
     def effective_preset(self, preset=''):
         return preset or self.scene.active_preset or 'default'
