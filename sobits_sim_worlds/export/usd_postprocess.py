@@ -9,8 +9,8 @@
 - floor_plane* tiles and ground_plane are visual only; one infinite collision plane at their top carries the
   robots. A 100 m box (empty world) lifts cylinder wheels 2 cm off its surface; Isaac Lab trains on a plane.
 - a sky DomeLight on worlds (stages with a DistantLight sun): without one the background renders black and
-  shadowed sides go dark. Its colour is the world's sky colour (the SDF's <scene><background>, export.sky), the
-  one Gazebo and MuJoCo show; --sky R G B on the command line, else the SDF next to the export (sdf/ for usd/).
+  shadowed sides go dark. Its colour makes Isaac Sim show the world's sky colour (the SDF's <scene><background>,
+  export.sky.isaac_dome) as Gazebo and MuJoCo show it; --sky R G B on the command line, else the SDF next to the export (sdf/ for usd/).
 Idempotent; run with a pxr python (IsaacLab venv) after export_sim_formats.py:
   python3 scripts/postprocess_usd.py export/usd
 """
@@ -120,7 +120,8 @@ def sibling_sdf(usd_path):
 def add_sky(stage, color=None):
     """<defaultPrim>/sky DomeLight of colour `color` on a world with a sun: defined when there is no dome, its
     colour updated when it is ours; return its path when something changed, else None."""
-    color = Gf.Vec3f(*(color or SKY_COLOR))
+    from sobits_sim_worlds.export.sky import isaac_dome
+    color = Gf.Vec3f(*isaac_dome(color or SKY_COLOR))  # what the dome needs to show that sky colour
     root = stage.GetDefaultPrim()
     lights = [p for p in stage.Traverse() if p.IsA(UsdLux.DistantLight) or p.IsA(UsdLux.DomeLight)]
     if not root or not any(p.IsA(UsdLux.DistantLight) for p in lights):
