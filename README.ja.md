@@ -174,6 +174,16 @@ $ ros2 launch sobits_sim_worlds world.launch.py world:=rcw2026_arena closed:=tru
 レイアウトの`args:`．rcw2026_hriは席ごとに引数を持つ（`person_sofa`・`person_chair_left`・`person_chair_right`・
 `person_sofa_leather_left`・`person_sofa_leather_right`）．値は座る人のモデル名，空席は`none`．既定値はレイアウトに記載．
 
+アリーナの2つの入口ドア（`arena_door_upper`，`arena_door_lower`．rcw2026_arenaと，RoboCup Japan Openアリーナのシェルを使う全ワールド）は
+ヒンジ付きで，起動時は閉じている．コマンドで開閉でき，ロボットが押しても開く．
+
+```console
+$ gz topic -t /model/arena_door_lower/joint/hinge/0/cmd_pos -m gz.msgs.Double -p 'data: 1.5708'   # 0.0で閉じる
+$ ros2 run sobits_sim_worlds door_demo.py --open
+```
+
+`world_args:="doors:=open"`（またはレイアウトの`doors:`キー）で開いた状態から始められる．
+
 ```sh
 $ ros2 launch sobits_sim_worlds world.launch.py world:=rcw2026_hri world_args:="person_sofa:=owada_sitting person_chair_right:=none"
 ```

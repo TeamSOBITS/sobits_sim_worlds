@@ -2,10 +2,11 @@
 <!-- The RoboCup Japan Open 2025 arena: 10 x 8.1 m, 4 rooms, 2 entrance doors in the front (-X) wall.
      Infra shell (ADR 0006): shared by every layout with shell: rcjo2025_arena_infra; a composed world takes its layout's name.
      closed:=true -> 2.5 m walls + ceiling + ceiling lights (0.8 m walls otherwise).
-     doors:=open|closed (both entrance doors; door_upper / door_lower set one), the layouts' doors: key. -->
+     doors:=closed|open (both entrance doors, hinged: closed by default, they open by command or when pushed;
+     door_upper / door_lower set one), the layouts' doors: key. -->
 <sdf version="1.10" xmlns:xacro="http://www.ros.org/wiki/xacro">
   <xacro:arg name="closed" default="false"/>
-  <xacro:arg name="doors" default="open"/>
+  <xacro:arg name="doors" default="closed"/>
   <xacro:arg name="door_upper" default="$(arg doors)"/>
   <xacro:arg name="door_lower" default="$(arg doors)"/>
   <xacro:property name="closed" value="$(arg closed)"/>
@@ -112,31 +113,22 @@
     </model>
   </xacro:macro>
 
-  <!-- The two entrance doors in the front-wall gaps (y 1..2: upper, -3..-2: lower) at x = front_x: static 0.9 x 0.05
-       x 2.0 m panels. closed fills the gap; open is swung out of the arena about its hinge, clear of the gap. -->
-  <xacro:macro name="rcjo2025_doors" params="front_x:=-5.0 upper:=open lower:=open">
-    <xacro:macro name="door_panel" params="dname state closed_y open_y">
-      <model name="${dname}">
-        <static>true</static>
-        <xacro:if value="${state == 'closed'}"><pose>${front_x} ${closed_y} 1.0 0 0 1.5708</pose></xacro:if>
-        <xacro:if value="${state == 'open'}"><pose>${round(front_x - 0.44631, 5)} ${open_y} 1.0 0 0 -2.52716</pose></xacro:if>
-        <link name="panel">
-          <collision name="col">
-            <geometry><box><size>0.9 0.05 2.0</size></box></geometry>
-          </collision>
-          <visual name="vis">
-            <geometry><box><size>0.9 0.05 2.0</size></box></geometry>
-            <material>
-              <ambient>0.72 0.52 0.32 1</ambient>
-              <diffuse>0.72 0.52 0.32 1</diffuse>
-              <specular>0.1 0.1 0.1 1</specular>
-            </material>
-          </visual>
-        </link>
-      </model>
+  <!-- The two entrance doors in the front-wall gaps (y 1..2: upper, -3..-2: lower): hinged (model://rcw26_door, as in
+       rcw2026_arena), closed at start, and they open: commanded,
+         gz topic -t /model/arena_door_lower/joint/hinge/0/cmd_pos -m gz.msgs.Double -p 'data: 1.5708'   (0.0 closes)
+       or pushed by the robot (soft gains). The model origin is the hinge edge and the 0.93 m panel extends from it, so
+       each pose is a jamb: the high-y one, on the arena face of the wall (x = front_x + 0.08: a panel inside the 0.1 m
+       slab jams against it), yaw +90 deg, so both swing into the arena. open starts a door swung 90 deg in. -->
+  <xacro:macro name="rcjo2025_doors" params="front_x:=-5.0 upper:=closed lower:=closed">
+    <xacro:macro name="arena_door" params="dname y state">
+      <include>
+        <name>${dname}</name>
+        <uri>model://rcw26_door</uri>
+        <pose>${front_x + 0.08} ${y} 0.0 0.0 0.0 ${3.1416 if state == 'open' else 1.5708}</pose>
+      </include>
     </xacro:macro>
-    <xacro:door_panel dname="arena_door_upper" state="${upper}" closed_y="1.5" open_y="0.73143"/>
-    <xacro:door_panel dname="arena_door_lower" state="${lower}" closed_y="-2.5" open_y="-3.26"/>
+    <xacro:arena_door dname="arena_door_upper" y="1.964" state="${upper}"/>
+    <xacro:arena_door dname="arena_door_lower" y="-2.036" state="${lower}"/>
   </xacro:macro>
 
   <world name='rcjo2025_arena_infra'>

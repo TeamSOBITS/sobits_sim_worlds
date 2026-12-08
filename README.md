@@ -177,6 +177,16 @@ $ ros2 launch sobits_sim_worlds world.launch.py world:=rcw2026_arena closed:=tru
 `person_chair_right`, `person_sofa_leather_left`, `person_sofa_leather_right`): a seated person model, or `none` for a
 free seat; its layout gives the defaults.
 
+The two entrance doors of the arenas (`arena_door_upper`, `arena_door_lower`; rcw2026_arena and every world of the
+RoboCup Japan Open arena shell) are hinged and closed at start. They open by command, or when the robot pushes them:
+
+```console
+$ gz topic -t /model/arena_door_lower/joint/hinge/0/cmd_pos -m gz.msgs.Double -p 'data: 1.5708'   # 0.0 closes
+$ ros2 run sobits_sim_worlds door_demo.py --open
+```
+
+`world_args:="doors:=open"` (or a layout's `doors:` key) starts them open.
+
 ```sh
 $ ros2 launch sobits_sim_worlds world.launch.py world:=rcw2026_hri world_args:="person_sofa:=owada_sitting person_chair_right:=none"
 ```

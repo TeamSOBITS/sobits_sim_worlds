@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drive the hinged arena doors in rcw2026_arena.
+"""Drive the hinged arena doors (rcw2026_arena and the RoboCup Japan Open arenas: every world of the two arena shells).
 
 The doors are revolute joints with a JointPositionController; commanding one
 means publishing an angle in radians on
