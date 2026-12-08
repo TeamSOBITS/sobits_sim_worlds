@@ -5,8 +5,8 @@ shell: rcjo2025_arena_infra
 # Re-laid out on 2026-12-08 from the 14 x 12.1 m pnp_challenge_frame model (since removed) into the RCJ 2025 arena (10 x 8.1 m):
 # the perimeter furniture moved in to the RCJ walls, the dining corner rearranged, the entrance at y -3..-2 kept clear.
 static:
-  dining#counter: {uri: "https://fuel.gazebosim.org/1.0/OpenRobotics/models/KitchenCountertop", pose: {x: -2.72, y: -3.55, z: 0, yaw: 1.57}}
-  dining#fridge: {uri: "https://fuel.gazebosim.org/1.0/OpenRobotics/models/Fridge", pose: {x: -4.45, y: -3.55, z: 0, yaw: 3.12}}
+  dining#counter: {uri: "fuel://OpenRobotics/KitchenCountertop", pose: {x: -2.72, y: -3.55, z: 0, yaw: 1.57}}
+  dining#fridge: {uri: "fuel://OpenRobotics/Fridge", pose: {x: -4.45, y: -3.55, z: 0, yaw: 3.12}}
   # Living Room
   living_room#long_table: {uri: "model://wrc_long_table", pose: {x: 2.0, y: -0.5, z: 0, yaw: 0}}
   living_room#tall_table: {uri: "model://wrc_tall_table", pose: {x: 0.75, y: -0.5, z: 0, yaw: 0}}

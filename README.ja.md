@@ -356,7 +356,7 @@ dynamic:                      # 開始時からある自由物体（物理で動
 ```
 
 派生は別のレイアウトから始める：`extends: rcw2026_arena`，`remove: [bed_cushion]`．書いたモデルは親の同名モデルを置き換えるか
-追加される．uriは`model://`・Gazebo FuelのモデルURL・`simready://`・`toxsam://`・`primitive://<name>`（`config/primitive_models.yaml`の
+追加される．uriは`model://`・`fuel://<owner>/<model>`（Gazebo Fuelのモデル．例：`fuel://OpenRobotics/Fridge`）・`simready://`・`toxsam://`・`primitive://<name>`（`config/primitive_models.yaml`の
 箱・円柱・球．初回使用時に各シミュレータ用に書き出し，アップロードしない）で，（`args`経由で）`none`になるものは
 置かない．姿勢はx / y / z［m］とroll / pitch / yaw［rad］．
 

@@ -98,7 +98,7 @@ Runtime objects already come from YAML (`config/scenes/*.yaml`, ADR 0003) and ar
   and `args:` (defaults of `${name}` in uris; `world_args` overrides them; a uri resolving to `none` drops the
   model). rcw2026_hri's seats moved from its shell's person macro to `args`.
 - pnp_challenge (a 14 x 12.1 m stretch of the RCJ arena) was re-laid out inside the RCJ 2025 frame.
-- Fuel models placed by layouts (`https://fuel.gazebosim.org/...`) stay Fuel URLs for Gazebo; the export converts a
+- Fuel models placed by layouts (`fuel://<owner>/<model>`, short for the fuel.gazebosim.org URL) stay Fuel URLs for Gazebo; the export converts a
   copy from the Fuel cache to USD / MJCF as `fuel_<name>` (registered `source: fuel` with its `uri`, licence from
   the Fuel page) and the composers place it.
 - Behaviour changes: doing_laundry (was named doing_laundry_arena) and rcw2026_hri had 2.5 m walls and a ceiling
