@@ -170,9 +170,9 @@ ros2 launch sobit_light_bringup sim_minimal.launch.py simulator:=gz     world_mo
 $ ros2 launch sobits_sim_worlds world.launch.py world:=rcw2026_arena closed:=true
 ```
 
-`world_args`でWorldに追加のxacro引数を渡せる（空白区切りの`name:=value`）．rcw2026_hriは席ごとに引数を持つ
-（`person_sofa`・`person_chair_left`・`person_chair_right`・`person_sofa_leather_left`・`person_sofa_leather_right`）．
-値は座る人のモデル名，空席は`none`．使えるモデルはシェルに記載．
+`world_args`でWorldに追加の引数を渡せる（空白区切りの`name:=value`）：シェルのxacro引数（`doors`・`door_<name>`）と
+レイアウトの`args:`．rcw2026_hriは席ごとに引数を持つ（`person_sofa`・`person_chair_left`・`person_chair_right`・
+`person_sofa_leather_left`・`person_sofa_leather_right`）．値は座る人のモデル名，空席は`none`．既定値はレイアウトに記載．
 
 ```sh
 $ ros2 launch sobits_sim_worlds world.launch.py world:=rcw2026_hri world_args:="person_sofa:=owada_sitting person_chair_right:=none"
@@ -345,8 +345,10 @@ $ ros2 param set /random_world_manager seed ""
 物理設定，および`closed`の天井などxacro引数に依存する部分）に書く．既存の建物での新しい配置はYAMLファイル1つで済む．
 
 ```yaml
-shell: rcw2026_arena          # worlds/shells/rcw2026_arena.world.xacro
+shell: rcw2026_arena_infra    # worlds/shells/rcw2026_arena_infra.world.xacro
 closed: false                 # 任意：シェルのclosed引数を固定（無ければlaunchのclosed:= / world_closed）
+doors: {upper: closed}        # 任意：全ドアまたはドアごとにopen / closed（無ければシェルの既定）
+args: {guest: none}           # 任意：下のuriの${guest}の既定値（world_args:="guest:=..."で上書き）
 static:                       # 家具：ワールド読込時から存在し，動かない
   bedroom_bed: {uri: model://rcw26_bed, pose: {x: 1.174, y: 0.644, z: 0.0, yaw: 0.0}}
 dynamic:                      # 開始時からある自由物体（物理で動く）
@@ -354,9 +356,17 @@ dynamic:                      # 開始時からある自由物体（物理で動
 ```
 
 派生は別のレイアウトから始める：`extends: rcw2026_arena`，`remove: [bed_cushion]`．書いたモデルは親の同名モデルを置き換えるか
-追加される．uriは`model://`・`simready://`・`toxsam://`，姿勢はx / y / z［m］とroll / pitch / yaw［rad］．複数のレイアウトで
-シェルを共有できる（`rcjo2025_arena_infra`は`rcjo2025_arena`と`precomp2025_arena`が使う）．ワールド名がシェル自身の名前の
-シェルでは，合成したワールドがレイアウトの名前になる．
+追加される．uriは`model://`・Gazebo FuelのモデルURL・`simready://`・`toxsam://`で，（`args`経由で）`none`になるものは
+置かない．姿勢はx / y / z［m］とroll / pitch / yaw［rad］．
+
+全レイアウトが3つの共有シェルのどれかを使う．どのシェルも同じgz-simシステム・4 ms物理・太陽光・床
+（`worlds/include/world_common.xacro`）を読み込み，合成したワールドはレイアウトの名前になる．
+
+| シェル | 建物 | `closed:=true` | ドア（既定） |
+|---|---|---|---|
+| `rcjo2025_arena_infra` | RoboCup Japan Open 2025アリーナ，10 x 8.1 m，4部屋（壁0.8 m） | 壁2.5 m・天井・照明 | `upper`・`lower`（open） |
+| `rcw2026_arena_infra` | RoboCup@Home 2026アリーナ，9 x 9 m（壁1.25 m） | 壁2.5 m・天井・照明 | `upper`・`lower`（closed，ヒンジ付き） |
+| `empty_infra` | 床のみ（`empty`・`restaurant`） | なし | なし |
 
 確認は`ros2 launch sobits_sim_worlds world.launch.py world:=<world>`（Gazebo）．Isaac SimとMuJoCoでは，シェルとモデルを一度
 エクスポートする（`export_sim_formats.py --worlds <world>`）．以後レイアウトを編集しても再エクスポートは不要で，launchが合成し直す．
@@ -418,7 +428,7 @@ GPSRタスクで追加される人モデルも，同様に対象の部屋の周�
 
 シェルは[worlds/shells/](worlds/shells/)，レイアウトは[config/worlds/](config/worlds/)，家具モデルは
 [models/](models/)に格納されている．レイアウトは直接（固定家具）起動することも，ランダム配置launchのベースWorldとして
-渡すこともできる．[worlds/](worlds/)にはレイアウトでないワールド（と保存したランダムWorld）を置く．モデルは2系統に分かれる．
+渡すこともできる．[worlds/](worlds/)にはシェルとその共通マクロ（と保存したランダムWorld）だけを置く．モデルは2系統に分かれる．
 
 - **レガシー/共有モデル**（接頭辞なし）：`dining_table`・`shelf`・`kachaka_shelf`など，
   および`tmc_wrs_gz_worlds`の`wrc_long_table`・`wrc_tall_table`．従来のアリーナやランダム配置システムで使用．
@@ -477,7 +487,8 @@ GPSRタスクで追加される人モデルも，同様に対象の部屋の周�
 [scripts/export_sim_formats.py](scripts/export_sim_formats.py)は各レイアウトのシェル
 （`closed:=false|true`）をSDFに展開し，本パッケージの`models/`，`tmc_wrs_gz_worlds/models`，
 `gz_human_sim/models`をリソースパスとして，シェルとレイアウトが置く全モデルに`sdf2usd`（gz-usd）と
-`sdf2mjcf`（gz-mujoco）を実行して，ワールドを合成する（`empty`などレイアウトでないワールドはそのまま変換）．失敗しても処理は継続し，最後にサマリ表を表示する．失敗があれば終了コードは非ゼロ．
+`sdf2mjcf`（gz-mujoco）を実行して，ワールドを合成する．レイアウトが置くFuelモデルはFuelキャッシュから`fuel_<name>`として変換する（`config/model_assets.yaml`に
+`source: fuel`と`uri`で登録）．失敗しても処理は継続し，最後にサマリ表を表示する．失敗があれば終了コードは非ゼロ．
 
 ```bash
 USD_PATH=/opt/openusd-25.05 SDF2USD_BIN=<path>/gz-usd/build-2505/bin/sdf2usd \

@@ -19,7 +19,7 @@ Runtime objects already come from YAML (`config/scenes/*.yaml`, ADR 0003) and ar
 1. **Shell + layout.** `worlds/shells/<shell>.world.xacro` keeps the building: walls, floor, doors, lights,
    physics, plugins, and anything that depends on xacro arguments (the `closed` ceiling, transoms, room lights).
    `config/worlds/<world>.yaml` lists the models placed in it, as `static` (furniture) and `dynamic` (free bodies
-   present at start), with a uri (`model://`, `simready://`, `toxsam://`) and a pose in the scene-file format.
+   present at start), with a uri (`model://`, a Fuel URL, `simready://`, `toxsam://`) and a pose in the scene-file format.
    `extends` and `remove` make a variant of another layout. `worldgen/layout.py` loads layouts. Layouts can share a
    shell (`<arena>_infra`); a shell whose world is named after itself gives the composed world the layout's name
    (Gazebo world, USD default prim: referenced, not sublayered, under that name; MJCF model).
@@ -83,6 +83,27 @@ Runtime objects already come from YAML (`config/scenes/*.yaml`, ADR 0003) and ar
 - Hugging Face (public): 516 new files (6 layouts, 8 shells x 3 formats, 4 shell textures, 11 external models'
   USD / MJCF), 1740 full-world files pruned (no history rewrite: v0.5.7 and earlier still hold them). A simulated
   download composes all 30 world files identical to the export.
+
+## Amendment: three shared shells (user, 2026-12-08)
+
+- Every layout uses one of three infra shells, so worlds in the same building share its walls, doors and floor and
+  every world can be `closed` or not: `rcjo2025_arena_infra` (RCJ 2025 walls and its two entrance doors built
+  inline; `worlds/include/rcjo2025_frame.xacro` removed), `rcw2026_arena_infra` (was `rcw2026_arena`) and
+  `empty_infra` (floor only: `empty`, `restaurant`). The per-world shells of rcjo2026_arena, rcw2026_hri,
+  doing_laundry, pnp_challenge, restaurant and the private data-collection worlds were removed, and so were
+  `worlds/empty.world` (now a layout with no models) and `models/pnp_challenge_frame`.
+- `worlds/include/world_common.xacro` gives every shell the same gz-sim systems (physics, user commands, scene
+  broadcaster, sensors, IMU, contact), 4 ms physics, sun and 20 x 20 m floor.
+- Layout keys: `doors:` (`open` / `closed`, or per door `{upper: closed}`; shell xacro args `doors` / `door_<name>`)
+  and `args:` (defaults of `${name}` in uris; `world_args` overrides them; a uri resolving to `none` drops the
+  model). rcw2026_hri's seats moved from its shell's person macro to `args`.
+- pnp_challenge (a 14 x 12.1 m stretch of the RCJ arena) was re-laid out inside the RCJ 2025 frame.
+- Fuel models placed by layouts (`https://fuel.gazebosim.org/...`) stay Fuel URLs for Gazebo; the export converts a
+  copy from the Fuel cache to USD / MJCF as `fuel_<name>` (registered `source: fuel` with its `uri`, licence from
+  the Fuel page) and the composers place it.
+- Behaviour changes: doing_laundry (was named doing_laundry_arena) and rcw2026_hri had 2.5 m walls and a ceiling
+  always; they now follow `closed:=` (default open). rcw2026_hri lost its scene ambient 1.0; restaurant its ceiling
+  and lamp; rcjo2026 and hri gained real door panels; every world steps at 4 ms.
 
 ## Consequences
 

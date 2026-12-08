@@ -172,9 +172,10 @@ Launch [world.launch.py](launch/world.launch.py) with the `world` argument: a la
 $ ros2 launch sobits_sim_worlds world.launch.py world:=rcw2026_arena closed:=true
 ```
 
-`world_args` passes more xacro args to the world, space separated `name:=value`. rcw2026_hri takes one per seat
-(`person_sofa`, `person_chair_left`, `person_chair_right`, `person_sofa_leather_left`, `person_sofa_leather_right`):
-a seated person model, or `none` for a free seat; its shell lists the person models.
+`world_args` passes more args to the world, space separated `name:=value`: the shell's xacro args (`doors`,
+`door_<name>`) and the layout's `args:`. rcw2026_hri takes one per seat (`person_sofa`, `person_chair_left`,
+`person_chair_right`, `person_sofa_leather_left`, `person_sofa_leather_right`): a seated person model, or `none` for a
+free seat; its layout gives the defaults.
 
 ```sh
 $ ros2 launch sobits_sim_worlds world.launch.py world:=rcw2026_hri world_args:="person_sofa:=owada_sitting person_chair_right:=none"
@@ -348,8 +349,10 @@ Furniture and objects are a layout, `config/worlds/<world>.yaml`; the building i
 `closed` ceiling). A new arrangement in an existing building is only a YAML file:
 
 ```yaml
-shell: rcw2026_arena          # worlds/shells/rcw2026_arena.world.xacro
+shell: rcw2026_arena_infra    # worlds/shells/rcw2026_arena_infra.world.xacro
 closed: false                 # optional: fix the shell's closed arg (else the launch's closed:= / world_closed)
+doors: {upper: closed}        # optional: open / closed, for all doors or per door (else the shell's default)
+args: {guest: none}           # optional: defaults of ${guest} in the uris below (world_args:="guest:=..." overrides)
 static:                       # furniture: part of the world when it loads, never moves
   bedroom_bed: {uri: model://rcw26_bed, pose: {x: 1.174, y: 0.644, z: 0.0, yaw: 0.0}}
 dynamic:                      # free bodies present at start (physics moves them)
@@ -357,9 +360,17 @@ dynamic:                      # free bodies present at start (physics moves them
 ```
 
 A variant starts from another layout: `extends: rcw2026_arena`, `remove: [bed_cushion]`, and the models it lists replace
-or add to the parent's. A uri is `model://`, `simready://` or `toxsam://`; a pose takes x / y / z in metres and roll / pitch /
-yaw in radians. Several layouts can share a shell (`rcjo2025_arena_infra` serves `rcjo2025_arena` and `precomp2025_arena`):
-a shell whose world is named after itself gives the composed world the layout's name.
+or add to the parent's. A uri is `model://`, a Gazebo Fuel model URL, `simready://` or `toxsam://`; one that resolves to
+`none` (through `args`) is left out. A pose takes x / y / z in metres and roll / pitch / yaw in radians.
+
+Every layout uses one of three shared shells; all of them load the same gz-sim systems, 4 ms physics, sun and floor
+(`worlds/include/world_common.xacro`), and the composed world takes the layout's name:
+
+| Shell | Building | `closed:=true` | Doors (default) |
+|---|---|---|---|
+| `rcjo2025_arena_infra` | RoboCup Japan Open 2025 arena, 10 x 8.1 m, 4 rooms (0.8 m walls) | 2.5 m walls, ceiling, lights | `upper`, `lower` (open) |
+| `rcw2026_arena_infra` | RoboCup@Home 2026 arena, 9 x 9 m (1.25 m walls) | 2.5 m walls, ceiling, lights | `upper`, `lower` (closed, hinged) |
+| `empty_infra` | floor only (`empty`, `restaurant`) | none | none |
 
 Check a layout with `ros2 launch sobits_sim_worlds world.launch.py world:=<world>` (Gazebo). For Isaac Sim and MuJoCo, export
 its shell and models once (`export_sim_formats.py --worlds <world>`); a later layout edit needs no re-export, the launches
@@ -421,7 +432,7 @@ People added by GPSR tasks are likewise placed around the target room while avoi
 
 Shells live in [worlds/shells/](worlds/shells/), layouts in [config/worlds/](config/worlds/) and furniture models in
 [models/](models/). A layout can be launched directly (fixed furniture) or fed to the random-placement launch as a base
-world; [worlds/](worlds/) keeps the worlds that are not layouts (and random worlds you save). The models fall into two families:
+world; [worlds/](worlds/) keeps only the shells, their shared macros and the random worlds you save. The models fall into two families:
 
 - **Legacy / shared models** (unprefixed) such as `dining_table`, `shelf`, `kachaka_shelf`,
   plus `wrc_long_table`, `wrc_tall_table` from `tmc_wrs_gz_worlds` — used by the older arenas and by
@@ -484,7 +495,8 @@ The source GLBs live in `real_furniture/` (untracked). To add one:
 [scripts/export_sim_formats.py](scripts/export_sim_formats.py) expands each layout's shell
 (`closed:=false|true`) to SDF, then runs `sdf2usd` (gz-usd) and `sdf2mjcf` (gz-mujoco) on it and on every model the layouts
 place, with this package's `models/`, `tmc_wrs_gz_worlds/models` and `gz_human_sim/models` as resource paths, and composes
-the worlds (worlds that are not layouts, such as `empty`, are converted whole). Failures do not stop the run; a summary table is printed and the exit code is non-zero
+the worlds. Fuel models a layout places are converted from the Fuel cache as `fuel_<name>` (registered with
+`source: fuel` and their `uri` in `config/model_assets.yaml`). Failures do not stop the run; a summary table is printed and the exit code is non-zero
 if any target failed.
 
 ```bash
