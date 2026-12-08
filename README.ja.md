@@ -31,6 +31,7 @@
       <ul>
         <li><a href="#固定worldを起動">固定Worldを起動</a></li>
         <li><a href="#ランダムworldを起動">ランダムWorldを起動</a></li>
+        <li><a href="#gpsrタスクのworldを作る">GPSRタスクのWorldを作る</a></li>
         <li><a href="#ランタイムでランダムworldを再生成">ランタイムでランダムWorldを再生成</a></li>
       </ul>
     </li>
@@ -95,14 +96,13 @@ ros2 launch sobit_light_bringup sim_minimal.launch.py simulator:=gz     world_mo
 - シェルと，固定家具・動く物体を並べたYAMLレイアウトによるワールド（`extends` / `remove`で派生）．起動時に合成
 - ワールドごとのxacro引数（`world_args`．例：rcw2026_hriの各席に座る人）
 - 固定の家具レイアウトを持つWorldの起動
-- YCB物体のランダム配置
+- カタログの物体（YCB）を家具面に動的物体としてランダム配置
 - YAMLによる配置面設定
 - 家具モデルの`model.sdf`からの配置面サイズ・高さ推定
 - 棚の`plate1` / `plate2` / `plate3`のような複数面指定
 - `allowed_categories`による物体カテゴリ制限
 - `human_count`による`gz_human_sim`人モデルの自動スポーン
-- GPSRコマンドに応じた物体・人の追加スポーン
-- follow系GPSRタスクに応じた人テレオペ起動
+- GPSRコマンド用のワールドレイアウト（RoboCup@Home CommandGenerator + LLMの計画）
 - 生成したWorldの保存
 - ROS 2サービスによるランダム物体のランタイム再生成
 
@@ -200,7 +200,7 @@ SOBITSのロボット（sobit_home，sobit_light，sobit_pro）の`sim_minimal`�
 
 ### ランダムWorldを起動
 
-[random_world.launch.py](launch/random_world.launch.py)を用いることで，固定家具をベースにYCB物体と人をランダム配置したWorldを生成して起動できる．
+[random_world.launch.py](launch/random_world.launch.py)を用いることで，固定家具をベースに物体と人をランダム配置したWorldを生成して起動できる．物体は[config/object_catalog.yaml](config/object_catalog.yaml)から選ばれ，[config/model_surfaces.yaml](config/model_surfaces.yaml)の家具面に置かれる．物体は動的（押せる・把持できる）で，静的なのは家具のみ．
 
 ```sh
 $ ros2 launch sobits_sim_worlds random_world.launch.py
@@ -210,17 +210,14 @@ $ ros2 launch sobits_sim_worlds random_world.launch.py
 
 | Argument | Description |
 | --- | --- |
-| `base_world` | ベースとなるWorld：レイアウト名（先に合成）またはworldファイル |
+| `base_world` | 物体を追加するワールドレイアウト（`config/worlds`の名前） |
 | `placement_config` | 配置エリアの取得元．空ならベースワールドのレイアウト自身の`placement_areas` |
-| `models_root` | YCBモデルのルートディレクトリ |
-| `seed` | ランダムシード |
-| `object_count` | ランダム配置するYCB物体数 |
+| `seed` | ランダムシード（同じシードなら同じWorld） |
+| `object_count` | ランダム配置する物体数 |
 | `human_count` | 生成する人モデル数 |
 | `human_model` | `person_standing` などの人モデル名 |
-| `task_command` | GPSRタスク文に基づいて追加スポーンを行うコマンド文字列 |
-| `gpsr_groq_model` | `groq_ros`経由で使用するモデル名 |
-| `save_world` | 生成worldを保存するかどうか |
-| `output_world_name` | 保存するworld名．拡張子省略時は`.world.xacro`が自動付与される |
+| `save_world` | 生成したWorldをワールドレイアウトとして保存するかどうか |
+| `output_world_name` | 保存するレイアウト名：`config/worlds/<name>.yaml` |
 
 例:
 
@@ -239,33 +236,41 @@ $ ros2 launch sobits_sim_worlds random_world.launch.py \
     output_world_name:=rcjo2025_version_1
 ```
 
-この場合，`worlds/rcjo2025_version_1.world.xacro`に保存される．
-
-GPSRコマンドに基づいて追加スポーンする例:
-
-```sh
-$ ros2 launch sobits_sim_worlds random_world.launch.py \
-    task_command:="Grasp an apple on the tall table in the living room and place it on the shelf in study_room." \
-    object_count:=15 \
-    human_count:=2
-```
-
-この機能を使うときは，事前に`groq_ros`の`groq_action`サーバを起動しておく必要がある．
-物体はワールドレイアウトの配置エリアに定義された`room_name#furniture_name`に従って追加され，人は対象の部屋の家具近傍に`gz_human_sim`で追加される．
-
-follow系タスクの例:
+この場合，`config/worlds/rcjo2025_version_1.yaml`に保存される．ベースワールドを継承し，配置した物体を列挙した
+ワールドレイアウトであり，Gazebo・Isaac Sim・MuJoCoで他のWorldと同じように使える．
 
 ```sh
-$ ros2 launch sobits_sim_worlds random_world.launch.py \
-    task_command:="Follow Alex in the bedroom." \
-    object_count:=15
+$ ros2 launch sobits_sim_worlds world.launch.py world:=rcjo2025_version_1
 ```
 
-この場合，対象の人は`enable_teleop:=true`で起動され，`sobits_teleop`経由で操作できる．
+`scripts/generate_worlds.py --base-world <world> --object-count 10 --seed 3 --output <file>.yaml`は，何も起動せずに
+同じレイアウトを書き出す．
+
+### GPSRタスクのWorldを作る
+
+[scripts/generate_gpsr_world.py](scripts/generate_gpsr_world.py)は，GPSRコマンドに必要なワールドレイアウトを書き出す．
+
+1. コマンドは[RoboCup@Home CommandGenerator](https://github.com/RoboCupAtHome/CommandGenerator)
+   （`pip install --no-deps git+https://github.com/RoboCupAtHome/CommandGenerator`）で生成する．ベースワールドの部屋・家具と，
+   `config/object_catalog.yaml`の物体・カテゴリを与える．`--command "..."`で自分の文を渡すこともできる．
+2. タスク開始時に存在すべき物体と人をLLMに尋ねる．`ChatLlmRecognition`アクションサーバ（`--llm-action`，
+   既定は`groq_ros`の`groq_action`．同じアクションのサーバなら何でもよい）を使う．`--plan <file>.json`で回答を
+   ファイルから読み，`--print-prompt`で質問文を表示する．
+3. 回答をWorldと照合し，物体を指定の家具の上に（動的に），人をその部屋の空いた床に置き，`config/worlds/<name>.yaml`
+   として書き出す．
+
+```sh
+$ python3 scripts/generate_gpsr_world.py --base-world rcjo2025_arena --name gpsr_1 --category objects
+command: Locate a kitchen item in the living room then take it and bring it to Charlie in the study room
+$ ros2 launch sobits_sim_worlds world.launch.py world:=gpsr_1
+```
+
+人は静的モデル（`--person-model`）として置かれる．follow系タスクでは，代わりに
+`ros2 launch gz_human_sim spawn_human.launch.py enable_teleop:=true`で操作できる人をスポーンする．
 
 ### ランタイムでランダムWorldを再生成
 
-`random_world.launch.py`では，起動後にランダム配置されたYCB物体だけを削除・再生成するROS 2サービスが利用できる．
+`random_world.launch.py`では，起動後にランダム配置された物体だけを削除・再生成するROS 2サービスが利用できる．
 Gazeboやロボットを再起動せずに，ランダムレイアウトを更新できる．
 
 利用可能なサービス:
@@ -296,7 +301,7 @@ Gazeboやロボットを再起動せずに，ランダムレイアウトを更�
    $ ros2 service call /random_world/regenerate std_srvs/srv/Trigger {}
    ```
 
-`/random_world/regenerate`は，ランダム配置されたYCB物体のみを対象とする．
+`/random_world/regenerate`は，ランダム配置された物体のみを対象とする．
 ロボット本体や固定家具，ベースWorldは削除されない．
 
 決定的に再生成したい場合は，サービス呼び出し前に`random_world_manager`のパラメータを変更する．
@@ -318,7 +323,7 @@ $ ros2 param set /random_world_manager seed ""
 | Parameter | Description |
 | --- | --- |
 | `seed` | 空文字なら非決定的，再現したいときは整数文字列を指定 |
-| `object_count` | 再生成時に配置するYCB物体数 |
+| `object_count` | 再生成時に配置する物体数 |
 | `pause_physics_during_reconfigure` | 削除・再スポーン中に物理演算を停止するか |
 
 > [!IMPORTANT]
@@ -389,29 +394,41 @@ precomp2025_arenaにある）．名前はそのレイアウト自身の家具を
 placement_areas:
   - name: living_room#long_table
     edge_margin: 0.08
-    min_object_spacing: 0.13
 
   - name: study_room#shelf
     surface_name: plate1
     # allowed_categories: [kitchen_item]
     edge_margin: 0.05
-    min_object_spacing: 0.10
 ```
 
 主なキーは以下の通り．
 
 | Key | Description |
 | --- | --- |
-| `name` | world内の家具include名 |
-| `surface_name` | 棚などで使用する面名．未指定時は`top` |
-| `edge_margin` | 家具の端から除外する安全マージン[m] |
-| `min_object_spacing` | 同一面上の物体間最小距離[m] |
-| `allowed_categories` | 許可するYCBカテゴリ．未指定時は全カテゴリ |
-| `selection_weight` | その面が選ばれやすくなる重み |
+| `name` | レイアウトのモデル（家具）名 |
+| `surface_name` | `config/model_surfaces.yaml`にあるそのモデルの面．未指定時は`top`（なければ最も高い面） |
+| `edge_margin` | 面の端から除外する安全マージン[m] |
+| `gap` | 物体間に半径に加えて空ける隙間[m]（既定0.01） |
+| `allowed_categories` | 許可する`config/object_catalog.yaml`のカテゴリ．未指定時は全カテゴリ |
+| `selection_weight` | 物体がこのエリアに置かれる相対的な確率（既定1．2なら2倍） |
 | `max_objects` | その面に置ける最大物体数 |
 
-`size`や`z`は通常書く必要がない．\
-家具の`model.sdf`とworld中のposeから自動で推定される．
+置ける場所と置ける物体は2つのファイルで定義し，ランダムWorldとGPSR Worldで共有する．
+
+- **[config/model_surfaces.yaml](config/model_surfaces.yaml)**：家具モデルごとの面を，モデル座標系の長方形
+  （`center`・`size`・`z`，棚板の上の`clearance`）で持つ．Worldはモデルを置くだけなので，家具を動かしても回しても
+  面は追従する．`python3 scripts/measure_models.py surfaces <model> --write`がモデルのコリジョンから
+  （平らで上向きの空いた長方形を）見つける（`trimesh`が必要）．`manual: true`のエントリは書かれたまま残り，
+  面のないモデルは`surfaces: {}`として載せる．
+- **[config/object_catalog.yaml](config/object_catalog.yaml)**：置ける物体の一覧．`category`（手で書く．名前から
+  推測しない．YCBセットのfood・kitchen_item・tool・shape・task_item），`radius`，バウンディングボックス`size`を持つ．
+  `python3 scripts/measure_models.py objects --write`がradiusとsizeを測り，新しい`ycb_*`モデルをカテゴリ`TODO`で追加する．
+
+2つの物体は，中心間の距離が`radius + radius + gap`以上のとき重ならないとみなす．ワールドリセット
+（`SceneResetter`，タスクのモデルの`radius`）と同じ規則である（`sobits_sim_worlds/randomization/clearance.py`）．
+物体は面の内側に収まり，棚板には高さに足りるclearanceがある場合のみ置かれる．
+`scripts/check_model_assets.py`は，カテゴリのない物体，カタログにない`ycb_*`モデル，`model_surfaces.yaml`にない
+レイアウトの静的モデル，モデルにない面を指す配置エリアをエラーにする．
 
 ### ランダム生成launchを使う
 
@@ -424,8 +441,8 @@ $ ros2 launch sobits_sim_worlds random_world.launch.py \
     human_count:=2
 ```
 
-人モデルは`floor_plane`上の空き領域から自動サンプリングされ，家具と重ならないように配置される．
-GPSRタスクで追加される人モデルも，同様に対象の部屋の周辺で衝突回避しながら配置される．
+人モデルは壁の内側の空いた床から自動サンプリングされ，家具と重ならないように配置される．
+GPSR Worldの人モデルも，同様に対象の部屋の周辺で衝突回避しながら配置される．
 
 
 <!-- Worldと家具モデル -->
@@ -433,7 +450,7 @@ GPSRタスクで追加される人モデルも，同様に対象の部屋の周�
 
 シェルは[worlds/shells/](worlds/shells/)，レイアウトは[config/worlds/](config/worlds/)，家具モデルは
 [models/](models/)に格納されている．レイアウトは直接（固定家具）起動することも，ランダム配置launchのベースWorldとして
-渡すこともできる．[worlds/](worlds/)にはシェルとその共通マクロ（と保存したランダムWorld）だけを置く．モデルは2系統に分かれる．
+渡すこともできる．[worlds/](worlds/)にはシェルとその共通マクロだけを置く（保存したランダムWorldはレイアウトになる）．モデルは2系統に分かれる．
 
 - **レガシー/共有モデル**（接頭辞なし）：`dining_table`・`shelf`・`kachaka_shelf`など，
   および`tmc_wrs_gz_worlds`の`wrc_long_table`・`wrc_tall_table`．従来のアリーナやランダム配置システムで使用．
@@ -442,21 +459,17 @@ GPSRタスクで追加される人モデルも，同様に対象の部屋の周�
 
 ### 対応家具リスト
 
-配置面が定義された家具（ランダム配置システムで使用）:
+レイアウトが置く家具モデルはすべて[config/model_surfaces.yaml](config/model_surfaces.yaml)に，物体を置ける面とともに載っている．例:
 
-- `long_table`
-- `tall_table`
-- `dining_table`
-- `counter`
-- `shelf`
-  - `top`
-  - `plate1`
-  - `plate2`
-  - `plate3`
+- `wrc_long_table`・`wrc_tall_table`・`dining_table`・`rcw26_laundry_desk`・`rcw26_side_table`：`top`
+- `shelf`：`plate1`・`plate2`・`plate3`・`top`
+- `book_shelf`：`slit1`〜`slit3`（中央の板の裏側は`slit1_2`〜`slit3_2`）・`top`
+- `rcw26_shelf`：`level1`〜`level6`・`top`
+- `kachaka_shelf`：`level1`・`level2`・`top`
 
 補足:
 
-- 家具面が`box`形状として定義されている場合は，自動でサイズ推定される
+- 人・植物・椅子・ソファ・ゴミ箱・TVは面なし（`surfaces: {}`）として載っている
 - `aws_small_house_world`のソファ・ベッド（`aws_robomaker_residential_SofaB_01`，`aws_robomaker_residential_Bed_01`）や`kachaka_shelf`のような一部mesh家具は，人スポーン用に保守的なfootprintを内部で使用している
 
 ### 新しいGLB家具モデルの追加

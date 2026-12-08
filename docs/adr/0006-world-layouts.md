@@ -114,3 +114,10 @@ Runtime objects already come from YAML (`config/scenes/*.yaml`, ADR 0003) and ar
   must not map to the same prim name.
 - A static model placed dynamic needs a diagonal inertia in its SDF (the USD composer says so otherwise).
 - A symlink install keeps links to deleted world files; `known_worlds` skips them.
+- Random worlds and GPSR worlds are layouts too (2026-12-08): `random_world.launch.py` and
+  `scripts/generate_gpsr_world.py` write a layout that `extends` the base world and lists the placed objects under
+  `dynamic` (people of a GPSR world under `static`), so a generated world loads in every simulator and no world SDF
+  is edited. What can be placed is `config/object_catalog.yaml` (category written by hand, radius and bounding box
+  measured); where is `config/model_surfaces.yaml` (the surfaces of a furniture model, in the model frame), which a
+  layout's `placement_areas` name. Objects are free bodies; only furniture is static. One overlap rule, radius +
+  radius, serves the random worlds and the world reset (`randomization/clearance.py`).
