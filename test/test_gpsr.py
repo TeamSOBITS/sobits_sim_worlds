@@ -1,8 +1,10 @@
-"""GPSR worlds (worldgen.gpsr): what a command may name, the LLM plan checked against it, and the world layout."""
+"""GPSR tasks (worldgen.gpsr): what a command may name, the LLM plan checked against it, and the task."""
 import json
 
 import pytest
 
+from sobits_sim_worlds.geometry import in_frame
+from sobits_sim_worlds.scene import spec
 from sobits_sim_worlds.worldgen import catalog, gpsr, layout, placement
 
 BASE = 'rcjo2025_arena'
@@ -52,26 +54,43 @@ def test_plan_is_checked_against_the_world(know):
     assert COMMAND in gpsr.build_prompt(COMMAND, know) and '"long table"' in gpsr.build_prompt(COMMAND, know)
 
 
-def test_plan_becomes_a_world_layout(know, tmp_path):
+def test_plan_becomes_a_task(know, tmp_path):
     plan = {'object_spawns': [{'object_name': 'mug', 'target_location': 'long table'},
                               {'object_name': 'apple', 'target_location': 'long table'}],
             'human_spawns': [{'target_room': 'study room', 'count': 1}]}
     sdf = tmp_path / 'base.sdf'
     sdf.write_text(layout.compose_sdf(layout.load(BASE)))
-    specs = gpsr.plan_specs(plan, BASE, know, seed=1, world_sdf=str(sdf))
-    assert specs == gpsr.plan_specs(plan, BASE, know, seed=1, world_sdf=str(sdf))
-    assert [(s['name'], s['static']) for s in specs] == [
+    models = gpsr.plan_models(plan, BASE, know, seed=1, world_sdf=str(sdf))
+    assert models == gpsr.plan_models(plan, BASE, know, seed=1, world_sdf=str(sdf))
+    assert [(m['name'], m.get('static', False)) for m in models] == [
         ('gpsr_mug_01', False), ('gpsr_apple_02', False), ('gpsr_person_01', True)]
-    assert specs[0]['uri'] == 'model://ycb_025_mug' and specs[2]['uri'] == gpsr.PERSON_MODEL
+    assert models[0]['uri'] == 'model://ycb_025_mug' and models[2]['uri'] == gpsr.PERSON_MODEL
+    assert [m['on_surface'] for m in models[:2]] == [{'model': 'living_room#long_table', 'surface': 'top'}] * 2
+    assert 'on_surface' not in models[2] and set(models[2]['pose']) == {'x', 'y', 'z', 'yaw'}
+    assert all(abs(m['pose']['x']) < 0.6 and abs(m['pose']['y']) < 0.2 and m['pose']['z'] == pytest.approx(
+        placement.DROP) for m in models[:2])  # on the 1.2 x 0.4 m table top, from its centre
+    f = tmp_path / 'gpsr_x.yaml'
+    f.write_text(placement.task_text(BASE, models, 'GPSR command: ' + COMMAND))
+    task = spec.load(f)
+    assert task.world == BASE and [e.get('static', False) for e in task.presets['default']['models']] == [
+        False, False, True]
+    lay = spec.add_to_world(layout.load(BASE), str(f))
+    added = {m['name']: m for m in lay.models[-3:]}
+    assert added['gpsr_person_01']['static'] and not added['gpsr_mug_01']['static']
     table = next(m for m in layout.load(BASE).models if m['name'] == 'living_room#long_table')
-    assert all(abs(s['pose'][0] - table['pose']['x']) < 0.7 and abs(s['pose'][1] - table['pose']['y']) < 0.7
-               and s['pose'][2] == pytest.approx(0.4 + placement.DROP) for s in specs[:2])
-    (tmp_path / 'gpsr_x.yaml').write_text(placement.layout_text(BASE, specs, 'GPSR command: ' + COMMAND))
-    lay = layout.load(str(tmp_path / 'gpsr_x.yaml'))
-    assert lay.base == BASE and [m['name'] for m in lay.static][-1] == 'gpsr_person_01'
-    assert [m['name'] for m in lay.dynamic][-2:] == ['gpsr_mug_01', 'gpsr_apple_02']
+    assert abs(added['gpsr_mug_01']['pose']['x'] - table['pose']['x']) < 0.7
+    assert added['gpsr_mug_01']['pose']['z'] == pytest.approx(0.4 + placement.DROP)
+    assert '<name>gpsr_person_01</name>' in layout.compose_sdf(lay)
     with pytest.raises(RuntimeError, match='needs world_sdf'):
-        gpsr.plan_specs(plan, BASE, know, seed=1)
+        gpsr.plan_models(plan, BASE, know, seed=1)
+
+
+def test_a_command_may_put_objects_on_a_seat(know):
+    """objects: false keeps random objects off a bed or a chair, not a GPSR command."""
+    assert know['placement_locations']['bed'] == 'bedroom#bed' and 'arm chair' in know['placement_locations']
+    models = gpsr.plan_models({'object_spawns': [{'object_name': 'apple', 'target_location': 'bed'}],
+                               'human_spawns': []}, BASE, know, seed=2)
+    assert models[0]['on_surface']['model'] == 'bedroom#bed'
 
 
 def test_people_stand_inside_the_walls_of_the_shell(tmp_path):

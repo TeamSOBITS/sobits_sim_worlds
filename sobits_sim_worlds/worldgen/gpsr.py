@@ -1,4 +1,4 @@
-"""GPSR worlds: a RoboCup@Home command, the objects and people it needs, and the world layout that holds them.
+"""GPSR tasks: a RoboCup@Home command, the objects and people it needs, and the task (ADR 0003) that holds them.
 
   1. knowledge(base)     what the command generator may name, read from the world layout and the object catalogue:
                          rooms (the <room>#<furniture> prefixes), furniture, the furniture with a surface, objects
@@ -6,11 +6,12 @@
                          `pip install --no-deps git+https://github.com/RoboCupAtHome/CommandGenerator`), fed with 1
   3. build_prompt()      asks an LLM which objects and people have to exist when the task starts; parse_plan()
                          checks its JSON answer against 1
-  4. plan_specs()        places them (worldgen.placement, humans) -> placement.layout_text(): a world layout that
-                         extends the base, launchable by name in any simulator
+  4. plan_models()       places them (worldgen.placement, humans) as task models -> placement.task_text(): a task for
+                         the base world, launched with world.launch.py world:=<base> task:=<task> in any simulator
+                         (objects stand on their furniture, on_surface; people are static models at a world pose)
 
 The LLM is any model behind one of two doors: an OpenAI-compatible HTTP endpoint (ask_http, here) or a
-ChatLlmRecognition action server (scripts/generate_gpsr_world.py; no ROS in this module)."""
+ChatLlmRecognition action server (scripts/generate_gpsr_task.py; no ROS in this module)."""
 
 import json
 import random
@@ -51,7 +52,7 @@ def knowledge(base):
         if short.count(label) > 1:  # two shelves: say which room
             label = '%s %s' % (_words(m['name'].split('#', 1)[0]), label)
         locations[label] = m['name']
-        if surfaces.of(m['uri']):
+        if surfaces.of(m['uri']):  # a bed or a chair too: objects: false only keeps random objects off it
             placement_locations[label] = m['name']
     objects, categories = {}, {}
     for model, e in sorted(catalog.load().items()):
@@ -178,11 +179,13 @@ def parse_plan(text, know, command=''):
     return plan
 
 
-def plan_specs(plan, base, know, seed=None, person_model=PERSON_MODEL, world_sdf=None):
-    """The models of a plan as placement specs: objects as free bodies on a surface of their furniture, people as
-    static models on free floor of their room (world_sdf: the composed base world, needed for people)."""
+def plan_models(plan, base, know, seed=None, person_model=PERSON_MODEL, world_sdf=None):
+    """The models of a plan as task models (placement.task_text): objects as free bodies standing on a surface of
+    their furniture ({name, uri, on_surface, pose} measured from the surface centre), people as static models at a
+    world pose on free floor of their room ({name, uri, static: True, pose}; world_sdf: the composed base world,
+    needed for people)."""
     rng = random.Random(seed)
-    models = placement.world_models(base)
+    models = placement.world_models(base)  # furniture poses of the layout: the surfaces the frames are taken from
     specs, placed = [], {}
     for n, spawn in enumerate(plan['object_spawns'], start=1):
         name = know['placement_locations'][spawn['target_location']]
@@ -198,8 +201,9 @@ def plan_specs(plan, base, know, seed=None, person_model=PERSON_MODEL, world_sdf
         on = placed.setdefault(area['area_key'], [])
         x, y, z, yaw = placement.sample_pose_with_rng(area, on, rng, radius)
         on.append((x, y, radius))
-        specs.append({'name': 'gpsr_%s_%02d' % (spawn['object_name'].replace(' ', '_'), n), 'uri': uri,
-                      'pose': (x, y, z - float(catalog.entry(uri).get('bottom', 0.0)), yaw), 'static': False})
+        specs.append(placement.on_surface_entry({
+            'name': 'gpsr_%s_%02d' % (spawn['object_name'].replace(' ', '_'), n), 'uri': uri, 'area': area,
+            'pose': (x, y, z - float(catalog.entry(uri).get('bottom', 0.0)), yaw)}))
     people = 0
     for spawn in plan['human_spawns']:
         from sobits_sim_worlds.assets.layout import MODELS_DIR
@@ -208,7 +212,8 @@ def plan_specs(plan, base, know, seed=None, person_model=PERSON_MODEL, world_sdf
             raise RuntimeError('the plan has people: plan_specs needs world_sdf')
         poses = generate_human_spawn_poses_near_room(world_sdf, str(MODELS_DIR), know['rooms'][spawn['target_room']],
                                                      spawn['count'], '' if seed is None else '%s:%d' % (seed, people))
-        for pose in poses:
+        for x, y, z, yaw in poses:
             people += 1
-            specs.append({'name': 'gpsr_person_%02d' % people, 'uri': person_model, 'pose': pose, 'static': True})
+            specs.append({'name': 'gpsr_person_%02d' % people, 'uri': person_model, 'static': True,
+                          'pose': {'x': x, 'y': y, 'z': z, 'yaw': yaw}})
     return specs

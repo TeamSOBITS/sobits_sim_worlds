@@ -345,22 +345,6 @@ def task_text(world, models, note=""):
     return "\n".join(lines) + "\n"
 
 
-def layout_text(base, specs, note=""):
-    """YAML text of a world layout: the layout `base` plus the objects of specs (free bodies)."""
-    head = "# World layout (ADR 0006): %s plus %d placed object%s.%s\n" % (
-        base, len(specs), "" if len(specs) == 1 else "s", " " + note if note else "")
-    lines = [head + "extends: %s" % base]
-    for kind, static in (("static", True), ("dynamic", False)):
-        models = [s for s in specs if bool(s.get("static", False)) == static]
-        if models:
-            lines.append("%s:" % kind)
-        for s in models:
-            x, y, z, yaw = s["pose"]
-            lines.append('  %s: {uri: "%s", pose: {x: %.4f, y: %.4f, z: %.4f, yaw: %.4f}}'
-                         % (s["name"], s["uri"], x, y, z, yaw))
-    return "\n".join(lines) + "\n"
-
-
 def problems():
     """What is wrong with the surfaces and the tasks' use of them: [(level, text)]. Every static model a layout
     places is listed in config/model_surfaces.yaml (with surfaces, or with none); every task of config/tasks whose

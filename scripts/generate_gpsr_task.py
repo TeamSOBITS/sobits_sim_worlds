@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Write the world layout of a GPSR task: a base world plus the objects and people the command needs.
+"""Write the task of a GPSR command: the objects and people the command needs in a base world.
 
-  generate_gpsr_world.py --base-world rcjo2025_arena --name gpsr_1                (a generated command)
-  generate_gpsr_world.py --base-world rcjo2025_arena --name gpsr_1 --command "Bring me an apple from the long table"
-  ros2 launch sobits_sim_worlds world.launch.py world:=gpsr_1
+  generate_gpsr_task.py --base-world rcjo2025_arena --name gpsr_1                (a generated command)
+  generate_gpsr_task.py --base-world rcjo2025_arena --name gpsr_1 --command "Bring me an apple from the long table"
+  ros2 launch sobits_sim_worlds world.launch.py world:=rcjo2025_arena task:=gpsr_1
 
 The command comes from the RoboCup@Home CommandGenerator (pip install --no-deps
 git+https://github.com/RoboCupAtHome/CommandGenerator) unless --command gives one. An LLM then says what has to exist
@@ -12,9 +12,10 @@ at the start. Any model works, through one of two doors (--llm, with --llm-model
     --llm the one that is running is used
   - an OpenAI-compatible HTTP endpoint, --llm http://localhost:11434/v1/chat/completions (Ollama, llama.cpp, vLLM,
     Groq, OpenAI, ...); the API key, if one is needed, is read from $LLM_API_KEY
---plan <file>.json reads the answer from a file instead (no LLM). The layout is written to config/worlds/<name>.yaml
-(or --output) and extends the base world, so it loads in Gazebo, Isaac Sim and MuJoCo like any world.
---print-prompt shows what the LLM would be asked and stops."""
+--plan <file>.json reads the answer from a file instead (no LLM). The task is written to config/tasks/<name>.yaml (or
+--output), for world: <base world>: the objects stand on their furniture (on_surface), the people are static models at
+a world pose. A launch with task:= starts the world with them in Gazebo, Isaac Sim and MuJoCo; a world reset spawns
+them too. --print-prompt shows what the LLM would be asked and stops."""
 
 import argparse
 import os
@@ -23,6 +24,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the sobits_sim_worlds package of this source tree
 from sobits_sim_worlds.launch_utils import gz_world_file  # noqa: E402
+from sobits_sim_worlds.scene import spec  # noqa: E402
 from sobits_sim_worlds.worldgen import gpsr, layout, placement  # noqa: E402
 
 
@@ -81,9 +83,10 @@ def ask_llm(prompt, llm, model):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--base-world', required=True, help='world layout to extend (a name of config/worlds)')
-    ap.add_argument('--name', help='name of the layout to write (config/worlds/<name>.yaml)')
-    ap.add_argument('--output', help='layout file to write instead of config/worlds/<name>.yaml')
+    ap.add_argument('--base-world', '--world', dest='base_world', required=True,
+                    help='world layout the task is for (a name of config/worlds)')
+    ap.add_argument('--name', help='name of the task to write (config/tasks/<name>.yaml)')
+    ap.add_argument('--output', help='task file to write instead of config/tasks/<name>.yaml')
     ap.add_argument('--command', help='the task command (default: one from the RoboCup@Home CommandGenerator)')
     ap.add_argument('--category', default='', choices=['', 'people', 'objects'],
                     help='kind of generated command: any, without manipulation, with manipulation')
@@ -99,9 +102,9 @@ def main(argv=None):
         ap.error('--base-world %s is not a world layout (%s)' % (args.base_world, ', '.join(layout.names())))
     if not args.print_prompt and not (args.name or args.output):
         ap.error('give --name or --output')
-    output = Path(args.output) if args.output else layout.LAYOUTS_DIR / (str(args.name) + '.yaml')
-    if not args.print_prompt and not args.output and layout.exists(args.name):
-        ap.error('%s is already a world layout' % args.name)
+    output = Path(args.output) if args.output else spec.TASKS_DIR / (str(args.name) + '.yaml')
+    if not args.print_prompt and not args.output and output.exists():
+        ap.error('%s is already a task (%s)' % (args.name, output))
 
     know = gpsr.knowledge(args.base_world)
     command = args.command or gpsr.generate_command(know, args.category, args.seed)
@@ -118,15 +121,15 @@ def main(argv=None):
 
     world_sdf = gz_world_file(args.base_world) if plan['human_spawns'] else None
     try:
-        specs = gpsr.plan_specs(plan, args.base_world, know, args.seed, args.person_model, world_sdf)
+        models = gpsr.plan_models(plan, args.base_world, know, args.seed, args.person_model, world_sdf)
     finally:
         if world_sdf:
             os.unlink(world_sdf)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(placement.layout_text(layout.resolve(args.base_world).stem, specs,
-                                            'GPSR command: %s' % command.replace('\n', ' ')))
-    print('wrote %s (%d models); launch it: ros2 launch sobits_sim_worlds world.launch.py world:=%s'
-          % (output, len(specs), output.stem if not args.output else output))
+    world = layout.resolve(args.base_world).stem
+    output.write_text(placement.task_text(world, models, 'GPSR command: %s' % command.replace('\n', ' ')))
+    print('wrote %s (%d models); launch it: ros2 launch sobits_sim_worlds world.launch.py world:=%s task:=%s'
+          % (output, len(models), world, output.stem if not args.output else output.resolve()))
     return 0
 
 
