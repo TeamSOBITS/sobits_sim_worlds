@@ -452,3 +452,20 @@ def test_mjcf_textures_of_boxes_are_stretched_once(tmp_path):
     text = f.read_text()
     assert 'name="floor" texture="t" texuniform="false"' in text and 'name="can" texture="c" texuniform="true"' in text
     assert mjcf_postprocess.process(f) == []
+
+
+@pytest.mark.skipif(shutil.which('xacro') is None, reason='needs xacro')
+@pytest.mark.parametrize('shell', ['empty_infra', 'rcjo2025_arena_infra', 'rcw2026_arena_infra'])
+def test_the_floor_tiles_are_visual_only(shell):
+    """The rule for every simulator (world_common.xacro): the floor tiles have no collision, and one plane
+    (ground_plane) carries the floor's collision and friction."""
+    import subprocess
+    src = Path(__file__).resolve().parents[1] / 'worlds' / 'shells' / (shell + '.world.xacro')
+    world = ET.fromstring(subprocess.run(['xacro', str(src)], capture_output=True, text=True, check=True).stdout)[0]
+    models = {m.get('name'): m for m in world.findall('model')}
+    tiles = [m for n, m in models.items() if n.startswith('floor_plane')]
+    assert len(tiles) == 4 and all(m.find('.//visual') is not None and m.find('.//collision') is None for m in tiles)
+    planes = [c for m in models.values() for c in m.iter('collision') if c.find('geometry/plane') is not None]
+    assert len(planes) == 1 and planes[0] in list(models['ground_plane'].iter('collision'))
+    assert models['ground_plane'].find('.//visual') is None
+    assert planes[0].findtext('surface/friction/ode/mu') == '100'

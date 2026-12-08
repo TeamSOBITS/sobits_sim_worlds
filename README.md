@@ -548,9 +548,11 @@ The source GLBs live in `real_furniture/` (untracked). To add one:
 3. Place it in a layout with `uri: model://rcw26_<name>`.
 
 > [!NOTE]
-> For the floor, include the existing `wrc_ground_plane` model rather than authoring a
-> custom plane — its material carries the `<diffuse>` term that makes the wood texture
-> render (a bare `<plane>` + `albedo_map` renders black).
+> The floor is the same in every simulator and comes from `worlds/include/world_common.xacro`: the wood tiles
+> (`floor_plane_*`) are visual only, with no collision and no friction, and one collision plane (`ground_plane`)
+> carries the robots and objects. Its friction is set there and nowhere else (`floor_mu`, `floor_mu2`: 100 / 50; the
+> exports clamp it to 1.0 for MuJoCo and 0.5 for Isaac Sim). Do not give a floor mesh or tile a collision. A tile's
+> material needs its `<diffuse>` term (a bare `<plane>` + `albedo_map` renders black).
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
