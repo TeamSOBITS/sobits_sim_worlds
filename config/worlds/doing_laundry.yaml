@@ -3,8 +3,8 @@
 shell: rcjo2025_arena_infra
 static:
   # Laundry area
-  laundry_room#folding_table: {uri: "model://wrc_long_table", pose: {x: 2.0, y: -0.5, z: 0, yaw: 0}}
-  laundry_room#tall_table: {uri: "model://wrc_tall_table", pose: {x: 0.75, y: -0.5, z: 0, yaw: 0}}
+  laundry_room#folding_table: {uri: "model://wrc_long_table", pose: {x: 2.0, y: -0.28, z: 0, yaw: 0}}
+  laundry_room#tall_table: {uri: "model://wrc_tall_table", pose: {x: 0.75, y: -0.28, z: 0, yaw: 0}}
 dynamic:
-  washing_machine: {uri: "model://washing_machine", pose: {x: 1.375, y: -3.5, z: 0.0, yaw: 1.5708}}
+  washing_machine: {uri: "model://washing_machine", pose: {x: 1.375, y: -3.62, z: 0.0, yaw: 1.5708}}
   laundry_basket: {uri: "model://laundry_basket", pose: {x: 2.3, y: -3.2, z: 0.0, yaw: 0.0}}

@@ -2,6 +2,6 @@
 # task:=doing_laundry_objects to start with these objects (world.launch.py; world_task:= in a robot's sim launch).
 world: "doing_laundry"
 models:
-  folded_shirt_front: {uri: "model://folded_shirt_white", pose: {x: 2.18, y: -0.49, z: 0.41, roll: 1.5708, yaw: 0}}
-  folded_shirt_back_1: {uri: "model://folded_shirt_white", pose: {x: 1.51, y: -0.49, z: 0.41, roll: 1.5708, yaw: 0}}
-  folded_shirt_back_2: {uri: "model://folded_shirt_green", pose: {x: 1.88, y: -0.49, z: 0.41, roll: 1.5708, yaw: 0}}
+  folded_shirt_front: {uri: "model://folded_shirt_white", pose: {x: 2.18, y: -0.27, z: 0.41, roll: 1.5708, yaw: 0}}
+  folded_shirt_back_1: {uri: "model://folded_shirt_white", pose: {x: 1.51, y: -0.27, z: 0.41, roll: 1.5708, yaw: 0}}
+  folded_shirt_back_2: {uri: "model://folded_shirt_green", pose: {x: 1.88, y: -0.27, z: 0.41, roll: 1.5708, yaw: 0}}

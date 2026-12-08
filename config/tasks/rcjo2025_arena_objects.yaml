@@ -2,4 +2,4 @@
 # task:=rcjo2025_arena_objects to start with these objects (world.launch.py; world_task:= in a robot's sim launch).
 world: "rcjo2025_arena"
 models:
-  "bedroom#apple": {uri: "model://ycb_013_apple", pose: {x: -2.0, y: 3.25, z: 1.0, yaw: 0.0}}  # 1 m above the arm chair
+  "bedroom#apple": {uri: "model://ycb_013_apple", pose: {x: -2.0, y: 3.58, z: 1.0, yaw: 0.0}}  # 1 m above the arm chair

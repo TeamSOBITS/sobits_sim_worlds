@@ -4,17 +4,17 @@ shell: rcjo2025_arena_infra
 static:
   # Living Room
   # Along the inner wall (yaw 0): turned 90 deg it crossed that wall; the objects of precomp2025_arena_objects lie along x.
-  living_room#long_table: {uri: "model://wrc_long_table", pose: {x: -4.02, y: 0.4, z: 0, yaw: 0}}
+  living_room#long_table: {uri: "model://wrc_long_table", pose: {x: -4.02, y: 0.275, z: 0, yaw: 0}}
   # Along the side wall (yaw 0, as in rcjo2025_arena): turned 90 deg it went 0.10 m into that wall.
-  living_room#counter: {uri: "model://wrc_long_table", pose: {x: 3.25, y: -3.5, z: 0, yaw: 0}}
-  living_room#tall_table: {uri: "model://wrc_tall_table", pose: {x: 0.75, y: -0.5, z: 0, yaw: 1.57}}
-  living_room#trash_box: {uri: "model://trash_box", pose: {x: 4.5, y: -3.5, z: 0, yaw: -1.57}}
-  living_room#kachaka_shelf_left: {uri: "model://kachaka_shelf", pose: {x: 1.75, y: -3.5, z: 0.0, yaw: -1.57}}
-  living_room#kachaka_shelf_right: {uri: "model://kachaka_shelf", pose: {x: 1.0, y: -3.5, z: 0.0, yaw: -1.57}}
+  living_room#counter: {uri: "model://wrc_long_table", pose: {x: 3.25, y: -3.78, z: 0, yaw: 0}}
+  living_room#tall_table: {uri: "model://wrc_tall_table", pose: {x: 0.75, y: -0.27, z: 0, yaw: 1.57}}
+  living_room#trash_box: {uri: "model://trash_box", pose: {x: 4.75, y: -3.88, z: 0, yaw: -1.57}}
+  living_room#kachaka_shelf_left: {uri: "model://kachaka_shelf", pose: {x: 1.75, y: -3.82, z: 0.0, yaw: -1.57}}
+  living_room#kachaka_shelf_right: {uri: "model://kachaka_shelf", pose: {x: 1.0, y: -3.82, z: 0.0, yaw: -1.57}}
   # Study Room
-  study_room#chair_left: {uri: "model://chair", pose: {x: 1.75, y: 3.5, z: 0.0, yaw: -1.57}}
-  study_room#chair_right: {uri: "model://chair", pose: {x: 0.75, y: 3.5, z: 0.0, yaw: -1.57}}
-  study_room#shelf: {uri: "model://shelf", pose: {x: -1.61, y: 3.5, z: 0.0, yaw: 1.57}}
+  study_room#chair_left: {uri: "model://chair", pose: {x: 1.75, y: 3.64, z: 0.0, yaw: -1.57}}
+  study_room#chair_right: {uri: "model://chair", pose: {x: 0.75, y: 3.64, z: 0.0, yaw: -1.57}}
+  study_room#shelf: {uri: "model://shelf", pose: {x: -1.61, y: 3.78, z: 0.0, yaw: 1.57}}
   # Dining Room
   dining_room#dining_table: {uri: "model://dining_table", pose: {x: -2.0, y: -2.25, z: 0.0, yaw: 0.0}}
   dining_room#couch_left: {uri: "model://aws_robomaker_residential_SofaB_01", pose: {x: -3.35, y: -2.75, z: 0.0, yaw: 0.0}}
