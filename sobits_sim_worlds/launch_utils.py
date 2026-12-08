@@ -104,7 +104,7 @@ def gz_world_file(world, closed=False, xacro_args=None):
     if name is None:
         return expand_world(resolve_world_path(world), {'closed': 'true' if closed else 'false', **(xacro_args or {})})
     from sobits_sim_worlds.worldgen import layout
-    lay = layout.load(name)
+    lay = layout.load(name, args=xacro_args)  # world_args pick the layout's ${name} models too
     text = layout.compose_sdf(lay, layout.variant(lay, closed)[0], xacro_args)
     return _write_generated(name, text)
 

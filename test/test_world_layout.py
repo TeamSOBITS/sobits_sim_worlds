@@ -352,3 +352,30 @@ def test_generated_world_is_removed_at_shutdown():
     for action in register.event_handler.handle(Shutdown(), context) or []:
         action.visit(context)
     assert not os.path.exists(path) and os.path.exists(__file__)
+
+
+def test_doors_and_args(dirs):
+    write(dirs / 'layouts', 'hri.yaml', """shell: w
+doors: {upper: closed}
+args: {who: none, seat: chair}
+static:
+  person: {uri: "model://${who}", pose: {x: 1}}
+  seat: {uri: "model://${seat}"}
+""")
+    write(dirs / 'layouts', 'hri_shut.yaml', 'extends: hri\ndoors: {lower: closed}\nargs: {who: alice}\n')
+    lay = layout.load('hri', dirs / 'layouts')
+    assert [m['uri'] for m in lay.models] == ['model://chair']  # who: none leaves the person out
+    assert layout.door_args(lay.doors) == {'door_upper': 'closed'}
+    assert layout.variant(lay, False, dirs / 'shells')[2] == 'w_doors_upper_closed'
+    lay = layout.load('hri', dirs / 'layouts', args={'who': 'bob', 'closed': 'true'})  # world_args; closed is ignored
+    assert [m['uri'] for m in lay.models] == ['model://bob', 'model://chair']
+    shut = layout.load('hri_shut', dirs / 'layouts')
+    assert shut.doors == {'upper': 'closed', 'lower': 'closed'} and shut.models[0]['uri'] == 'model://alice'
+    assert layout.variant(shut, False, dirs / 'shells')[2] == 'w_doors_lower_upper_closed'
+    assert 'doors' in layout.dump(shut) and '${' not in layout.dump(shut)
+    write(dirs / 'layouts', 'bad.yaml', 'shell: w\ndoors: ajar\n')
+    with pytest.raises(ValueError, match='doors'):
+        layout.load('bad', dirs / 'layouts')
+    write(dirs / 'layouts', 'bad.yaml', 'shell: w\nstatic:\n  a: {uri: "model://${nope}"}\n')
+    with pytest.raises(ValueError, match='nope'):
+        layout.load('bad', dirs / 'layouts')

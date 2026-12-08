@@ -5,6 +5,10 @@ physics and plugins. config/worlds/<world>.yaml lists the models placed in it:
 
   shell: rcw2026_arena        # worlds/shells/rcw2026_arena.world.xacro
   closed: false               # optional default of the shell's `closed` xacro arg
+  doors: closed               # optional: the arena doors, open (the shells' default) or closed; per door:
+                              #   doors: {upper: closed, lower: open}  (the shell's door_<name> xacro args)
+  args: {person_sofa: none}   # optional: defaults of ${name} in the model uris below; world_args (launch) override
+                              #   them, and a model whose uri names `none` is left out
   extends: rcw2026_arena      # optional: start from another layout (its shell, closed and models)
   base: rcw2026_arena         # written by dump() for a flat copy of a variant: the root of its extends chain
   remove: [bed_cushion]       # optional, with extends: drop these models of the parent
@@ -13,8 +17,8 @@ physics and plugins. config/worlds/<world>.yaml lists the models placed in it:
   dynamic:                    # free bodies present at start (physics moves them)
     bed_cushion: {uri: model://rcw26_cushion, pose: {x: 0.869, y: 0.656, z: 0.47, yaw: 1.0472}}
 
-A model of a child layout replaces the parent's model of the same name. Poses: x / y / z in metres, roll / pitch /
-yaw in radians (missing fields are 0), as in the scene files (ADR 0003).
+A model of a child layout replaces the parent's model of the same name (args and doors merge the same way).
+Poses: x / y / z in metres, roll / pitch / yaw in radians (missing fields are 0), as in the scene files (ADR 0003).
 
 A shell may be shared by layouts (rcjo2025_arena_infra): when its world is named after the shell itself, the composed
 world takes the layout's name (world_name); a shell with another world name keeps it.
@@ -45,6 +49,8 @@ class Layout:
     shell: str = ''
     closed: object = None                          # None: the shell's default
     base: str = ''                                 # root of the extends chain ('' = this layout)
+    doors: object = None                           # None, 'open' / 'closed', or {door: 'open' / 'closed'}
+    args: dict = field(default_factory=dict)       # the values ${name} in the uris were resolved with
     models: list = field(default_factory=list)     # [{'name', 'uri', 'pose', 'static'}], in file order
 
     @property
@@ -89,16 +95,37 @@ def has_closed(lay, shells_dir=None):
     return 'name="closed"' in lay.shell_path(shells_dir).read_text()
 
 
+DOOR_STATES = ('open', 'closed')
+
+
+def door_args(doors):
+    """The shell's xacro args of a layout's doors: 'closed' -> {doors: closed}; {upper: closed} -> {door_upper: ...}."""
+    if doors is None:
+        return {}
+    if isinstance(doors, dict):
+        return {'door_%s' % k: v for k, v in doors.items()}
+    return {'doors': doors}
+
+
+def doors_tag(doors):
+    """Suffix of the shell tag for a layout's doors ('' when every door is open, the shells' default)."""
+    if isinstance(doors, dict):
+        shut = sorted(k for k, v in doors.items() if v != 'open')
+        return '_doors_' + '_'.join(shut) + '_closed' if shut else ''
+    return '_doors_closed' if doors == 'closed' else ''
+
+
 def variant(lay, closed=False, shells_dir=None):
     """(closed, world tag, shell tag) of a layout for a requested closed value. The layout's own closed: wins; a shell
-    without the closed arg has no closed variant. Tags name the exported files: <name>[_closed], <shell>[_closed]
-    (no _closed in the world tag when the layout itself fixes closed: rcw2026_arena_closed_can)."""
+    without the closed arg has no closed variant. Tags name the exported files: <name>[_closed] and
+    <shell>[_closed][_doors_...] (no _closed in the world tag when the layout itself fixes closed:
+    rcw2026_arena_closed_can; a doors suffix when the layout closes doors: rcjo2025_arena_infra_doors_upper_closed)."""
     if lay.closed is not None:
         closed = bool(lay.closed)
     else:
         closed = bool(closed) and has_closed(lay, shells_dir)
     tag = lay.name + ('_closed' if closed and lay.closed is None else '')
-    return closed, tag, lay.shell + ('_closed' if closed else '')
+    return closed, tag, lay.shell + ('_closed' if closed else '') + doors_tag(lay.doors)
 
 
 def pose(raw, where=''):
@@ -108,6 +135,33 @@ def pose(raw, where=''):
     if unknown:
         raise ValueError('%s: unknown pose fields %s' % (where, sorted(unknown)))
     return {k: float(raw.get(k, 0.0)) for k in POSE_FIELDS}
+
+
+def _doors(raw, where):
+    if raw is None:
+        return None
+    states = raw.values() if isinstance(raw, dict) else [raw]
+    bad = [v for v in states if v not in DOOR_STATES]
+    if bad:
+        raise ValueError('%s: doors must be %s (or a mapping door: state), not %s'
+                         % (where, ' / '.join(DOOR_STATES), bad))
+    return {str(k): v for k, v in raw.items()} if isinstance(raw, dict) else raw
+
+
+def _resolve_uris(models, args, where):
+    """Models with ${name} in their uri resolved from args; a model resolving to `none` (or '') is left out."""
+    out = []
+    for m in models:
+        def sub(match):
+            if match.group(1) not in args:
+                raise ValueError('%s: model %r uses ${%s}, which args does not define'
+                                 % (where, m['name'], match.group(1)))
+            return str(args[match.group(1)])
+        uri = re.sub(r'\$\{(\w+)\}', sub, m['uri'])
+        if uri != m['uri'] and uri.split('://')[-1].strip('/') in ('', 'none'):
+            continue
+        out.append(dict(m, uri=uri))
+    return out
 
 
 def _models(doc, where):
@@ -127,18 +181,18 @@ def _models(doc, where):
     return out
 
 
-def load(world, layouts_dir=None, _seen=()):
-    """The Layout of a world, with `extends` resolved."""
+def _load_raw(world, layouts_dir=None, _seen=()):
+    """The Layout of a world with `extends` resolved; uris still hold their ${name}."""
     path = resolve(world, layouts_dir)
     if path in _seen:
         raise ValueError('layout %s extends itself (%s)' % (path.stem, ' -> '.join(p.stem for p in _seen)))
     doc = yaml.safe_load(path.read_text()) or {}
-    unknown = set(doc) - {'shell', 'closed', 'extends', 'remove', 'base'} - set(KINDS)
+    unknown = set(doc) - {'shell', 'closed', 'extends', 'remove', 'base', 'doors', 'args'} - set(KINDS)
     if unknown:
         raise ValueError('%s: unknown keys %s' % (path.name, sorted(unknown)))
     models = _models(doc, path.name)
     if doc.get('extends'):
-        parent = load(doc['extends'], layouts_dir, _seen + (path,))
+        parent = _load_raw(doc['extends'], layouts_dir, _seen + (path,))
         removed = set(doc.get('remove') or [])
         missing = removed - {m['name'] for m in parent.models}
         if missing:
@@ -149,24 +203,47 @@ def load(world, layouts_dir=None, _seen=()):
         shell = doc.get('shell') or parent.shell
         closed = doc['closed'] if 'closed' in doc else parent.closed
         base = parent.base or parent.name
+        doors = _merge(parent.doors, _doors(doc.get('doors'), path.name))
+        defaults = dict(parent.args, **(doc.get('args') or {}))
     else:
         if doc.get('remove'):
             raise ValueError('%s: remove needs extends' % path.name)
         shell, closed = doc.get('shell'), doc.get('closed')
         base = doc.get('base') or ''  # a flat copy (dump) keeps its root
+        doors, defaults = _doors(doc.get('doors'), path.name), dict(doc.get('args') or {})
     if not shell:
         raise ValueError('%s: no shell' % path.name)
     return Layout(name=path.stem, path=path, shell=str(shell), closed=closed, models=models,
-                  base='' if base == path.stem else str(base))
+                  base='' if base == path.stem else str(base), doors=doors, args=defaults)
+
+
+def _merge(parent, child):
+    if child is None:
+        return parent
+    if isinstance(parent, dict) and isinstance(child, dict):
+        return dict(parent, **child)
+    return child
+
+
+def load(world, layouts_dir=None, args=None):
+    """The Layout of a world, with `extends` resolved and the ${name} in its uris from its args: defaults, which args
+    (the world_args of a launch) override; names it does not define are ignored (they may be the shell's xacro args)."""
+    lay = _load_raw(world, layouts_dir)
+    values = {k: (args or {}).get(k, v) for k, v in lay.args.items()}
+    lay.models = _resolve_uris(lay.models, values, lay.path.name)
+    lay.args = values
+    return lay
 
 
 def dump(lay):
-    """YAML text of a layout with extends resolved (the dataset copy, layouts/<world>.yaml)."""
+    """YAML text of a layout with extends and args resolved (the dataset copy, layouts/<world>.yaml)."""
     doc = {'shell': lay.shell}
     if lay.base:
         doc['base'] = lay.base
     if lay.closed is not None:
         doc['closed'] = bool(lay.closed)
+    if lay.doors is not None:
+        doc['doors'] = lay.doors
     for kind in KINDS:
         models = {m['name']: {'uri': m['uri'], 'pose': {k: v for k, v in m['pose'].items() if v}}
                   for m in lay.models if (kind == 'static') == m['static']}
@@ -191,9 +268,10 @@ def include_xml(model, indent='    '):
 
 
 def expand_shell(layout, closed=None, xacro_args=None, shells_dir=None):
-    """The shell SDF text (xacro run with closed and xacro_args); raises RuntimeError when xacro fails."""
+    """The shell SDF text (xacro run with closed, the layout's doors and xacro_args, which override the doors); raises
+    RuntimeError when xacro fails."""
     from sobits_sim_worlds.worldgen import xacro_expand
-    args = dict(xacro_args or {})
+    args = dict(door_args(layout.doors), **(xacro_args or {}))
     closed = layout.closed if closed is None else closed
     if closed is not None:
         args['closed'] = str(closed).lower()
