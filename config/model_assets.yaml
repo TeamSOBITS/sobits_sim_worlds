@@ -192,14 +192,6 @@ pile_of_clothes:
   confirmed: true
   note: licence = package licence (BSD-3-Clause)
 
-pnp_challenge_frame:
-  source: lab
-  author: DaiyoHamachi
-  license: BSD-3-Clause
-  visibility: public
-  confirmed: true
-  note: lab made; licence = package licence
-
 rcjo2025_frame:
   source: lab
   author: OnoFumiya
