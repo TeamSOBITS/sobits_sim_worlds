@@ -1,0 +1,14 @@
+# Primitive models (importers/primitive.py): plain shapes placed as primitive://<name>. They have no model folder and
+# are never uploaded to Hugging Face; each simulator's file is written from the recipe when first used.
+# Fields: shape (box | cylinder | sphere), size [x, y, z] (box) / radius, length (cylinder) / radius (sphere) in m,
+#         mass (kg; inertia of the solid shape), color (rgba), friction (all simulators), kp / kd (Gazebo ODE
+#         contact, optional), static (optional).
+
+box_to_pick:  # 7.5 cm blue cube of rcjo2026_data_collection
+  shape: box
+  size: [0.075, 0.075, 0.075]
+  mass: 0.3
+  color: [0.2, 0.4, 0.8, 1]
+  friction: 1.5
+  kp: 1.0e6
+  kd: 1.0

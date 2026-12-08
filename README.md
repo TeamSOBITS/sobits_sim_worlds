@@ -360,7 +360,8 @@ dynamic:                      # free bodies present at start (physics moves them
 ```
 
 A variant starts from another layout: `extends: rcw2026_arena`, `remove: [bed_cushion]`, and the models it lists replace
-or add to the parent's. A uri is `model://`, a Gazebo Fuel model URL, `simready://` or `toxsam://`; one that resolves to
+or add to the parent's. A uri is `model://`, a Gazebo Fuel model URL, `simready://`, `toxsam://` or `primitive://<name>` (a box, cylinder
+or sphere from `config/primitive_models.yaml`, written for each simulator on first use and never uploaded); one that resolves to
 `none` (through `args`) is left out. A pose takes x / y / z in metres and roll / pitch / yaw in radians.
 
 Every layout uses one of three shared shells; all of them load the same gz-sim systems, 4 ms physics, sun and floor

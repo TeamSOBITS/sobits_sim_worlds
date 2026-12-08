@@ -48,6 +48,7 @@ BACKUPS = ('*.bak*', 'bak_*/*', '*/bak_*/*')
 SIMREADY = 'simready'
 # ToxSam cache (ADR 0005: built from the pinned ToxSam GLBs on demand, never re-hosted): never uploaded.
 TOXSAM = 'toxsam'
+PRIMITIVE = 'primitive'  # <asset root>/primitive/: primitive:// models written on demand, never published
 
 
 def world_dir(fmt, world):

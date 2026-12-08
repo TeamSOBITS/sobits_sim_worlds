@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Optional
 
 from sobits_sim_worlds.assets import layout
-from sobits_sim_worlds.importers import simready, toxsam
+from sobits_sim_worlds.importers import primitive, simready, toxsam
 
 # Park slots: off the arena on the floor plane, one per entity.
 PARK_X, PARK_Y, PARK_Z, PARK_STEP = 20.0, 20.0, 0.05, 1.0
@@ -38,11 +38,13 @@ def model_name(uri):
 
 
 def on_demand(uri):
-    """The importer module (simready, toxsam) that builds this uri on first use, else None."""
+    """The importer module (simready, toxsam, primitive) that builds this uri on first use, else None."""
     if simready.is_simready(uri):
         return simready
     if toxsam.is_toxsam(uri):
         return toxsam
+    if primitive.is_primitive(uri):
+        return primitive
     return None
 
 
@@ -53,6 +55,8 @@ def pool_model(uri):
         return simready.parse_uri(uri)[0]
     if toxsam.is_toxsam(uri):
         return toxsam.parse_uri(uri)
+    if primitive.is_primitive(uri):
+        return primitive.parse_uri(uri)
     return model_name(uri)
 
 

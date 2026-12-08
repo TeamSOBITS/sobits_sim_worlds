@@ -293,7 +293,10 @@ def _num(v):
 
 
 def include_xml(model, indent='    '):
-    """The <include> of one layout model."""
+    """The <include> of one layout model (a primitive:// model is written inline: it has no model folder)."""
+    if model['uri'].startswith('primitive://'):
+        from sobits_sim_worlds.importers import primitive
+        return primitive.world_model_sdf(model, indent)
     p = model['pose']
     i = indent + '  '
     return (f"{indent}<include>\n{i}<name>{model['name']}</name>\n{i}<uri>{model['uri']}</uri>\n"

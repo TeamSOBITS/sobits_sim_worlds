@@ -18,7 +18,7 @@ import xml.etree.ElementTree as ET
 
 from sobits_sim_worlds.assets import fuel
 from sobits_sim_worlds.geometry import parse_pose, quat_from_rpy, to_wxyz
-from sobits_sim_worlds.importers import simready, toxsam
+from sobits_sim_worlds.importers import primitive, simready, toxsam
 from sobits_sim_worlds.worldgen import layout
 
 STATIC_DELETES = ('PhysicsRigidBodyAPI', 'PhysicsMassAPI', 'PhysxRigidBodyAPI')
@@ -32,6 +32,8 @@ def prim_name(name):
 
 def model_usd(uri, models_dir):
     """Absolute path of the USD a layout uri places."""
+    if primitive.is_primitive(uri):  # <asset root>/primitive/, the root holding usd/models
+        return str(primitive.ensure(uri, 'isaac', os.path.dirname(os.path.dirname(os.path.abspath(models_dir)))))
     for importer, match in ((simready, simready.is_simready), (toxsam, toxsam.is_toxsam)):
         if match(uri):
             return str(importer.ensure(uri, 'isaac', os.path.dirname(os.path.abspath(models_dir))))

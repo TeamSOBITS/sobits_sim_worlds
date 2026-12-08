@@ -19,7 +19,7 @@ import os
 import sys
 import xml.etree.ElementTree as ET
 
-from sobits_sim_worlds.importers import simready, toxsam
+from sobits_sim_worlds.importers import primitive, simready, toxsam
 from sobits_sim_worlds.sim_control.profiles import park_pose
 
 ROBOT_FIRST = ("option", "visual", "equality", "actuator")  # one source: the robot (keyframe: build())
@@ -164,7 +164,8 @@ def pool_models_dir(world_path):
 def model_file(model, models_dir):
     """MJCF of a pool model: <models_dir>/<m>/<m>.xml, or a simready://<asset> (ADR 0004) or toxsam://<name>
     (ADR 0005) uri, fetched and converted on first use into the asset root that holds models_dir."""
-    for importer, match in ((simready, simready.is_simready), (toxsam, toxsam.is_toxsam)):
+    for importer, match in ((simready, simready.is_simready), (toxsam, toxsam.is_toxsam),
+                            (primitive, primitive.is_primitive)):
         if match(model):
             return str(importer.ensure(model, "mujoco", os.path.dirname(os.path.dirname(os.path.abspath(models_dir)))))
     return os.path.join(models_dir, model, model + ".xml")
@@ -283,6 +284,9 @@ def parse_objects(specs):
                 continue
             if toxsam.is_toxsam(item):
                 out[toxsam.parse_uri(item)] = item
+                continue
+            if primitive.is_primitive(item):
+                out[primitive.parse_uri(item)] = item
                 continue
             entity, _, model = item.partition("=")
             out[entity] = model or entity

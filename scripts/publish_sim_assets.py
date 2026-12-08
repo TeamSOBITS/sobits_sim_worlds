@@ -39,7 +39,7 @@ from sobits_sim_worlds.worldgen import compose, layout as world_layout  # noqa: 
 CARD = layout.PKG / 'docs' / 'hf_dataset_card.md'
 IGNORE = ['*_renders/*', '*.log', '*/__pycache__/*', '.cache/*']
 # local backups, generated scenes, the on-demand caches (SimReady, ToxSam: never re-hosted)
-NEVER = list(layout.BACKUPS) + ['mjcf/*/scene_*', layout.SIMREADY + '/*', layout.TOXSAM + '/*']
+NEVER = list(layout.BACKUPS) + ['mjcf/*/scene_*', layout.SIMREADY + '/*', layout.TOXSAM + '/*', layout.PRIMITIVE + '/*']
 # (absolute paths) + plugins, the SimReady cache (ADR 0004: not ours to re-host)
 
 
