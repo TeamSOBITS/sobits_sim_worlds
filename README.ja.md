@@ -37,7 +37,7 @@
     <li>
     <a href="#新しいWorld作成">新しいWorld作成</a>
       <ul>
-        <li><a href="#配置エリアyamlを作成">配置エリアYAMLを作成</a></li>
+        <li><a href="#配置エリアを定義">配置エリアを定義</a></li>
         <li><a href="#ランダム生成launchを使う">ランダム生成launchを使う</a></li>
       </ul>
     </li>
@@ -211,7 +211,7 @@ $ ros2 launch sobits_sim_worlds random_world.launch.py
 | Argument | Description |
 | --- | --- |
 | `base_world` | ベースとなるWorld：レイアウト名（先に合成）またはworldファイル |
-| `placement_config` | 配置面YAML |
+| `placement_config` | 配置エリアの取得元．空ならベースワールドのレイアウト自身の`placement_areas` |
 | `models_root` | YCBモデルのルートディレクトリ |
 | `seed` | ランダムシード |
 | `object_count` | ランダム配置するYCB物体数 |
@@ -251,7 +251,7 @@ $ ros2 launch sobits_sim_worlds random_world.launch.py \
 ```
 
 この機能を使うときは，事前に`groq_ros`の`groq_action`サーバを起動しておく必要がある．
-物体は配置エリアYAMLに定義された`room_name#furniture_name`に従って追加され，人は対象の部屋の家具近傍に`gz_human_sim`で追加される．
+物体はワールドレイアウトの配置エリアに定義された`room_name#furniture_name`に従って追加され，人は対象の部屋の家具近傍に`gz_human_sim`で追加される．
 
 follow系タスクの例:
 
@@ -373,9 +373,10 @@ dynamic:                      # 開始時からある自由物体（物理で動
 `scripts/split_world.py`は完全なワールドxacroをシェルとレイアウトに分け，`compare_world_layout.py`・`compare_world_mjcf.py`・
 `compare_world_usd.py`は合成したワールドを古いエクスポートと比較する．
 
-### 配置エリアYAMLを作成
+### 配置エリアを定義
 
-配置エリアは[config/scenes](config/scenes/)以下のシーンファイルの`placement_areas`で指定する（リセット用プリセットと同じシーン仕様，ADR 0003）．
+配置エリアはワールドレイアウト`config/worlds/<world>.yaml`の`placement_areas`キーに書く（pnp_challenge・rcjo2025_arena・
+precomp2025_arenaにある）．名前はそのレイアウト自身の家具を指す．
 
 例:
 
@@ -409,12 +410,11 @@ placement_areas:
 
 ### ランダム生成launchを使う
 
-作成したYAMLを指定して起動する．
+配置エリアを持つレイアウトをベースワールドにして起動する（`placement_config:=`で別のレイアウトや`placement_areas`を持つYAMLも指定できる）．
 
 ```sh
 $ ros2 launch sobits_sim_worlds random_world.launch.py \
     base_world:=rcjo2025_arena \
-    placement_config:=/home/rg-station-03/colcon_ws/src/sobits_sim_worlds/config/scenes/rcjo2025_arena.yaml \
     object_count:=20 \
     human_count:=2
 ```
@@ -646,7 +646,7 @@ $ export USD_PATH=/opt/openusd-25.05 USD2SDF_BIN=<colcon_ws>/src/gz-usd/build-25
 $ ~/venvs/simready/bin/python scripts/import_simready.py dishware_mug_a01 kitchenware_tray_a01
 ```
 
-`config/scenes/simready_demo.yaml`は`rcw2026_arena`のランドリーデスクに5つを置く．シーンで使うアセットには
+`config/tasks/simready_demo.yaml`は`rcw2026_arena`のランドリーデスクに5つを置く．シーンで使うアセットには
 `config/simready_assets.yaml`にクレジットが必要（`check_model_assets.py`が確認）．変換できないシミュレータがある
 アセットは`simulators`を減らして載せる（理由は`simready.json`）．
 
@@ -677,7 +677,7 @@ $ ~/venvs/simready/bin/python scripts/import_toxsam.py toxsam_coffee_mug
 ```
 
 `check_model_assets.py`はレシピを確認し，シーンが確認済みのレシピのない`toxsam://`名を使うと失敗します．
-`config/scenes/toxsam_demo.yaml`は確認済みの5つ（`toxsam_coffee_mug`，`toxsam_jar`，`toxsam_book`，
+`config/tasks/toxsam_demo.yaml`は確認済みの5つ（`toxsam_coffee_mug`，`toxsam_jar`，`toxsam_book`，
 `toxsam_paper_ball`，`toxsam_desk_bin`）を`rcw2026_arena`のランドリーデスクに置きます．
 
 ## Isaac Sim

@@ -37,7 +37,7 @@
     <li>
     <a href="#creating-a-new-world">Creating a New World</a>
       <ul>
-        <li><a href="#create-a-placement-area-yaml">Create a Placement-Area YAML</a></li>
+        <li><a href="#define-placement-areas">Define Placement Areas</a></li>
         <li><a href="#use-the-random-generation-launch">Use the Random-Generation Launch</a></li>
       </ul>
     </li>
@@ -214,7 +214,7 @@ The main arguments are as follows.
 | Argument | Description |
 | --- | --- |
 | `base_world` | Base world: a layout name (composed first) or a world file |
-| `placement_config` | Placement-surface YAML |
+| `placement_config` | Where the placement areas come from; empty = the base world layout's own `placement_areas` |
 | `models_root` | Root directory of the YCB models |
 | `seed` | Random seed |
 | `object_count` | Number of YCB objects to place randomly |
@@ -377,9 +377,10 @@ its shell and models once (`export_sim_formats.py --worlds <world>`); a later la
 compose again. `scripts/split_world.py` turns a full world xacro into a shell and a layout, and `compare_world_layout.py`,
 `compare_world_mjcf.py`, `compare_world_usd.py` compare a composed world with an old export.
 
-### Create a Placement-Area YAML
+### Define Placement Areas
 
-Placement areas are the `placement_areas` of a scene file under [config/scenes](config/scenes/) (one scene spec with the reset presets, ADR 0003).
+Placement areas are a key of the world layout, `config/worlds/<world>.yaml` (pnp_challenge, rcjo2025_arena and
+precomp2025_arena have them). They name the layout's own furniture.
 
 Example:
 
@@ -413,12 +414,12 @@ They are estimated automatically from the furniture's `model.sdf` and its pose i
 
 ### Use the Random-Generation Launch
 
-Launch with the YAML you created.
+Launch with a base world whose layout has placement areas (`placement_config:=` takes another layout or a YAML file
+with `placement_areas`).
 
 ```sh
 $ ros2 launch sobits_sim_worlds random_world.launch.py \
     base_world:=rcjo2025_arena \
-    placement_config:=/home/rg-station-03/colcon_ws/src/sobits_sim_worlds/config/scenes/rcjo2025_arena.yaml \
     object_count:=20 \
     human_count:=2
 ```
@@ -665,7 +666,7 @@ $ export USD_PATH=/opt/openusd-25.05 USD2SDF_BIN=<colcon_ws>/src/gz-usd/build-25
 $ ~/venvs/simready/bin/python scripts/import_simready.py dishware_mug_a01 kitchenware_tray_a01
 ```
 
-`config/scenes/simready_demo.yaml` puts five of them on the laundry desk of `rcw2026_arena`. Every asset a scene
+`config/tasks/simready_demo.yaml` puts five of them on the laundry desk of `rcw2026_arena`. Every asset a scene
 uses needs a credit entry in `config/simready_assets.yaml` (`check_model_assets.py` checks it); an asset that does
 not convert for a simulator is listed there with fewer `simulators` (`simready.json` says why).
 
@@ -697,7 +698,7 @@ $ ~/venvs/simready/bin/python scripts/import_toxsam.py toxsam_coffee_mug
 ```
 
 `check_model_assets.py` checks the recipes and fails when a scene uses a `toxsam://` name without a confirmed one.
-`config/scenes/toxsam_demo.yaml` puts the five confirmed models (`toxsam_coffee_mug`, `toxsam_jar`, `toxsam_book`,
+`config/tasks/toxsam_demo.yaml` puts the five confirmed models (`toxsam_coffee_mug`, `toxsam_jar`, `toxsam_book`,
 `toxsam_paper_ball`, `toxsam_desk_bin`) on the laundry desk of `rcw2026_arena`.
 
 ## Isaac Sim

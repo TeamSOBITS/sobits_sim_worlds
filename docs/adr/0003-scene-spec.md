@@ -69,3 +69,14 @@ sobits_sim_worlds/
   and its test move here, `deploy_node` reads baselines through `scene.spec`. Running evals pin their own checkouts.
 - Placement areas and presets share a file format but stay separate samplers; merging them (presets that draw from
   areas) is left for when a task needs it.
+
+## Amendment: tasks and world placement areas (user, 2026-12-08)
+
+- `config/scenes/` is `config/tasks/`: a task is an experiment in a world (the objects placed and re-drawn per reset).
+  The code keeps the `scene` names (`scene.spec`, `world_reset.scene`). A task name may be `<package>/<name>`, that
+  ROS package's `share/<package>/config/tasks/<name>.yaml`.
+- Placement areas belong to the world, not to a task: they are a key of the world layout (`config/worlds/<w>.yaml`,
+  ADR 0006). `random_world.launch.py` takes the base world's by default; task files no longer hold them.
+- The six YUBI tasks (simulator-specific assets: `usd/models/...`, `_staging_*`) and their reset baselines moved to
+  sobits_vla_tools (`sobits_vla_common/config/tasks/`), which names them `sobits_vla_common/<task>`. The tasks here
+  use only simulator-independent uris (`model://`, `simready://`, `toxsam://`).
