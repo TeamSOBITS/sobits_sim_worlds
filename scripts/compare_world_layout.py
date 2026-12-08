@@ -10,14 +10,13 @@ plugins, physics and the rest (canonical XML). Order does not matter. Exit 1 on 
 """
 import argparse
 import re
-import subprocess
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the sobits_sim_worlds package of this source tree
-from sobits_sim_worlds.worldgen import layout  # noqa: E402
+from sobits_sim_worlds.worldgen import layout, xacro_expand  # noqa: E402
 from split_world import model_static  # noqa: E402
 
 
@@ -85,8 +84,7 @@ def main(argv=None):
         with tempfile.NamedTemporaryFile('w', suffix='.world.xacro') as tmp:
             tmp.write(old_src)
             tmp.flush()
-            old = subprocess.run(['xacro', tmp.name, 'closed:=' + closed], capture_output=True, text=True,
-                                 check=True).stdout
+            old = xacro_expand.expand(tmp.name, {'closed': closed})
         new = layout.compose_sdf(lay, closed=closed)
         problems, n = compare(old, new)
         print('closed:=%s  %d world elements, %d differences' % (closed, n, len(problems)))

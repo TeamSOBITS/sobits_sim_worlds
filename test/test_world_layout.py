@@ -326,3 +326,11 @@ def test_shared_shell_takes_layout_name(tmp_path):
     assert 'subLayers' not in text
     usd_world.compose(layout.Layout(name='arena_infra', path=tmp_path, shell='arena_infra'), shell, out, tmp_path)
     assert 'subLayers' in out.read_text() and 'over "arena_infra"' in out.read_text()  # same name: sublayered
+
+
+def test_xacro_failure_raises(tmp_path):
+    from sobits_sim_worlds.worldgen import xacro_expand
+    bad = tmp_path / 'bad.world.xacro'
+    bad.write_text('<sdf xmlns:xacro="http://www.ros.org/wiki/xacro"><xacro:undefined_macro/></sdf>')
+    with pytest.raises(RuntimeError, match='xacro'):
+        xacro_expand.expand(bad)

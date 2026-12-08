@@ -23,7 +23,6 @@ worlds are composed from the same layout (exported shell + exported models).
 """
 import os
 import re
-import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -185,13 +184,13 @@ def include_xml(model, indent='    '):
 
 
 def expand_shell(layout, closed=None, xacro_args=None, shells_dir=None):
-    """The shell SDF text (xacro run with closed and xacro_args)."""
+    """The shell SDF text (xacro run with closed and xacro_args); raises RuntimeError when xacro fails."""
+    from sobits_sim_worlds.worldgen import xacro_expand
     args = dict(xacro_args or {})
     closed = layout.closed if closed is None else closed
     if closed is not None:
         args['closed'] = str(closed).lower()
-    cmd = ['xacro', str(layout.shell_path(shells_dir))] + ['%s:=%s' % kv for kv in args.items()]
-    return subprocess.run(cmd, capture_output=True, text=True, check=True, timeout=120).stdout
+    return xacro_expand.expand(layout.shell_path(shells_dir), args)
 
 
 def world_name(layout, shell_world):

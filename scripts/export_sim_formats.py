@@ -194,9 +194,10 @@ def export_world(name, closed, args, out, paths, env, results):
     tag = world_stem(name) + ('_closed' if closed else '')
     start = time.monotonic()
     xacro_args = {'closed': 'true'} if closed else {}
-    expanded = Path(expand_world(str(path), xacro_args))
-    if str(path).endswith('.xacro') and expanded == path:
-        print('error: xacro expansion failed for %s' % path, file=sys.stderr)
+    try:
+        expanded = Path(expand_world(str(path), xacro_args))
+    except RuntimeError as exc:
+        print('error: %s' % exc, file=sys.stderr)
         results.append({'name': tag, 'fmt': 'sdf', 'ok': False, 'secs': time.monotonic() - start})
         return
     sdf = out / layout.world_file('sdf', tag)
@@ -224,8 +225,8 @@ def export_shell(lay, closed, args, out, paths, env, results):
     sdf.parent.mkdir(parents=True, exist_ok=True)
     try:
         sdf.write_text(world_layout.expand_shell(lay, closed))
-    except (subprocess.CalledProcessError, OSError) as exc:
-        print('error: xacro expansion failed for %s: %s' % (lay.shell_path(), exc), file=sys.stderr)
+    except (RuntimeError, OSError) as exc:
+        print('error: shell %s: %s' % (lay.shell_path(), exc), file=sys.stderr)
         results.append({'name': 'shells/' + stag, 'fmt': 'sdf', 'ok': False, 'secs': time.monotonic() - start})
         return
     results.append({'name': 'shells/' + stag, 'fmt': 'sdf', 'ok': True, 'secs': time.monotonic() - start})

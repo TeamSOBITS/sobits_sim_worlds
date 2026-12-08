@@ -1,7 +1,6 @@
 import os
 import re
 import shlex
-import subprocess
 import tempfile
 
 from ament_index_python.packages import get_package_share_directory
@@ -107,10 +106,7 @@ def gz_world_file(world, closed=False, xacro_args=None):
     from sobits_sim_worlds.worldgen import layout
     lay = layout.load(name)
     text = layout.compose_sdf(lay, layout.variant(lay, closed)[0], xacro_args)
-    tmp = tempfile.NamedTemporaryFile(mode='w', suffix='.sdf', prefix=name + '_', delete=False)  # see expand_world
-    with tmp:
-        tmp.write(text)
-    return tmp.name
+    return _write_generated(name, text)
 
 
 def gz_world_name(path):
@@ -129,15 +125,12 @@ def gz_world_name(path):
 
 
 def expand_world(path, xacro_args=None):
-    """Run xacro on a world file and return the path to the expanded SDF.
+    """Run xacro on a world file and return the path to the expanded SDF (a generated file, see is_generated).
 
-    gz sim parses its world file as raw SDF and never runs xacro, so
-    unexpanded <xacro:*> elements are skipped with only a warning and any
-    macro-generated <model> silently never spawns. xacro_args is forwarded as
-    name:=value; xacro ignores args a world does not declare. Non-xacro files
-    pass through, and any failure falls back to the original path. The temp
-    file is kept (delete=False) because the gz server and GUI open it
-    independently, the GUI possibly after this returns.
+    gz sim parses its world file as raw SDF and never runs xacro, so unexpanded <xacro:*> elements would be skipped
+    with only a warning and any macro-generated <model> would silently never spawn. xacro_args is forwarded as
+    name:=value; xacro ignores args a world does not declare. A file without xacro passes through unchanged; a
+    xacro failure raises RuntimeError with xacro's message.
     """
     try:
         with open(path) as f:
@@ -145,30 +138,26 @@ def expand_world(path, xacro_args=None):
                 return path
     except OSError:
         return path
+    from sobits_sim_worlds.worldgen import xacro_expand
+    return _write_generated(os.path.basename(path).split('.')[0], xacro_expand.expand(path, xacro_args))
 
-    cmd = ['xacro', path]
-    for name, value in (xacro_args or {}).items():
-        cmd.append(f'{name}:={value}')
 
-    try:
-        expanded = subprocess.run(
-            cmd, capture_output=True, text=True, check=True, timeout=120).stdout
-    except (subprocess.CalledProcessError, subprocess.TimeoutExpired,
-            FileNotFoundError, OSError):
-        return path
+GENERATED_PREFIX = 'sobits_world_'
 
-    if not expanded.strip():
-        return path
 
-    try:
-        tmp = tempfile.NamedTemporaryFile(
-            mode='w', suffix='.sdf',
-            prefix=os.path.basename(path).split('.')[0] + '_', delete=False)
-        with tmp:
-            tmp.write(expanded)
-    except OSError:
-        return path
+def _write_generated(name, text):
+    """Write a generated world SDF to the temp dir. It is not deleted on close: the gz server and GUI open it
+    independently, the GUI possibly after this returns; the launch removes it at shutdown (cleanup_on_shutdown)."""
+    with tempfile.NamedTemporaryFile(mode='w', suffix='.sdf', prefix='%s%s_' % (GENERATED_PREFIX, name),
+                                     delete=False) as tmp:
+        tmp.write(text)
     return tmp.name
+
+
+def is_generated(path):
+    """Whether path is a world file this module generated (a temp file to remove after the launch)."""
+    return (os.path.dirname(os.path.abspath(path)) == os.path.abspath(tempfile.gettempdir())
+            and os.path.basename(path).startswith(GENERATED_PREFIX))
 
 
 def build_gz_resource_path(package_share):
