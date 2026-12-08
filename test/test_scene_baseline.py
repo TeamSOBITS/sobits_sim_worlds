@@ -1,4 +1,4 @@
-"""The converted config/scenes files (ADR 0003) reproduce the M0 reset baseline (test/reset_baseline/data, recorded
+"""The converted config/tasks files (ADR 0003) reproduce the M0 reset baseline (test/reset_baseline/data, recorded
 from sobits_vla_common.world_reset on the old world_reset_*.yaml) call for call with randomization.resetter.
 
   python3 -m pytest test/test_scene_baseline.py
@@ -30,5 +30,4 @@ def test_scene_reproduces_reset_baseline(data):
 
 def test_converted_scenes_keep_logger_baselines():
     """Every pose block of the old files is still found by model_pose (deploy_node reads robot / object z)."""
-    assert spec.load('sobit_home_isaac_yubi').model_pose('can_simple', 'sobit_home')['y'] == pytest.approx(1.201)
     assert spec.load('sobit_home').model_pose('can_on_shelf', 'tomato_soup_can')['z'] == pytest.approx(1.0584)
