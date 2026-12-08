@@ -4,7 +4,7 @@
   measure_models.py objects [--write]              radius / size of every object of config/object_catalog.yaml
                                                    (any uri), and new ycb_* models added with category TODO
   measure_models.py surfaces <model>... [--write]  the flat places of furniture models where objects can stand ->
-                                                   config/model_surfaces.yaml (entries with manual: true are kept)
+                                                   config/model_surfaces.yaml (entries with manual: true are kept, objects: false marks too)
   measure_models.py surfaces --layouts [--write]   the same for every static model the world layouts place
 
 Without --write the result is only printed. Geometry is read from the collisions of the model SDF (boxes, cylinders,
@@ -273,7 +273,9 @@ def cmd_surfaces(args):
             print('%s: manual, kept' % name)
             continue
         try:
-            entries[name] = {'surfaces': find_surfaces(uri)}
+            # the surfaces are found again; objects: false is policy, not geometry, and stays
+            entries[name] = {'surfaces': find_surfaces(uri),
+                             **({'objects': False} if (entries.get(name) or {}).get('objects') is False else {})}
         except Exception as exc:  # a mesh trimesh cannot read
             print('%s: FAILED %s' % (name, exc), flush=True)
             continue

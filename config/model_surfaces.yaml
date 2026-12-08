@@ -2,22 +2,29 @@
 #   <model>:                 model:// name, or fuel_<name> for a Fuel model
 #     surfaces:
 #       <surface>: {center: [x, y], size: [x, y], z: <height>, clearance: <free height above, if something is>}
+#     objects: false         random objects do not go on this model unless a task names it (seats, beds, a bin): policy,
+#                            written by hand and kept by scripts/measure_models.py
 #     manual: true           only for an entry written by hand, which scripts/measure_models.py then leaves alone
 #                            (none is: every entry below was found)
-# An empty surfaces: {} says the model has none (people, plants, a TV: found so, not written by hand). A placement area of a world layout names a
-# model of that world and one of these surfaces (surface_name, default top).
+# An empty surfaces: {} says the model has none (people, plants, a TV: found so, not written by hand). A task names a
+# model of its world and one of these surfaces: on_surface: {model, surface} of a model, or the surfaces of its
+# random: block (default top); without a surface list, random objects use every surface of every model of the world
+# except those marked objects: false and those above max_height.
 # Found by scripts/measure_models.py surfaces --layouts --write: flat, upward, free rectangles of the collisions that
 # are flat in the visual too (a box collision around a plant is not a surface); slivers beside a larger one dropped.
 arm_chair:
+  objects: false
   surfaces:
     level1: {center: [0.002, -0.212], clearance: 0.14, size: [0.52, 0.14], z: 0.44}
     top: {center: [0.002, -0.012], clearance: 0.134, size: [0.52, 0.14], z: 0.44}
 aws_robomaker_residential_Bed_01:
+  objects: false
   surfaces:
     level1: {center: [-0.12, -0.842], size: [1.56, 0.12], z: 0.58}
     level2: {center: [0.0, 0.638], clearance: 0.126, size: [1.68, 0.4], z: 0.65}
     top: {center: [-0.02, -0.202], size: [1.76, 1.12], z: 0.65}
 aws_robomaker_residential_SofaB_01:
+  objects: false
   surfaces:
     level1: {center: [0.089, -0.003], size: [0.56, 0.6], z: 0.44}
     level2: {center: [0.079, -0.363], size: [0.58, 0.12], z: 0.635}
@@ -32,9 +39,11 @@ book_shelf:
     slit3_2: {center: [-0.07, 0.01], clearance: 0.95, size: [0.14, 0.76], z: 1.05}
     top: {center: [0.0, 0.0], size: [0.28, 0.82], z: 2.02}
 chair:
+  objects: false
   surfaces:
     top: {center: [0.034, 0.001], size: [0.46, 0.48], z: 0.525}
 chair_gray:
+  objects: false
   surfaces:
     top: {center: [0.065, -0.018], size: [0.34, 0.28], z: 0.445}
 dining_table:
@@ -62,9 +71,11 @@ owada_standing_2: {surfaces: {}}
 person_sitting: {surfaces: {}}
 pile_of_clothes: {surfaces: {}}
 rcw26_bed:
+  objects: false
   surfaces:
     top: {center: [0.003, 0.001], size: [2.14, 1.08], z: 0.5}
 rcw26_chair:
+  objects: false
   surfaces:
     top: {center: [0.003, -0.07], size: [0.36, 0.32], z: 0.53}
 rcw26_dishwasher_close:
@@ -95,6 +106,7 @@ rcw26_side_table:
     top: {center: [0.008, -0.002], size: [0.4, 0.38], z: 0.6}
 rcw26_sink: {surfaces: {}}
 rcw26_sofa:
+  objects: false
   surfaces:
     level1: {center: [-0.001, -0.222], size: [0.14, 0.3], z: 0.33}
     level2: {center: [-0.321, -0.222], size: [0.18, 0.3], z: 0.33}
@@ -115,11 +127,13 @@ shelf:
     plate3: {center: [0.0, 0.01], clearance: 0.27, size: [0.4, 0.58], z: 0.91}
     top: {center: [0.0, 0.0], size: [0.4, 0.64], z: 1.2}
 sofa_leather:
+  objects: false
   surfaces:
     level1: {center: [0.674, -0.042], size: [0.12, 0.4], z: 0.405}
     level2: {center: [-0.676, -0.022], size: [0.14, 0.36], z: 0.405}
     top: {center: [0.004, -0.042], size: [1.14, 0.4], z: 0.42}
 trash_box:
+  objects: false
   surfaces:
     top: {center: [0.0, 0.005], size: [0.2, 0.36], z: 0.75}
 uema_sitting: {surfaces: {}}
