@@ -299,7 +299,11 @@ def include_xml(model, indent='    '):
         return primitive.world_model_sdf(model, indent)
     p = model['pose']
     i = indent + '  '
-    return (f"{indent}<include>\n{i}<name>{model['name']}</name>\n{i}<uri>{model['uri']}</uri>\n"
+    uri = model['uri']
+    if uri.startswith('fuel://'):  # Gazebo takes the Fuel URL
+        from sobits_sim_worlds.assets import fuel
+        uri = fuel.url(uri)
+    return (f"{indent}<include>\n{i}<name>{model['name']}</name>\n{i}<uri>{uri}</uri>\n"
             f"{i}<static>{1 if model['static'] else 0}</static>\n"
             f"{i}<pose>{' '.join(_num(p[k]) for k in POSE_FIELDS)}</pose>\n{indent}</include>\n")
 

@@ -105,6 +105,9 @@ class SimProfile:
         importer = on_demand(uri)
         if importer is not None:
             return uri if self.name == 'mujoco' else str(importer.ensure(uri, self.name, root))
+        if uri.startswith('fuel://'):  # Gazebo spawns Fuel models by URL
+            from sobits_sim_worlds.assets import fuel
+            uri = fuel.url(uri)
         if is_relative_path(uri):
             return str(root / uri)
         model = model_name(uri)

@@ -1,4 +1,5 @@
-"""Gazebo Fuel models included by URL (https://fuel.gazebosim.org/1.0/<owner>/models/<name>[/<version>]).
+"""Gazebo Fuel models included by URL (https://fuel.gazebosim.org/1.0/<owner>/models/<name>[/<version>]), or by the
+short form fuel://<owner>/<name>[/<version>] the world layouts use (url() expands it for Gazebo).
 
 Gazebo downloads and caches such includes itself; the tools here (converters, world generation, human
 spawning) only understand model://, so they go through this module: local_dir() returns the model's
@@ -18,15 +19,29 @@ FUEL_URL = re.compile(r'^https?://(?P<host>[^/]+)/(?P<api>[^/]+)/(?P<owner>[^/]+
                       r'(?P<name>[^/]+)(?:/(?P<version>\d+|tip))?/?$')
 
 
+SCHEME = 'fuel://'
+FUEL_SERVER = 'https://fuel.gazebosim.org/1.0'
+SHORT = re.compile(r'^fuel://(?P<owner>[^/]+)/(?P<name>[^/]+?)(?:/(?P<version>\d+|tip))?/?$')
+
+
+def url(uri):
+    """The Fuel model URL of uri: fuel://<owner>/<name>[/<version>] expanded on fuel.gazebosim.org, a URL as it is."""
+    uri = (uri or '').strip()
+    m = SHORT.match(uri)
+    if m is None:
+        return uri
+    return '%s/%s/models/%s%s' % (FUEL_SERVER, m['owner'], m['name'], '/' + m['version'] if m['version'] else '')
+
+
 def is_fuel(uri):
-    return bool(FUEL_URL.match((uri or '').strip()))
+    return bool(FUEL_URL.match(url(uri)))
 
 
 def model_name(uri):
     """Name a Fuel model is exported under (USD / MJCF, <fmt>/models/<name>/) and registered with in
     config/model_assets.yaml: fuel_<model name>, lower-case, runs of other characters as _ (Cafe table ->
     fuel_cafe_table)."""
-    m = FUEL_URL.match((uri or '').strip())
+    m = FUEL_URL.match(url(uri))
     if m is None:
         raise ValueError(f'not a Fuel model URL: {uri}')
     return 'fuel_' + re.sub(r'[^a-z0-9]+', '_', unquote(m['name']).lower()).strip('_')
@@ -53,7 +68,8 @@ def _cached(m):
 
 def local_dir(uri, download=True):
     """Folder of a Fuel model in the local cache; downloads it first if missing (and download)."""
-    m = FUEL_URL.match(uri.strip())
+    uri = url(uri)
+    m = FUEL_URL.match(uri)
     if m is None:
         raise ValueError(f'not a Fuel model URL: {uri}')
     path = _cached(m)

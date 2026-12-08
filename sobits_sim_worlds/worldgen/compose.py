@@ -75,7 +75,7 @@ def model_uris(lays):
 
 
 def fuel_uris(lays):
-    """{exported name: Fuel URL} of the Fuel models the layouts place."""
+    """{exported name: Fuel uri (fuel:// or URL)} of the Fuel models the layouts place."""
     return {fuel.model_name(m['uri']): m['uri'].strip() for lay in lays for m in lay.models if fuel.is_fuel(m['uri'])}
 
 
