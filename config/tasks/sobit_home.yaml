@@ -25,28 +25,23 @@ presets:
       # so these poses address the visible object directly -- no
       # back-correction, and yaw spins the body in place.
       pear:
-        # Clearance radius (m) for randomized placement: a sample is
-        # redrawn while it lands within radius+other.radius of a model
-        # already placed this reset. 0 or absent = never blocks.
-        # Minimal enclosing radius about the (now centred) origin, measured
-        # from the collision mesh: yaw over +-pi sweeps exactly this circle.
-        radius: 0.0499
+        # Its clearance radius (a sample is redrawn while it lands within radius+other.radius of a model already
+        # placed this reset) is the measured one of the uri in config/object_catalog.yaml.
+        uri: "model://ycb_016_pear"
         pose:
           x: -3.0000
           y: 4.3500
           z: 0.7337
         # Safe with the recentred models: yaw now spins the pear about its
         # own body centre, and the radius guard redraws any xy sample that
-        # lands within radius+bowl.radius (0.1312 m) of the bowl.
+        # lands within radius+bowl.radius (0.131 m) of the bowl.
         randomize:
           x: [-0.05, 0.05]
           y: [-0.05, 0.05]
           yaw: [-3.1416, 3.1416]
       # 0.16 m from the pear along +X, on the same desk.
       bowl:
-        # Mesh XY is 0.160 x 0.160 m -- effectively circular. Minimal
-        # enclosing radius about the recentred origin.
-        radius: 0.0813
+        uri: "model://ycb_024_bowl"
         pose:
           x: -2.8400
           y: 4.3501
@@ -80,7 +75,7 @@ presets:
       # about 3 cm clear of every edge; verified upright with no drift over
       # the full range at random yaw.
       tomato_soup_can:
-        # Not part of the rcw2026 worlds: spawned on first reset.
+        # Spawned on first reset (or there from the start with world_task:=sobit_home:can_on_shelf).
         uri: "model://ycb_010_tomato_soup_can"
         pose:
           x: -3.717
@@ -132,6 +127,7 @@ presets:
           pitch: 0.0
           yaw: 1.5708
       box_to_pick:
+        uri: "primitive://box_to_pick"
         # 0.075 m cube: half-diagonal enclosing radius.
         radius: 0.053
         pose:
@@ -141,6 +137,14 @@ presets:
         randomize:
           x: [-0.05, 0.05]
           y: [-0.05, 0.05]
+
+  # The tomato soup can on the kitchen table (where the rcw2026_arena_can world had it): launch with
+  # world_task:=sobit_home:can_on_table to start with it.
+  can_on_table:
+    models:
+      tomato_soup_can:
+        uri: "model://ycb_010_tomato_soup_can"
+        pose: {x: -3.65, y: 0.33, z: 0.4361}
 
   # T-sort on the rcjo2026_arena long_table (top 1.20 x 0.40 m, z 0.40); robot south facing +Y,
   # so left = -x: fruits left, packaged food right. Objects stay 2 cm inside walls and edges.

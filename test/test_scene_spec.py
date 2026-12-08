@@ -112,3 +112,20 @@ def test_a_task_model_without_a_radius_takes_the_catalogue_one():
     assert got == {'apple': catalog.entry('model://ycb_013_apple')['radius'], 'wide': 0.2, 'rug': 0.0,
                    'other': 0.0, 'placed': 0.0}
     assert got['apple'] > 0
+
+
+def test_worlds_hold_furniture_and_tasks_the_objects():
+    """No world layout places a catalogue object; a task adds its objects to a world for a launch."""
+    from sobits_sim_worlds.worldgen import catalog, layout
+    for name in layout.names():
+        assert [m['name'] for m in layout.load(name).models if catalog.entry(m['uri'])] == [], name
+    lay = spec.add_to_world(layout.load('precomp2025_arena'), 'precomp2025_arena_objects')
+    mug = next(m for m in lay.models if m['name'] == 'mug')
+    assert mug['uri'] == 'model://ycb_025_mug' and not mug['static'] and mug['pose']['z'] == 0.40
+    assert '<name>mug</name>' in layout.compose_sdf(lay)
+    n = len(layout.load('rcw2026_arena').models)
+    with_can = spec.add_to_world(layout.load('rcw2026_arena'), 'sobit_home:can_on_table')
+    assert [m['name'] for m in with_can.models[n:]] == ['tomato_soup_can']
+    assert len(spec.add_to_world(with_can, 'sobit_home:can_on_table').models) == n + 1  # a name is added once
+    with pytest.raises(KeyError, match='nope'):
+        spec.add_to_world(layout.load('rcw2026_arena'), 'sobit_home:nope')

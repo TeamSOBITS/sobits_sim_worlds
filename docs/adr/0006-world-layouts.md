@@ -109,6 +109,19 @@ Runtime objects already come from YAML (`config/scenes/*.yaml`, ADR 0003) and ar
   always; they now follow `closed:=` (default open). rcw2026_hri lost its scene ambient 1.0; restaurant its ceiling
   and lamp; rcjo2026 and hri gained real door panels; every world steps at 4 ms.
 
+## Amendment: worlds hold furniture, tasks the objects (user, 2026-12-08)
+
+- A layout places furniture only (static, or `dynamic` for furniture that moves: washing machine, laundry basket,
+  cushion, trash bin). The objects a robot handles are a task's (`config/tasks`, ADR 0003), each with a `uri`.
+- The objects the layouts placed moved to tasks: `precomp2025_arena_objects`, `rcjo2025_arena_objects`,
+  `doing_laundry_objects`; pear, bowl, `box_to_pick` and the tomato can of the local data-collection layouts are
+  in `sobit_home.yaml` (`default`, `pickup_block`, `can_on_table`) and `sobit_home_gz_yubi_pear.yaml`.
+- A world reset spawns a task's objects on first use. A launch that names a task (`world.launch.py task:=`,
+  `world_task:=` in the robots' sim launches, `<task>[:<preset>]`) composes the preset's objects into the world, so
+  they are there from the start in every simulator (`scene.spec.add_to_world`).
+- A test fails when a layout places an object of `config/object_catalog.yaml`.
+- Open: random and GPSR worlds are still written as layouts that extend the base world and add objects.
+
 ## Consequences
 
 - A furniture change is a YAML edit; a variant is a few lines with `extends`. The building is written once.

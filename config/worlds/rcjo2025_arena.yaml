@@ -20,9 +20,6 @@ static:
   # Bedroom
   bedroom#bed: {uri: "model://aws_robomaker_residential_Bed_01", pose: {x: -3.91, y: 2.94, z: 0.0, yaw: 1.57}}
   bedroom#arm_chair: {uri: "model://arm_chair", pose: {x: -2.0, y: 3.25, z: 0.0, yaw: 0.0}}
-dynamic:
-  bedroom#apple: {uri: "model://ycb_013_apple", pose: {x: -2.0, y: 3.25, z: 1.0, yaw: 0.0}}  # 1 m above the arm chair
-
 # Furniture surfaces random objects may go on (random_world.launch.py, worldgen.placement); names are the models above.
 placement_areas:
 

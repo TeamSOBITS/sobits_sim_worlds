@@ -18,6 +18,10 @@
      ],
      [
       "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -110,6 +114,10 @@
      [
       "remove",
       "tomato_soup_can"
+     ],
+     [
+      "remove",
+      "box_to_pick"
      ],
      [
       "remove",
@@ -208,6 +216,10 @@
      ],
      [
       "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -300,6 +312,10 @@
      [
       "remove",
       "tomato_soup_can"
+     ],
+     [
+      "remove",
+      "box_to_pick"
      ],
      [
       "remove",
@@ -398,6 +414,10 @@
      ],
      [
       "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -490,6 +510,10 @@
      [
       "remove",
       "tomato_soup_can"
+     ],
+     [
+      "remove",
+      "box_to_pick"
      ],
      [
       "remove",
@@ -588,6 +612,10 @@
      ],
      [
       "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -680,6 +708,10 @@
      [
       "remove",
       "tomato_soup_can"
+     ],
+     [
+      "remove",
+      "box_to_pick"
      ],
      [
       "remove",
@@ -778,6 +810,10 @@
      ],
      [
       "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -870,6 +906,10 @@
      [
       "remove",
       "tomato_soup_can"
+     ],
+     [
+      "remove",
+      "box_to_pick"
      ],
      [
       "remove",
@@ -968,6 +1008,10 @@
      ],
      [
       "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -1060,6 +1104,10 @@
      [
       "remove",
       "tomato_soup_can"
+     ],
+     [
+      "remove",
+      "box_to_pick"
      ],
      [
       "remove",
@@ -1158,6 +1206,10 @@
      ],
      [
       "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -1250,6 +1302,10 @@
      [
       "remove",
       "tomato_soup_can"
+     ],
+     [
+      "remove",
+      "box_to_pick"
      ],
      [
       "remove",
@@ -1348,6 +1404,10 @@
      ],
      [
       "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -1440,6 +1500,10 @@
      [
       "remove",
       "tomato_soup_can"
+     ],
+     [
+      "remove",
+      "box_to_pick"
      ],
      [
       "remove",
@@ -1538,6 +1602,10 @@
      ],
      [
       "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -1630,6 +1698,10 @@
      [
       "remove",
       "tomato_soup_can"
+     ],
+     [
+      "remove",
+      "box_to_pick"
      ],
      [
       "remove",
@@ -1728,6 +1800,10 @@
      ],
      [
       "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -1823,6 +1899,10 @@
      ],
      [
       "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -1915,6 +1995,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -1924,10 +2016,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -1998,6 +2086,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -2007,10 +2107,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -2081,6 +2177,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -2090,10 +2198,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -2164,6 +2268,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -2173,10 +2289,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -2247,6 +2359,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -2256,10 +2380,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -2330,6 +2450,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -2339,10 +2471,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -2413,6 +2541,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -2422,10 +2562,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -2496,6 +2632,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -2505,10 +2653,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -2579,6 +2723,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -2588,10 +2744,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -2662,6 +2814,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -2671,10 +2835,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -2745,6 +2905,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -2754,10 +2926,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -2828,6 +2996,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -2837,10 +3017,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -2911,6 +3087,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -2920,10 +3108,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -2994,6 +3178,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -3003,10 +3199,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -3077,6 +3269,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -3086,10 +3290,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -3160,6 +3360,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -3169,10 +3381,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -3243,6 +3451,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -3252,10 +3472,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -3326,6 +3542,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -3335,10 +3563,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -3409,6 +3633,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -3418,10 +3654,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -3492,6 +3724,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -3501,10 +3745,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -3577,6 +3817,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -3586,10 +3838,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -3660,6 +3908,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -3669,10 +3929,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -3743,6 +3999,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -3752,10 +4020,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -3826,6 +4090,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -3835,10 +4111,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -3909,6 +4181,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -3918,10 +4202,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -3992,6 +4272,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -4001,10 +4293,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -4075,6 +4363,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -4084,10 +4384,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -4158,6 +4454,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -4167,10 +4475,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -4241,6 +4545,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -4250,10 +4566,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -4324,6 +4636,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -4333,10 +4657,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -4407,6 +4727,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -4416,10 +4748,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -4490,6 +4818,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -4499,10 +4839,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -4573,6 +4909,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -4582,10 +4930,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -4656,6 +5000,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -4665,10 +5021,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -4739,6 +5091,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -4748,10 +5112,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -4822,6 +5182,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -4831,10 +5203,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -4905,6 +5273,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -4914,10 +5294,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -4988,6 +5364,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -4997,10 +5385,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -5071,6 +5455,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -5080,10 +5476,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -5154,6 +5546,18 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
       "container_left"
      ],
      [
@@ -5163,10 +5567,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -5239,6 +5639,14 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
@@ -5252,10 +5660,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -5326,6 +5730,14 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
@@ -5339,10 +5751,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -5413,6 +5821,14 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
@@ -5426,10 +5842,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -5500,6 +5912,14 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
@@ -5513,10 +5933,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -5587,6 +6003,14 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
@@ -5600,10 +6024,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -5674,6 +6094,14 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
@@ -5687,10 +6115,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -5761,6 +6185,14 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
@@ -5774,10 +6206,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -5848,6 +6276,14 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
@@ -5861,10 +6297,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -5935,6 +6367,14 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
@@ -5948,10 +6388,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -6022,6 +6458,14 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
@@ -6035,10 +6479,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -6109,6 +6549,14 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
@@ -6122,10 +6570,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -6196,6 +6640,14 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
@@ -6209,10 +6661,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -6283,6 +6731,14 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
@@ -6296,10 +6752,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -6370,6 +6822,14 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
@@ -6383,10 +6843,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -6457,6 +6913,14 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
@@ -6470,10 +6934,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -6544,6 +7004,14 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
@@ -6557,10 +7025,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -6631,6 +7095,14 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
@@ -6644,10 +7116,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -6718,6 +7186,14 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
@@ -6731,10 +7207,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -6805,6 +7277,14 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
@@ -6818,10 +7298,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -6892,6 +7368,14 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
@@ -6905,10 +7389,6 @@
      [
       "remove",
       "apple"
-     ],
-     [
-      "remove",
-      "pear"
      ],
      [
       "remove",
@@ -6971,6 +7451,1588 @@
     ]
    }
   ],
+  "can_on_table": [
+   {
+    "success": true,
+    "placed": [
+     "tomato_soup_can"
+    ],
+    "calls": [
+     [
+      "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
+      "container_left"
+     ],
+     [
+      "remove",
+      "container_right"
+     ],
+     [
+      "remove",
+      "apple"
+     ],
+     [
+      "remove",
+      "orange"
+     ],
+     [
+      "remove",
+      "lemon"
+     ],
+     [
+      "remove",
+      "tuna_fish_can"
+     ],
+     [
+      "remove",
+      "pudding_box"
+     ],
+     [
+      "remove",
+      "potted_meat_can"
+     ],
+     [
+      "remove",
+      "peach"
+     ],
+     [
+      "remove",
+      "plum"
+     ],
+     [
+      "remove",
+      "gelatin_box"
+     ],
+     [
+      "remove",
+      "mustard_bottle"
+     ],
+     [
+      "set_pose",
+      "tomato_soup_can",
+      -3.65,
+      0.33,
+      0.4361,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   },
+   {
+    "success": true,
+    "placed": [
+     "tomato_soup_can"
+    ],
+    "calls": [
+     [
+      "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
+      "container_left"
+     ],
+     [
+      "remove",
+      "container_right"
+     ],
+     [
+      "remove",
+      "apple"
+     ],
+     [
+      "remove",
+      "orange"
+     ],
+     [
+      "remove",
+      "lemon"
+     ],
+     [
+      "remove",
+      "tuna_fish_can"
+     ],
+     [
+      "remove",
+      "pudding_box"
+     ],
+     [
+      "remove",
+      "potted_meat_can"
+     ],
+     [
+      "remove",
+      "peach"
+     ],
+     [
+      "remove",
+      "plum"
+     ],
+     [
+      "remove",
+      "gelatin_box"
+     ],
+     [
+      "remove",
+      "mustard_bottle"
+     ],
+     [
+      "set_pose",
+      "tomato_soup_can",
+      -3.65,
+      0.33,
+      0.4361,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   },
+   {
+    "success": true,
+    "placed": [
+     "tomato_soup_can"
+    ],
+    "calls": [
+     [
+      "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
+      "container_left"
+     ],
+     [
+      "remove",
+      "container_right"
+     ],
+     [
+      "remove",
+      "apple"
+     ],
+     [
+      "remove",
+      "orange"
+     ],
+     [
+      "remove",
+      "lemon"
+     ],
+     [
+      "remove",
+      "tuna_fish_can"
+     ],
+     [
+      "remove",
+      "pudding_box"
+     ],
+     [
+      "remove",
+      "potted_meat_can"
+     ],
+     [
+      "remove",
+      "peach"
+     ],
+     [
+      "remove",
+      "plum"
+     ],
+     [
+      "remove",
+      "gelatin_box"
+     ],
+     [
+      "remove",
+      "mustard_bottle"
+     ],
+     [
+      "set_pose",
+      "tomato_soup_can",
+      -3.65,
+      0.33,
+      0.4361,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   },
+   {
+    "success": true,
+    "placed": [
+     "tomato_soup_can"
+    ],
+    "calls": [
+     [
+      "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
+      "container_left"
+     ],
+     [
+      "remove",
+      "container_right"
+     ],
+     [
+      "remove",
+      "apple"
+     ],
+     [
+      "remove",
+      "orange"
+     ],
+     [
+      "remove",
+      "lemon"
+     ],
+     [
+      "remove",
+      "tuna_fish_can"
+     ],
+     [
+      "remove",
+      "pudding_box"
+     ],
+     [
+      "remove",
+      "potted_meat_can"
+     ],
+     [
+      "remove",
+      "peach"
+     ],
+     [
+      "remove",
+      "plum"
+     ],
+     [
+      "remove",
+      "gelatin_box"
+     ],
+     [
+      "remove",
+      "mustard_bottle"
+     ],
+     [
+      "set_pose",
+      "tomato_soup_can",
+      -3.65,
+      0.33,
+      0.4361,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   },
+   {
+    "success": true,
+    "placed": [
+     "tomato_soup_can"
+    ],
+    "calls": [
+     [
+      "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
+      "container_left"
+     ],
+     [
+      "remove",
+      "container_right"
+     ],
+     [
+      "remove",
+      "apple"
+     ],
+     [
+      "remove",
+      "orange"
+     ],
+     [
+      "remove",
+      "lemon"
+     ],
+     [
+      "remove",
+      "tuna_fish_can"
+     ],
+     [
+      "remove",
+      "pudding_box"
+     ],
+     [
+      "remove",
+      "potted_meat_can"
+     ],
+     [
+      "remove",
+      "peach"
+     ],
+     [
+      "remove",
+      "plum"
+     ],
+     [
+      "remove",
+      "gelatin_box"
+     ],
+     [
+      "remove",
+      "mustard_bottle"
+     ],
+     [
+      "set_pose",
+      "tomato_soup_can",
+      -3.65,
+      0.33,
+      0.4361,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   },
+   {
+    "success": true,
+    "placed": [
+     "tomato_soup_can"
+    ],
+    "calls": [
+     [
+      "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
+      "container_left"
+     ],
+     [
+      "remove",
+      "container_right"
+     ],
+     [
+      "remove",
+      "apple"
+     ],
+     [
+      "remove",
+      "orange"
+     ],
+     [
+      "remove",
+      "lemon"
+     ],
+     [
+      "remove",
+      "tuna_fish_can"
+     ],
+     [
+      "remove",
+      "pudding_box"
+     ],
+     [
+      "remove",
+      "potted_meat_can"
+     ],
+     [
+      "remove",
+      "peach"
+     ],
+     [
+      "remove",
+      "plum"
+     ],
+     [
+      "remove",
+      "gelatin_box"
+     ],
+     [
+      "remove",
+      "mustard_bottle"
+     ],
+     [
+      "set_pose",
+      "tomato_soup_can",
+      -3.65,
+      0.33,
+      0.4361,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   },
+   {
+    "success": true,
+    "placed": [
+     "tomato_soup_can"
+    ],
+    "calls": [
+     [
+      "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
+      "container_left"
+     ],
+     [
+      "remove",
+      "container_right"
+     ],
+     [
+      "remove",
+      "apple"
+     ],
+     [
+      "remove",
+      "orange"
+     ],
+     [
+      "remove",
+      "lemon"
+     ],
+     [
+      "remove",
+      "tuna_fish_can"
+     ],
+     [
+      "remove",
+      "pudding_box"
+     ],
+     [
+      "remove",
+      "potted_meat_can"
+     ],
+     [
+      "remove",
+      "peach"
+     ],
+     [
+      "remove",
+      "plum"
+     ],
+     [
+      "remove",
+      "gelatin_box"
+     ],
+     [
+      "remove",
+      "mustard_bottle"
+     ],
+     [
+      "set_pose",
+      "tomato_soup_can",
+      -3.65,
+      0.33,
+      0.4361,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   },
+   {
+    "success": true,
+    "placed": [
+     "tomato_soup_can"
+    ],
+    "calls": [
+     [
+      "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
+      "container_left"
+     ],
+     [
+      "remove",
+      "container_right"
+     ],
+     [
+      "remove",
+      "apple"
+     ],
+     [
+      "remove",
+      "orange"
+     ],
+     [
+      "remove",
+      "lemon"
+     ],
+     [
+      "remove",
+      "tuna_fish_can"
+     ],
+     [
+      "remove",
+      "pudding_box"
+     ],
+     [
+      "remove",
+      "potted_meat_can"
+     ],
+     [
+      "remove",
+      "peach"
+     ],
+     [
+      "remove",
+      "plum"
+     ],
+     [
+      "remove",
+      "gelatin_box"
+     ],
+     [
+      "remove",
+      "mustard_bottle"
+     ],
+     [
+      "set_pose",
+      "tomato_soup_can",
+      -3.65,
+      0.33,
+      0.4361,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   },
+   {
+    "success": true,
+    "placed": [
+     "tomato_soup_can"
+    ],
+    "calls": [
+     [
+      "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
+      "container_left"
+     ],
+     [
+      "remove",
+      "container_right"
+     ],
+     [
+      "remove",
+      "apple"
+     ],
+     [
+      "remove",
+      "orange"
+     ],
+     [
+      "remove",
+      "lemon"
+     ],
+     [
+      "remove",
+      "tuna_fish_can"
+     ],
+     [
+      "remove",
+      "pudding_box"
+     ],
+     [
+      "remove",
+      "potted_meat_can"
+     ],
+     [
+      "remove",
+      "peach"
+     ],
+     [
+      "remove",
+      "plum"
+     ],
+     [
+      "remove",
+      "gelatin_box"
+     ],
+     [
+      "remove",
+      "mustard_bottle"
+     ],
+     [
+      "set_pose",
+      "tomato_soup_can",
+      -3.65,
+      0.33,
+      0.4361,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   },
+   {
+    "success": true,
+    "placed": [
+     "tomato_soup_can"
+    ],
+    "calls": [
+     [
+      "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
+      "container_left"
+     ],
+     [
+      "remove",
+      "container_right"
+     ],
+     [
+      "remove",
+      "apple"
+     ],
+     [
+      "remove",
+      "orange"
+     ],
+     [
+      "remove",
+      "lemon"
+     ],
+     [
+      "remove",
+      "tuna_fish_can"
+     ],
+     [
+      "remove",
+      "pudding_box"
+     ],
+     [
+      "remove",
+      "potted_meat_can"
+     ],
+     [
+      "remove",
+      "peach"
+     ],
+     [
+      "remove",
+      "plum"
+     ],
+     [
+      "remove",
+      "gelatin_box"
+     ],
+     [
+      "remove",
+      "mustard_bottle"
+     ],
+     [
+      "set_pose",
+      "tomato_soup_can",
+      -3.65,
+      0.33,
+      0.4361,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   },
+   {
+    "success": true,
+    "placed": [
+     "tomato_soup_can"
+    ],
+    "calls": [
+     [
+      "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
+      "container_left"
+     ],
+     [
+      "remove",
+      "container_right"
+     ],
+     [
+      "remove",
+      "apple"
+     ],
+     [
+      "remove",
+      "orange"
+     ],
+     [
+      "remove",
+      "lemon"
+     ],
+     [
+      "remove",
+      "tuna_fish_can"
+     ],
+     [
+      "remove",
+      "pudding_box"
+     ],
+     [
+      "remove",
+      "potted_meat_can"
+     ],
+     [
+      "remove",
+      "peach"
+     ],
+     [
+      "remove",
+      "plum"
+     ],
+     [
+      "remove",
+      "gelatin_box"
+     ],
+     [
+      "remove",
+      "mustard_bottle"
+     ],
+     [
+      "set_pose",
+      "tomato_soup_can",
+      -3.65,
+      0.33,
+      0.4361,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   },
+   {
+    "success": true,
+    "placed": [
+     "tomato_soup_can"
+    ],
+    "calls": [
+     [
+      "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
+      "container_left"
+     ],
+     [
+      "remove",
+      "container_right"
+     ],
+     [
+      "remove",
+      "apple"
+     ],
+     [
+      "remove",
+      "orange"
+     ],
+     [
+      "remove",
+      "lemon"
+     ],
+     [
+      "remove",
+      "tuna_fish_can"
+     ],
+     [
+      "remove",
+      "pudding_box"
+     ],
+     [
+      "remove",
+      "potted_meat_can"
+     ],
+     [
+      "remove",
+      "peach"
+     ],
+     [
+      "remove",
+      "plum"
+     ],
+     [
+      "remove",
+      "gelatin_box"
+     ],
+     [
+      "remove",
+      "mustard_bottle"
+     ],
+     [
+      "set_pose",
+      "tomato_soup_can",
+      -3.65,
+      0.33,
+      0.4361,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   },
+   {
+    "success": true,
+    "placed": [
+     "tomato_soup_can"
+    ],
+    "calls": [
+     [
+      "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
+      "container_left"
+     ],
+     [
+      "remove",
+      "container_right"
+     ],
+     [
+      "remove",
+      "apple"
+     ],
+     [
+      "remove",
+      "orange"
+     ],
+     [
+      "remove",
+      "lemon"
+     ],
+     [
+      "remove",
+      "tuna_fish_can"
+     ],
+     [
+      "remove",
+      "pudding_box"
+     ],
+     [
+      "remove",
+      "potted_meat_can"
+     ],
+     [
+      "remove",
+      "peach"
+     ],
+     [
+      "remove",
+      "plum"
+     ],
+     [
+      "remove",
+      "gelatin_box"
+     ],
+     [
+      "remove",
+      "mustard_bottle"
+     ],
+     [
+      "set_pose",
+      "tomato_soup_can",
+      -3.65,
+      0.33,
+      0.4361,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   },
+   {
+    "success": true,
+    "placed": [
+     "tomato_soup_can"
+    ],
+    "calls": [
+     [
+      "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
+      "container_left"
+     ],
+     [
+      "remove",
+      "container_right"
+     ],
+     [
+      "remove",
+      "apple"
+     ],
+     [
+      "remove",
+      "orange"
+     ],
+     [
+      "remove",
+      "lemon"
+     ],
+     [
+      "remove",
+      "tuna_fish_can"
+     ],
+     [
+      "remove",
+      "pudding_box"
+     ],
+     [
+      "remove",
+      "potted_meat_can"
+     ],
+     [
+      "remove",
+      "peach"
+     ],
+     [
+      "remove",
+      "plum"
+     ],
+     [
+      "remove",
+      "gelatin_box"
+     ],
+     [
+      "remove",
+      "mustard_bottle"
+     ],
+     [
+      "set_pose",
+      "tomato_soup_can",
+      -3.65,
+      0.33,
+      0.4361,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   },
+   {
+    "success": true,
+    "placed": [
+     "tomato_soup_can"
+    ],
+    "calls": [
+     [
+      "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
+      "container_left"
+     ],
+     [
+      "remove",
+      "container_right"
+     ],
+     [
+      "remove",
+      "apple"
+     ],
+     [
+      "remove",
+      "orange"
+     ],
+     [
+      "remove",
+      "lemon"
+     ],
+     [
+      "remove",
+      "tuna_fish_can"
+     ],
+     [
+      "remove",
+      "pudding_box"
+     ],
+     [
+      "remove",
+      "potted_meat_can"
+     ],
+     [
+      "remove",
+      "peach"
+     ],
+     [
+      "remove",
+      "plum"
+     ],
+     [
+      "remove",
+      "gelatin_box"
+     ],
+     [
+      "remove",
+      "mustard_bottle"
+     ],
+     [
+      "set_pose",
+      "tomato_soup_can",
+      -3.65,
+      0.33,
+      0.4361,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   },
+   {
+    "success": true,
+    "placed": [
+     "tomato_soup_can"
+    ],
+    "calls": [
+     [
+      "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
+      "container_left"
+     ],
+     [
+      "remove",
+      "container_right"
+     ],
+     [
+      "remove",
+      "apple"
+     ],
+     [
+      "remove",
+      "orange"
+     ],
+     [
+      "remove",
+      "lemon"
+     ],
+     [
+      "remove",
+      "tuna_fish_can"
+     ],
+     [
+      "remove",
+      "pudding_box"
+     ],
+     [
+      "remove",
+      "potted_meat_can"
+     ],
+     [
+      "remove",
+      "peach"
+     ],
+     [
+      "remove",
+      "plum"
+     ],
+     [
+      "remove",
+      "gelatin_box"
+     ],
+     [
+      "remove",
+      "mustard_bottle"
+     ],
+     [
+      "set_pose",
+      "tomato_soup_can",
+      -3.65,
+      0.33,
+      0.4361,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   },
+   {
+    "success": true,
+    "placed": [
+     "tomato_soup_can"
+    ],
+    "calls": [
+     [
+      "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
+      "container_left"
+     ],
+     [
+      "remove",
+      "container_right"
+     ],
+     [
+      "remove",
+      "apple"
+     ],
+     [
+      "remove",
+      "orange"
+     ],
+     [
+      "remove",
+      "lemon"
+     ],
+     [
+      "remove",
+      "tuna_fish_can"
+     ],
+     [
+      "remove",
+      "pudding_box"
+     ],
+     [
+      "remove",
+      "potted_meat_can"
+     ],
+     [
+      "remove",
+      "peach"
+     ],
+     [
+      "remove",
+      "plum"
+     ],
+     [
+      "remove",
+      "gelatin_box"
+     ],
+     [
+      "remove",
+      "mustard_bottle"
+     ],
+     [
+      "set_pose",
+      "tomato_soup_can",
+      -3.65,
+      0.33,
+      0.4361,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   },
+   {
+    "success": true,
+    "placed": [
+     "tomato_soup_can"
+    ],
+    "calls": [
+     [
+      "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
+      "container_left"
+     ],
+     [
+      "remove",
+      "container_right"
+     ],
+     [
+      "remove",
+      "apple"
+     ],
+     [
+      "remove",
+      "orange"
+     ],
+     [
+      "remove",
+      "lemon"
+     ],
+     [
+      "remove",
+      "tuna_fish_can"
+     ],
+     [
+      "remove",
+      "pudding_box"
+     ],
+     [
+      "remove",
+      "potted_meat_can"
+     ],
+     [
+      "remove",
+      "peach"
+     ],
+     [
+      "remove",
+      "plum"
+     ],
+     [
+      "remove",
+      "gelatin_box"
+     ],
+     [
+      "remove",
+      "mustard_bottle"
+     ],
+     [
+      "set_pose",
+      "tomato_soup_can",
+      -3.65,
+      0.33,
+      0.4361,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   },
+   {
+    "success": true,
+    "placed": [
+     "tomato_soup_can"
+    ],
+    "calls": [
+     [
+      "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
+      "container_left"
+     ],
+     [
+      "remove",
+      "container_right"
+     ],
+     [
+      "remove",
+      "apple"
+     ],
+     [
+      "remove",
+      "orange"
+     ],
+     [
+      "remove",
+      "lemon"
+     ],
+     [
+      "remove",
+      "tuna_fish_can"
+     ],
+     [
+      "remove",
+      "pudding_box"
+     ],
+     [
+      "remove",
+      "potted_meat_can"
+     ],
+     [
+      "remove",
+      "peach"
+     ],
+     [
+      "remove",
+      "plum"
+     ],
+     [
+      "remove",
+      "gelatin_box"
+     ],
+     [
+      "remove",
+      "mustard_bottle"
+     ],
+     [
+      "set_pose",
+      "tomato_soup_can",
+      -3.65,
+      0.33,
+      0.4361,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   },
+   {
+    "success": true,
+    "placed": [
+     "tomato_soup_can"
+    ],
+    "calls": [
+     [
+      "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
+      "container_left"
+     ],
+     [
+      "remove",
+      "container_right"
+     ],
+     [
+      "remove",
+      "apple"
+     ],
+     [
+      "remove",
+      "orange"
+     ],
+     [
+      "remove",
+      "lemon"
+     ],
+     [
+      "remove",
+      "tuna_fish_can"
+     ],
+     [
+      "remove",
+      "pudding_box"
+     ],
+     [
+      "remove",
+      "potted_meat_can"
+     ],
+     [
+      "remove",
+      "peach"
+     ],
+     [
+      "remove",
+      "plum"
+     ],
+     [
+      "remove",
+      "gelatin_box"
+     ],
+     [
+      "remove",
+      "mustard_bottle"
+     ],
+     [
+      "set_pose",
+      "tomato_soup_can",
+      -3.65,
+      0.33,
+      0.4361,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   }
+  ],
   "sort_seen": [
    {
     "success": true,
@@ -6985,6 +9047,14 @@
      [
       "remove",
       "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
      ],
      [
       "remove",
@@ -7088,7 +9158,15 @@
     "calls": [
      [
       "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
+     ],
+     [
+      "remove",
+      "box_to_pick"
      ],
      [
       "remove",
@@ -7199,15 +9277,23 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
       "remove",
-      "apple"
+      "box_to_pick"
      ],
      [
       "remove",
-      "pear"
+      "apple"
      ],
      [
       "remove",
@@ -7309,7 +9395,15 @@
     "calls": [
      [
       "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
+     ],
+     [
+      "remove",
+      "box_to_pick"
      ],
      [
       "remove",
@@ -7413,7 +9507,15 @@
     "calls": [
      [
       "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
+     ],
+     [
+      "remove",
+      "box_to_pick"
      ],
      [
       "remove",
@@ -7523,11 +9625,19 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
       "remove",
-      "pear"
+      "box_to_pick"
      ],
      [
       "remove",
@@ -7626,7 +9736,15 @@
     "calls": [
      [
       "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
+     ],
+     [
+      "remove",
+      "box_to_pick"
      ],
      [
       "remove",
@@ -7727,6 +9845,14 @@
      "tomato_soup_can"
     ],
     "calls": [
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
      [
       "remove",
       "apple"
@@ -7831,6 +9957,14 @@
      "orange"
     ],
     "calls": [
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
      [
       "remove",
       "lemon"
@@ -7944,7 +10078,15 @@
     "calls": [
      [
       "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
+     ],
+     [
+      "remove",
+      "box_to_pick"
      ],
      [
       "remove",
@@ -8054,11 +10196,19 @@
     "calls": [
      [
       "remove",
-      "apple"
+      "pear"
      ],
      [
       "remove",
-      "pear"
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
+      "apple"
      ],
      [
       "remove",
@@ -8157,11 +10307,19 @@
     "calls": [
      [
       "remove",
-      "apple"
+      "pear"
      ],
      [
       "remove",
-      "pear"
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
+      "apple"
      ],
      [
       "remove",
@@ -8261,7 +10419,15 @@
     "calls": [
      [
       "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
+     ],
+     [
+      "remove",
+      "box_to_pick"
      ],
      [
       "remove",
@@ -8370,6 +10536,14 @@
      "lemon"
     ],
     "calls": [
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
      [
       "remove",
       "orange"
@@ -8482,11 +10656,19 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
       "remove",
-      "pear"
+      "box_to_pick"
      ],
      [
       "remove",
@@ -8585,11 +10767,19 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
       "remove",
-      "pear"
+      "box_to_pick"
      ],
      [
       "remove",
@@ -8689,7 +10879,15 @@
     "calls": [
      [
       "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
+     ],
+     [
+      "remove",
+      "box_to_pick"
      ],
      [
       "remove",
@@ -8798,6 +10996,14 @@
      "tuna_fish_can"
     ],
     "calls": [
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
      [
       "remove",
       "apple"
@@ -8911,7 +11117,15 @@
     "calls": [
      [
       "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
+     ],
+     [
+      "remove",
+      "box_to_pick"
      ],
      [
       "remove",
@@ -9021,11 +11235,19 @@
     "calls": [
      [
       "remove",
-      "apple"
+      "pear"
      ],
      [
       "remove",
-      "pear"
+      "bowl"
+     ],
+     [
+      "remove",
+      "box_to_pick"
+     ],
+     [
+      "remove",
+      "apple"
      ],
      [
       "remove",
@@ -9127,15 +11349,23 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
       "remove",
-      "apple"
+      "box_to_pick"
      ],
      [
       "remove",
-      "pear"
+      "apple"
      ],
      [
       "remove",
@@ -9237,15 +11467,23 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
       "remove",
-      "apple"
+      "box_to_pick"
      ],
      [
       "remove",
-      "pear"
+      "apple"
      ],
      [
       "remove",
@@ -9340,15 +11578,23 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
       "remove",
-      "apple"
+      "box_to_pick"
      ],
      [
       "remove",
-      "pear"
+      "apple"
      ],
      [
       "remove",
@@ -9444,15 +11690,23 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
       "remove",
-      "apple"
+      "box_to_pick"
      ],
      [
       "remove",
-      "pear"
+      "apple"
      ],
      [
       "remove",
@@ -9554,15 +11808,23 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
       "remove",
-      "apple"
+      "box_to_pick"
      ],
      [
       "remove",
-      "pear"
+      "apple"
      ],
      [
       "remove",
@@ -9657,15 +11919,23 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
       "remove",
-      "apple"
+      "box_to_pick"
      ],
      [
       "remove",
-      "pear"
+      "apple"
      ],
      [
       "remove",
@@ -9760,15 +12030,23 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
       "remove",
-      "apple"
+      "box_to_pick"
      ],
      [
       "remove",
-      "pear"
+      "apple"
      ],
      [
       "remove",
@@ -9863,15 +12141,23 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
       "remove",
-      "apple"
+      "box_to_pick"
      ],
      [
       "remove",
-      "pear"
+      "apple"
      ],
      [
       "remove",
@@ -9967,15 +12253,23 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
       "remove",
-      "apple"
+      "box_to_pick"
      ],
      [
       "remove",
-      "pear"
+      "apple"
      ],
      [
       "remove",
@@ -10078,15 +12372,23 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
       "remove",
-      "apple"
+      "box_to_pick"
      ],
      [
       "remove",
-      "pear"
+      "apple"
      ],
      [
       "remove",
@@ -10189,15 +12491,23 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
       "remove",
-      "apple"
+      "box_to_pick"
      ],
      [
       "remove",
-      "pear"
+      "apple"
      ],
      [
       "remove",
@@ -10300,15 +12610,23 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
       "remove",
-      "apple"
+      "box_to_pick"
      ],
      [
       "remove",
-      "pear"
+      "apple"
      ],
      [
       "remove",
@@ -10411,15 +12729,23 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
       "remove",
-      "apple"
+      "box_to_pick"
      ],
      [
       "remove",
-      "pear"
+      "apple"
      ],
      [
       "remove",
@@ -10522,15 +12848,23 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
       "remove",
-      "apple"
+      "box_to_pick"
      ],
      [
       "remove",
-      "pear"
+      "apple"
      ],
      [
       "remove",
@@ -10633,15 +12967,23 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
       "remove",
-      "apple"
+      "box_to_pick"
      ],
      [
       "remove",
-      "pear"
+      "apple"
      ],
      [
       "remove",
@@ -10744,15 +13086,23 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
       "remove",
-      "apple"
+      "box_to_pick"
      ],
      [
       "remove",
-      "pear"
+      "apple"
      ],
      [
       "remove",
@@ -10854,15 +13204,23 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
       "remove",
-      "apple"
+      "box_to_pick"
      ],
      [
       "remove",
-      "pear"
+      "apple"
      ],
      [
       "remove",
@@ -10957,15 +13315,23 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
       "remove",
-      "apple"
+      "box_to_pick"
      ],
      [
       "remove",
-      "pear"
+      "apple"
      ],
      [
       "remove",
@@ -11061,15 +13427,23 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
       "remove",
-      "apple"
+      "box_to_pick"
      ],
      [
       "remove",
-      "pear"
+      "apple"
      ],
      [
       "remove",
@@ -11171,15 +13545,23 @@
     "calls": [
      [
       "remove",
+      "pear"
+     ],
+     [
+      "remove",
+      "bowl"
+     ],
+     [
+      "remove",
       "tomato_soup_can"
      ],
      [
       "remove",
-      "apple"
+      "box_to_pick"
      ],
      [
       "remove",
-      "pear"
+      "apple"
      ],
      [
       "remove",

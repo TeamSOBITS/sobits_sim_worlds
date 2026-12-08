@@ -359,9 +359,21 @@ doors: {upper: closed}        # 任意：全ドアまたはドアごとにopen /
 args: {guest: none}           # 任意：下のuriの${guest}の既定値（world_args:="guest:=..."で上書き）
 static:                       # 家具：ワールド読込時から存在し，動かない
   bedroom_bed: {uri: model://rcw26_bed, pose: {x: 1.174, y: 0.644, z: 0.0, yaw: 0.0}}
-dynamic:                      # 開始時からある自由物体（物理で動く）
+dynamic:                      # 自由に動く家具（物理で動く）
   bed_cushion: {uri: model://rcw26_cushion, pose: {x: 0.869, y: 0.656, z: 0.47, yaw: 1.0472}}
 ```
+
+ワールドは家具だけを持つ．ロボットが扱う物体はタスク（`config/tasks/<task>.yaml`．物体ごとに`uri`と`pose`）に属し，
+ワールドリセットがスポーンする．launchでタスクを指定すると，最初から物体を置いて起動する：
+
+```console
+$ ros2 launch sobits_sim_worlds world.launch.py world:=precomp2025_arena task:=precomp2025_arena_objects
+$ ros2 launch sobit_home_bringup sim_minimal.launch.py world_model:=rcw2026_arena world_task:=sobit_home:can_on_table
+```
+
+`<task>[:<preset>]`はプリセット（省略時はタスクの`active_preset`，なければ`default`）の物体をその姿勢で追加する
+（Gazebo・Isaac Sim・MuJoCo共通）．`precomp2025_arena_objects`・`rcjo2025_arena_objects`・`doing_laundry_objects`は，
+これらのワールドが以前自分で置いていた物体である．
 
 派生は別のレイアウトから始める：`extends: rcw2026_arena`，`remove: [bed_cushion]`．書いたモデルは親の同名モデルを置き換えるか
 追加される．uriは`model://<name>`（モデルフォルダ，または`config/model_assets.yaml`に登録した名前で指すGazebo Fuelのモデル．`model://fuel_fridge`はそこで`fuel://OpenRobotics/Fridge`を指し，Gazeboがダウンロードする）・`simready://`・`toxsam://`・`primitive://<name>`（`config/primitive_models.yaml`の

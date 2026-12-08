@@ -19,14 +19,6 @@ static:
   dining_room#couch_right: {uri: "model://aws_robomaker_residential_SofaB_01", pose: {x: -3.35, y: -1.75, z: 0.0, yaw: 0.0}}
   # Bedroom
   bedroom#bed: {uri: "model://aws_robomaker_residential_Bed_01", pose: {x: -3.91, y: 2.94, z: 0.0, yaw: 1.57}}
-dynamic:
-  cheez-it: {uri: "model://ycb_001_cheez-it", pose: {x: -4.02, y: 0.28, z: 0.4, yaw: 1.57}}
-  spam: {uri: "model://ycb_005_spam", pose: {x: -1.54, y: 3.52, z: 0.31, yaw: 1.57}}
-  apple: {uri: "model://ycb_013_apple", pose: {x: -3.71, y: 0.39, z: 0.40, yaw: 1.57}}
-  banana: {uri: "model://ycb_011_banana", pose: {x: -1.69, y: 3.52, z: 0.61, yaw: 1.57}}
-  bowl: {uri: "model://ycb_024_bowl", pose: {x: -1.53, y: 3.40, z: 0.91, yaw: 1.57}}
-  mug: {uri: "model://ycb_025_mug", pose: {x: -4.44, y: 0.52, z: 0.40, yaw: 1.57}}
-
 # Furniture surfaces random objects may go on (random_world.launch.py, worldgen.placement); names are the models above (same as rcjo2025_arena,
 # whose placement file random_world used for this world before).
 placement_areas:

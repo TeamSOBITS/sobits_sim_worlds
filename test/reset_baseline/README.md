@@ -15,3 +15,8 @@ Since M3 (ADR 0003) the scenes live in `config/tasks/` and the randomizer in `ra
 ```bash
 python3 -m pytest test/test_scene_baseline.py
 ```
+
+2026-12-08: `world_reset_sobit_home.json` was recorded again from `randomization.resetter` after the objects moved
+from the world layouts into the tasks (pear, bowl and box_to_pick got a `uri`, so a preset without them now removes
+them; the new preset `can_on_table`). Checked before recording: every pose and every other call of the old presets
+is unchanged.

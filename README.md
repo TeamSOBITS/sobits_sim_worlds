@@ -364,9 +364,21 @@ doors: {upper: closed}        # optional: open / closed, for all doors or per do
 args: {guest: none}           # optional: defaults of ${guest} in the uris below (world_args:="guest:=..." overrides)
 static:                       # furniture: part of the world when it loads, never moves
   bedroom_bed: {uri: model://rcw26_bed, pose: {x: 1.174, y: 0.644, z: 0.0, yaw: 0.0}}
-dynamic:                      # free bodies present at start (physics moves them)
+dynamic:                      # furniture that is free to move (physics moves it)
   bed_cushion: {uri: model://rcw26_cushion, pose: {x: 0.869, y: 0.656, z: 0.47, yaw: 1.0472}}
 ```
+
+A world holds the furniture only. The objects a robot handles belong to a task (`config/tasks/<task>.yaml`, a
+`uri` and a `pose` per object): a world reset spawns them, and a launch starts with them when it names the task:
+
+```console
+$ ros2 launch sobits_sim_worlds world.launch.py world:=precomp2025_arena task:=precomp2025_arena_objects
+$ ros2 launch sobit_home_bringup sim_minimal.launch.py world_model:=rcw2026_arena world_task:=sobit_home:can_on_table
+```
+
+`<task>[:<preset>]` adds the preset's objects (default: the task's `active_preset`, else `default`) at their poses,
+in Gazebo, Isaac Sim and MuJoCo. `precomp2025_arena_objects`, `rcjo2025_arena_objects` and `doing_laundry_objects`
+are the objects those worlds used to place themselves.
 
 A variant starts from another layout: `extends: rcw2026_arena`, `remove: [bed_cushion]`, and the models it lists replace
 or add to the parent's. A uri is `model://<name>` (a model folder, or a Gazebo Fuel model by the name `config/model_assets.yaml` registers it under: `model://fuel_fridge` is `fuel://OpenRobotics/Fridge` there, and Gazebo downloads it), `simready://`, `toxsam://` or `primitive://<name>` (a box, cylinder

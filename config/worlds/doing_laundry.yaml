@@ -8,6 +8,3 @@ static:
 dynamic:
   washing_machine: {uri: "model://washing_machine", pose: {x: 1.375, y: -3.5, z: 0.0, yaw: 1.5708}}
   laundry_basket: {uri: "model://laundry_basket", pose: {x: 2.3, y: -3.2, z: 0.0, yaw: 0.0}}
-  folded_shirt_front: {uri: "model://folded_shirt_white", pose: {x: 2.18, y: -0.49, z: 0.41, roll: 1.5708, yaw: 0}}
-  folded_shirt_back_1: {uri: "model://folded_shirt_white", pose: {x: 1.51, y: -0.49, z: 0.41, roll: 1.5708, yaw: 0}}
-  folded_shirt_back_2: {uri: "model://folded_shirt_green", pose: {x: 1.88, y: -0.49, z: 0.41, roll: 1.5708, yaw: 0}}
