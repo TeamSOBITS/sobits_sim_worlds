@@ -38,88 +38,31 @@
   All poses are roll/pitch/yaw in radians. Adjust coordinates freely below.
   ════════════════════════════════════════════════════════════════════════════
 -->
-<!-- Shell of rcw2026_arena (ADR 0006): walls, floor, doors, lights. The furniture and objects are in config/worlds/rcw2026_arena.yaml. -->
+<!-- Infra shell (ADR 0006): shared by every layout with shell: rcw2026_arena_infra (rcw2026_arena and its variants);
+     a composed world takes its layout's name (a variant keeps its root's). The furniture and objects are in the layouts.
+     closed:=true -> 2.5 m walls + solid ceiling + per-room lights; doors:=open|closed (both entrance doors;
+     door_upper / door_lower set one), the layouts' doors: key. -->
 <sdf version="1.10" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:include filename="$(find sobits_sim_worlds)/worlds/include/world_common.xacro"/>
 
-  <world name='rcw2026_arena'>
+  <world name='rcw2026_arena_infra'>
 
     <!-- closed:=true -> 2.5 m walls + solid ceiling + per-room lights (the
          ceiling has collision, so it blocks upward LiDAR/depth rays). -->
     <xacro:arg name="closed" default="false"/>
     <xacro:property name="closed" value="$(arg closed)"/>
+    <xacro:arg name="doors" default="closed"/>
+    <xacro:arg name="door_upper" default="$(arg doors)"/>
+    <xacro:arg name="door_lower" default="$(arg doors)"/>
     <xacro:property name="wall_h"  value="${2.5 if closed else 1.25}"/>
     <xacro:property name="wall_cz" value="${wall_h/2.0}"/>
     <!-- One colour for all structure (walls, ceiling, transoms, door frames);
          matches the rcjo2025_frame macro so both arenas share a wall grey. -->
     <xacro:property name="struct_c" value="0.75 0.75 0.75 1"/>
 
-    <!-- ───────────────────────── Plugins (modern GZ) ───────────────────────── -->
-    <plugin filename="gz-sim-physics-system"          name="gz::sim::systems::Physics"/>
-    <plugin filename="gz-sim-user-commands-system"    name="gz::sim::systems::UserCommands"/>
-    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
-    <plugin filename="gz-sim-sensors-system"          name="gz::sim::systems::Sensors"/>
-
-    <scene>
-      <ambient>0.3 0.3 0.3 1</ambient>
-      <background>0.8 0.85 0.9 1</background>
-      <grid>false</grid>
-    </scene>
-
-    <physics name="4ms" type="ignored">
-      <max_step_size>0.004</max_step_size>
-      <real_time_update_rate>250</real_time_update_rate>
-      <real_time_factor>1.0</real_time_factor>
-    </physics>
-
-    <gravity>0 0 -9.8</gravity>
-
-    <!-- ───────────────────────── Lighting ───────────────────────── -->
-    <light type="directional" name="sun">
-      <cast_shadows>true</cast_shadows>
-      <pose>0 0 10 0 0 0</pose>
-      <diffuse>0.8 0.8 0.8 1</diffuse>
-      <specular>0.2 0.2 0.2 1</specular>
-      <attenuation>
-        <range>1000</range>
-        <constant>0.9</constant>
-        <linear>0.01</linear>
-        <quadratic>0.001</quadratic>
-      </attenuation>
-      <direction>-0.5 0.1 -0.9</direction>
-    </light>
-
-    <!-- ───────────────────────── Ground plane ─────────────────────────
-         Wood/parquet floor reusing tmc_wrs_gz_worlds' wrc_ground_plane — a
-         proven textured floor (photo wood texture via PBR albedo_map, with a
-         <diffuse> term so it renders correctly). Resolved via
-         GZ_SIM_RESOURCE_PATH. Each plane is 10x10 m; tiled 2x2 at (+/-5,+/-5)
-         (same layout as rcjo2026_arena) for a continuous 20x20 m floor that
-         covers the 9x9 arena AND the outside-door staging area where the robot
-         starts (~x=-5.8), incl. floor behind the entrance/exit doors. -->
-    <include>
-      <name>floor_plane_fl</name>
-      <uri>model://wrc_ground_plane</uri>
-      <static>1</static>
-      <pose>5 5 0 0 0 0</pose>
-    </include>
-    <include>
-      <name>floor_plane_fr</name>
-      <uri>model://wrc_ground_plane</uri>
-      <static>1</static>
-      <pose>5 -5 0 0 0 0</pose>
-    </include>
-    <include>
-      <name>floor_plane_bl</name>
-      <uri>model://wrc_ground_plane</uri>
-      <static>1</static>
-      <pose>-5 5 0 0 0 0</pose>
-    </include>
-    <include>
-      <name>floor_plane_br</name>
-      <uri>model://wrc_ground_plane</uri>
-      <static>1</static>
-      <pose>-5 -5 0 0 0 0</pose>
-    </include>
+    <!-- Plugins, physics, scene, sun and the 20 x 20 m floor (covers the staging area outside the doors, where the
+         robot starts at x ~ -5.8): worlds/include/world_common.xacro -->
+    <xacro:world_common ambient="0.3 0.3 0.3 1" background="0.8 0.85 0.9 1"/>
 
     <!-- ════════════════════════════════════════════════════════════════════ -->
     <!-- STRUCTURE: OUTER WALLS                                                  -->
@@ -409,16 +352,16 @@
          its hinge (knob at the free edge), which sets both the jamb and yaw.
            gz topic -t /model/arena_door_lower/joint/hinge/0/cmd_pos \
                     -m gz.msgs.Double -p 'data: 1.5708'   (0.0 to close) -->
-    <include>
-      <name>arena_door_lower</name>
-      <uri>model://rcw26_door</uri>
-      <pose>-4.320 -1.7000 0.0 0.0 0.0 1.5708</pose>
-    </include>
-    <include>
-      <name>arena_door_upper</name>
-      <uri>model://rcw26_door</uri>
-      <pose>-4.320 3.5958 0.0 0.0 0.0 1.5708</pose>
-    </include>
+    <!-- doors:=open starts a door swung 90 deg into the arena about its hinge (the hinge joint holds it there). -->
+    <xacro:macro name="arena_door" params="dname y state">
+      <include>
+        <name>${dname}</name>
+        <uri>model://rcw26_door</uri>
+        <pose>-4.320 ${y} 0.0 0.0 0.0 ${3.1416 if state == 'open' else 1.5708}</pose>
+      </include>
+    </xacro:macro>
+    <xacro:arena_door dname="arena_door_lower" y="-1.7000" state="$(arg door_lower)"/>
+    <xacro:arena_door dname="arena_door_upper" y="3.5958" state="$(arg door_upper)"/>
 
     <!-- ════════════════════════════════════════════════════════════════════ -->
     <!-- INTERIOR DOORS REMOVED.                                                 -->

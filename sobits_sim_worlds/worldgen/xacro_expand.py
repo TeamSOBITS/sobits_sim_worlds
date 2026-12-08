@@ -1,6 +1,6 @@
 """Run xacro on a world or shell file (standard library only): the one place the package expands xacro.
 
-  text = xacro_expand.expand('worlds/shells/rcw2026_arena.world.xacro', {'closed': 'true'})
+  text = xacro_expand.expand('worlds/shells/rcw2026_arena_infra.world.xacro', {'closed': 'true'})
 
 A failure raises RuntimeError with xacro's own message: a world that loaded with its macro-made models silently
 missing (gz sim parses the raw file and skips <xacro:*> elements) is worse than a launch that stops.

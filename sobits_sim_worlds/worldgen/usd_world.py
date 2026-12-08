@@ -1,6 +1,6 @@
 """Isaac Sim world of a layout (ADR 0006): a small USD layer over the exported shell USD (standard library only).
 
-  compose(layout.load('rcw2026_arena'), 'export/usd/shells/rcw2026_arena.usda', 'export/usd/rcw2026_arena.usda')
+  compose(layout.load('rcw2026_arena'), 'export/usd/shells/rcw2026_arena_infra.usda', 'export/usd/rcw2026_arena.usda')
 
 The layer sublayers the shell (walls, floor, doors, lights, physics scene; a shared shell, whose prim is named after
 it, is referenced under the layout name instead) and adds one Xform per layout model that

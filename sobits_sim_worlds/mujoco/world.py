@@ -1,6 +1,6 @@
 """MuJoCo world of a layout (ADR 0006): the exported shell MJCF plus each layout model's exported MJCF at its pose.
 
-  compose(layout.load('rcw2026_arena'), 'export/mjcf/rcw2026_arena/rcw2026_arena.xml')  # the shell's MJCF
+  compose(layout.load('rcw2026_arena'), 'export/mjcf/shells/rcw2026_arena_infra/rcw2026_arena_infra.xml')  # shell MJCF
 
 A static model keeps its bodies fixed (no free joint, like sdf2mjcf exports a static <include>), a dynamic model
 keeps its free joint, or gets one when the model itself is static (its exported inertial is kept). A model's names
