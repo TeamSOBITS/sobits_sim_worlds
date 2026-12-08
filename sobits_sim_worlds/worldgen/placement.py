@@ -1,5 +1,5 @@
-"""Random objects on the furniture of a world: the random: block of a task preset (ADR 0003), expanded into task
-models that stand on furniture surfaces (random_world.launch.py, random_world_manager.py, a world reset, GPSR tasks).
+"""Random objects on the furniture of a world: the random: block of a task (ADR 0003), expanded into task
+models that stand on furniture surfaces (random_world.launch.py, a world reset, GPSR tasks).
 
   random:
     count: 15                # an int, or [lo, hi] drawn per expansion (default 15)
@@ -324,7 +324,7 @@ def expand(block, lay, rng=None, obstacles=(), pose_of=None, names=None):
     """The objects of a random: block on the world layout lay, drawn now: task model entries [{name, uri,
     on_surface: {model, surface}, pose: {x, y, z, yaw}}] (on_surface_entry). rng: default random.Random(seed of the
     block), so a block with a seed gives the same objects every time. obstacles [(x, y, z, radius)] in the world (the
-    fixed models of the preset) block the surfaces they stand near; pose_of(model name) -> the furniture's world
+    fixed models of the task) block the surfaces they stand near; pose_of(model name) -> the furniture's world
     pose dict now (None: the layout's). names: see place()."""
     rng = rng or random.Random(block.get("seed") if isinstance(block, dict) else None)
     areas = random_areas(block, lay, pose_of)
@@ -363,29 +363,29 @@ def _key(key):
 
 
 def task_text(world, models, note=""):
-    """YAML text of a task (ADR 0003) for the world: one preset, default, with the models in order. A model is a task
+    """YAML text of a task (ADR 0003) for the world, with the models in order. A model is a task
     model entry {name, uri, pose, on_surface?, static?, ...}: an object on a surface (expand), a person as a static
     model at a world pose, or any other model a task file holds."""
     lines = ["# Task (ADR 0003): %d model%s in %s.%s" % (len(models), "" if len(models) == 1 else "s", world,
                                                          " " + note if note else ""),
              "# Launch the world with it: ros2 launch sobits_sim_worlds world.launch.py world:=%s task:=<this task>"
              % world,
-             "world: %s" % json.dumps(str(world)), "presets:", "  default:"]
+             "world: %s" % json.dumps(str(world))]
     if not models:
-        lines.append("    models: {}")
+        lines.append("models: {}")
     else:
-        lines.append("    models:")
+        lines.append("models:")
     for m in models:
         spec = {k: v for k, v in m.items() if k != "name"}
-        lines.append("      %s: %s" % (_key(m["name"]), _flow(spec)))
+        lines.append("  %s: %s" % (_key(m["name"]), _flow(spec)))
     return "\n".join(lines) + "\n"
 
 
-def problems():
+def problems(task_dirs=()):
     """What is wrong with the surfaces and the tasks' use of them: [(level, text)]. Every static model a layout
-    places is listed in config/model_surfaces.yaml (with surfaces, or with none); every task of config/tasks whose
-    world is a layout has valid random: blocks and on_surface models that name a model of its world and a surface
-    that model has."""
+    places is listed in config/model_surfaces.yaml (with surfaces, or with none); every task of config/tasks (and of
+    task_dirs, other packages' config/tasks) loads, and one whose world is a layout has a valid random: block and
+    on_surface models that name a model of its world and a surface that model has."""
     from sobits_sim_worlds.scene import spec
     from sobits_sim_worlds.worldgen import layout
 
@@ -396,14 +396,21 @@ def problems():
                 unlisted.add(surfaces.model_key(m["uri"]))
     out += [("error", "model_surfaces: %s is not listed (scripts/measure_models.py surfaces %s --write; "
                       "surfaces: {} if it has none)" % (m, m)) for m in sorted(unlisted)]
-    for path in sorted(spec.TASKS_DIR.glob("*.yaml")):
-        out += [("error", "task %s: %s" % (path.stem, text)) for text in task_problems(spec.load(path))]
+    for folder in (spec.TASKS_DIR,) + tuple(Path(d) for d in task_dirs):
+        for path in sorted(Path(folder).glob("*.yaml")):
+            name = path.stem if Path(folder) == spec.TASKS_DIR else str(path)
+            try:
+                scene = spec.load(path)
+            except (ValueError, OSError) as exc:
+                out.append(("error", "task %s: %s" % (name, exc)))
+                continue
+            out += [("error", "task %s: %s" % (name, text)) for text in task_problems(scene)]
     return out
 
 
 def task_problems(scene):
-    """What is wrong with the random: blocks and on_surface models of a task (texts); nothing for a task whose world
-    is not a layout."""
+    """What is wrong with the random: block and the on_surface models of a task (texts); nothing for a task whose
+    world is not a layout."""
     from sobits_sim_worlds.worldgen import layout
 
     if not scene.world or not layout.exists(scene.world):
@@ -411,21 +418,19 @@ def task_problems(scene):
     lay = layout.load(scene.world)
     models = {m["name"]: m for m in lay.models}
     out = []
-    for preset, data in scene.presets.items():
-        if "random" in data:
-            out += ["preset %s: random: %s" % (preset, p) for p in random_problems(data["random"], lay)]
-        for e in data["models"] + data["pool"]:
-            on = e.get("on")
-            if not on:
-                continue
-            if on["model"] not in models:
-                out.append("preset %s: %s: on_surface: the world %s has no model %r"
-                           % (preset, e["name"], lay.name, on["model"]))
-                continue
-            try:
-                surfaces.surface_name(models[on["model"]]["uri"], on.get("surface") or None)
-            except KeyError as exc:
-                out.append("preset %s: %s: on_surface: %s" % (preset, e["name"], exc.args[0]))
+    if scene.random is not None:
+        out += ["random: %s" % p for p in random_problems(scene.random, lay)]
+    for e in scene.models + scene.pool:
+        on = e.get("on")
+        if not on:
+            continue
+        if on["model"] not in models:
+            out.append("%s: on_surface: the world %s has no model %r" % (e["name"], lay.name, on["model"]))
+            continue
+        try:
+            surfaces.surface_name(models[on["model"]]["uri"], on.get("surface") or None)
+        except KeyError as exc:
+            out.append("%s: on_surface: %s" % (e["name"], exc.args[0]))
     return out
 
 
@@ -438,7 +443,7 @@ def main(argv=None):
                                  "world.launch.py world:=<world> task:=<the task>.")
     ap.add_argument("--world", "--base-world", dest="world", default="",
                     help="world layout (a name of config/worlds, or a file); default: the world of --task")
-    ap.add_argument("--task", default="", help="task with a random: block, <task>[:<preset>] (default: "
+    ap.add_argument("--task", default="", help="task with a random: block (default: "
                     "<world>_random when it exists, else every default surface of the world)")
     ap.add_argument("--output", required=True, help="task file to write (e.g. config/tasks/<name>.yaml)")
     ap.add_argument("--seed", type=int, default=None, help="seed for the same objects again (default: the task's)")
@@ -448,15 +453,15 @@ def main(argv=None):
     if not (args.world or args.task):
         ap.error("give --world or --task")
 
-    scene, preset = spec.random_task(args.task, args.world)
-    models = scene.random_models(preset, count=args.object_count, seed=args.seed, prefix=args.object_prefix)
-    seed = args.seed if args.seed is not None else (scene.presets[preset]["random"] or {}).get("seed")
+    scene = spec.random_task(args.task, args.world)
+    models = scene.random_models(count=args.object_count, seed=args.seed, prefix=args.object_prefix)
+    seed = args.seed if args.seed is not None else (scene.random or {}).get("seed")
     note = "Generated by generate_random_task.py from %s%s." % (
-        ("task %s:%s" % (scene.path.stem, preset)) if scene.path.is_file() else "the default surfaces",
+        ("task %s" % scene.name) if scene.path.is_file() else "the default surfaces",
         "" if seed is None else ", seed %d" % seed)
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(task_text(scene.world_name(), scene.raw_models(preset) + models, note))
+    output.write_text(task_text(scene.world_name(), scene.raw_models() + models, note))
     print("wrote %s (%d models)" % (output, len(models)))
     return 0
 

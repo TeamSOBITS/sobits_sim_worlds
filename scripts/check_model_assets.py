@@ -4,9 +4,10 @@ config/simready_assets.yaml against config/tasks/: every simready:// uri a scene
 config/toxsam_assets.yaml: valid recipes, and every toxsam:// uri a scene uses has a confirmed one (ADR 0005);
 the <inertial> of every dynamic link in models/ (assets.model_inertia); and what the randomizers read:
 config/object_catalog.yaml (every object has a category and a radius, every ycb_* model is listed) and
-config/model_surfaces.yaml (every static model of the world layouts is listed), and the tasks of config/tasks
-on a world layout (valid random: blocks; every on_surface and random: surface names a model of the world and a
-surface that model has).
+config/model_surfaces.yaml (every static model of the world layouts is listed), and the tasks of config/tasks (and
+of each --tasks-dir, e.g. another package's config/tasks): each file is one task (a file with presets: or
+active_preset: is an error), and on a world layout its random: block is valid and every on_surface and random:
+surface names a model of the world and a surface that model has.
 
 Errors (exit 1): a model without an entry, a missing field or a bad value, a public entry whose licence
 is unknown. Unconfirmed entries and entries whose model is not in models/ (not downloaded yet, or
@@ -15,7 +16,7 @@ and an upload makes the Hub match models/). Inertia: a dynamic link without a ma
 no body can have, is an error (scripts/fix_model_inertia.py computes one from the collisions); one off from its
 collision geometry is a warning. Mesh collisions are read with trimesh when it is installed.
 
-  python3 scripts/check_model_assets.py [--publishable]
+  python3 scripts/check_model_assets.py [--publishable] [--tasks-dir <dir>]...
 """
 import argparse
 import importlib.util
@@ -34,6 +35,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--publishable', action='store_true',
                     help='unconfirmed entries and models missing from models/ are errors')
+    ap.add_argument('--tasks-dir', action='append', default=[],
+                    help="another folder of tasks to check too (e.g. a package's config/tasks); repeatable")
     args = ap.parse_args(argv)
     entries = load()
     models = local_models() if layout.MODELS_DIR.is_dir() else list(entries)
@@ -45,7 +48,7 @@ def main(argv=None):
     errors += toxsam_errors
     pending += toxsam_pending
     warnings = []
-    for level, message in catalog.problems() + placement.problems():
+    for level, message in catalog.problems() + placement.problems(args.tasks_dir):
         (errors if level == 'error' else warnings).append(message)
     for sdf in sorted(layout.MODELS_DIR.glob('*/model.sdf')) if layout.MODELS_DIR.is_dir() else []:
         for link, level, message in model_inertia.model_problems(sdf):

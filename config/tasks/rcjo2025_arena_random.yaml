@@ -3,15 +3,13 @@
 # placement_areas of the world layout; without a surfaces list, every surface of the world's furniture is used
 # (worldgen.placement: keys, defaults).
 world: "rcjo2025_arena"
-presets:
-  default:
-    random:
-      count: 15
-      surfaces:
-        - {model: "living_room#long_table", edge_margin: 0.08, categories: [food, snacks, fruits, dishes, cleaning_supplies]}
-        - {model: "living_room#tall_table", edge_margin: 0.05}
-        - {model: "dining_room#dining_table", edge_margin: 0.12}
-        - {model: "living_room#counter", edge_margin: 0.12}
-        - {model: "study_room#shelf", surface: plate1, edge_margin: 0.05}
-        - {model: "study_room#shelf", surface: plate2, edge_margin: 0.05}
-        - {model: "study_room#shelf", surface: plate3, edge_margin: 0.05}
+random:
+  count: 15
+  surfaces:
+    - {model: "living_room#long_table", edge_margin: 0.08, categories: [food, snacks, fruits, dishes, cleaning_supplies]}
+    - {model: "living_room#tall_table", edge_margin: 0.05}
+    - {model: "dining_room#dining_table", edge_margin: 0.12}
+    - {model: "living_room#counter", edge_margin: 0.12}
+    - {model: "study_room#shelf", surface: plate1, edge_margin: 0.05}
+    - {model: "study_room#shelf", surface: plate2, edge_margin: 0.05}
+    - {model: "study_room#shelf", surface: plate3, edge_margin: 0.05}

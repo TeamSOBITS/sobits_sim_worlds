@@ -1,7 +1,5 @@
 # Task (ADR 0003): the objects of rcjo2025_arena. The world layout holds the furniture only; launch the world with
 # task:=rcjo2025_arena_objects to start with these objects (world.launch.py; world_task:= in a robot's sim launch).
 world: "rcjo2025_arena"
-presets:
-  default:
-    models:
-      "bedroom#apple": {uri: "model://ycb_013_apple", pose: {x: -2.0, y: 3.25, z: 1.0, yaw: 0.0}}  # 1 m above the arm chair
+models:
+  "bedroom#apple": {uri: "model://ycb_013_apple", pose: {x: -2.0, y: 3.25, z: 1.0, yaw: 0.0}}  # 1 m above the arm chair

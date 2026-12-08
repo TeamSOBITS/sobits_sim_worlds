@@ -123,7 +123,7 @@ def common_arguments(sim, robot):
         defaults[2] = getattr(robot, 'ROBOT_COORDS_Z', defaults[2])
         args += [
             DeclareLaunchArgument('world_model', default_value=DEFAULT_WORLD, description=WORLD_HELP),
-            DeclareLaunchArgument('world_task', default_value='', description="Task whose objects the world starts with, <task>[:<preset>] (config/tasks/<task>.yaml, or <package>/<task>); empty = furniture only (a world reset spawns its task's objects itself)."),
+            DeclareLaunchArgument('world_task', default_value='', description="Task whose objects the world starts with: config/tasks/<task>.yaml, <package>/<task> (that package's config/tasks) or a task file; empty = furniture only (a world reset spawns its task's objects itself)."),
             DeclareLaunchArgument('world_closed', default_value='false',
                                   description='Closed variant of the arena: 2.5 m walls + ceiling + '
                                               'per-room lights (ignored by worlds without one)'),

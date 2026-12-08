@@ -1,63 +1,26 @@
 #!/usr/bin/env python3
-"""Record what a seeded run of WorldResetter does for each world_reset_*.yaml (no ROS, no simulator).
+"""Record what a seeded run of WorldResetter does for a task (no ROS, no simulator).
 
-The scene dict is built from the YAML the way world_reset_node._load_scene builds it from parameters, then every
-preset is reset N times from one seed; each remove / teleport call is written to <out>/<config>.json. The files
-from sobits_vla_common (before the move) are the baseline the moved randomizer must reproduce exactly.
+Each task is reset N times from one seed (random.seed right before its first reset); each remove / teleport call is
+written to <out>/<task>.json: {task, seed, resets, runs: [{success, placed, calls}]}. A recorded file is the baseline
+the randomizer must keep reproducing exactly (sobits_vla_common test/reset_baseline holds the VLA tasks' ones).
 
-usage: record_reset_baseline.py --resetter sobits_vla_common.world_reset --pythonpath <dir> --configs <yaml>...
-       [--out DIR] [--seed 0] [--resets 20] [--check]   (--check: compare with the files in --out instead of writing)
+usage: record_reset_baseline.py --tasks <task or task file>... [--out DIR] [--seed 0] [--resets 20] [--check]
+       (--check: compare with the files in --out instead of writing)
 """
 import argparse
-import importlib
 import json
 import random
 import sys
 from pathlib import Path
 
-import yaml
-
-POSE_KEYS = ('x', 'y', 'z')
-RPY_KEYS = ('roll', 'pitch', 'yaw')
-FIELDS = POSE_KEYS + RPY_KEYS
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # the sobits_sim_worlds package of this source tree
+from sobits_sim_worlds.randomization.resetter import WorldResetter  # noqa: E402
+from sobits_sim_worlds.scene import spec  # noqa: E402
 
 
-def load_models(block, names):
-    """world_reset_node._load_models: skip a model without x/y/z; randomize needs 2 values."""
-    models = []
-    for name in names or []:
-        spec = block.get(name) or {}
-        pose = spec.get('pose') or {}
-        if any(k not in pose for k in POSE_KEYS):
-            continue
-        entry = {'name': name, 'pose': {k: float(pose.get(k, 0.0)) for k in FIELDS}}
-        randomize = {k: list(v) for k, v in (spec.get('randomize') or {}).items()
-                     if k in FIELDS and len(v) == 2}
-        if randomize:
-            entry['randomize'] = randomize
-        entry['radius'] = float(spec.get('radius', 0.0))
-        if spec.get('uri'):
-            entry['uri'] = str(spec['uri'])
-        models.append(entry)
-    return models
-
-
-def load_scene(path):
-    """world_reset_node._load_scene for a parameter YAML."""
-    doc = yaml.safe_load(Path(path).read_text())
-    params = next(iter(doc.values()))['ros__parameters']['world_reset']
-    scene = {'presets': {}, 'active_preset': str(params.get('active_preset') or '')}
-    for preset in params.get('presets') or []:
-        block = params.get(preset) or {}
-        data = {'models': load_models(block, block.get('models')),
-                'pool': load_models(block, block.get('pool'))}
-        if block.get('pool_count'):
-            data['pool_count'] = list(block['pool_count'])
-        scene['presets'][preset] = data
-    return scene
-
-
-def record(resetter_cls, scene, seed, resets):
+def record(scene, seed, resets, resetter_cls=WorldResetter):
+    """Every set_pose / remove call of `resets` resets of a scene dict (Scene.resetter_scene()), seeded once."""
     calls = []
 
     def set_pose(name, *pose):
@@ -69,39 +32,32 @@ def record(resetter_cls, scene, seed, resets):
         return True
 
     random.seed(seed)
-    out = {}
     resetter = resetter_cls(scene, set_pose, remove_fn=remove)
-    for preset in scene['presets']:
-        runs = []
-        for _ in range(resets):
-            calls.clear()
-            result = resetter.reset(preset)
-            runs.append({'success': result.success, 'placed': result.models_placed, 'calls': list(calls)})
-        out[preset] = runs
-    return out
+    runs = []
+    for _ in range(resets):
+        calls.clear()
+        result = resetter.reset()
+        runs.append({'success': result.success, 'placed': result.models_placed, 'calls': list(calls)})
+    return runs
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('--resetter', default='sobits_vla_common.world_reset',
-                    help='module that defines WorldResetter')
-    ap.add_argument('--pythonpath', action='append', default=[], help='directory to put on sys.path')
-    ap.add_argument('--configs', nargs='+', required=True)
+    ap.add_argument('--tasks', nargs='+', required=True, help='task names, <package>/<task> or task files')
     ap.add_argument('--out', default=str(Path(__file__).resolve().parent / 'data'))
     ap.add_argument('--seed', type=int, default=0)
     ap.add_argument('--resets', type=int, default=20)
     ap.add_argument('--check', action='store_true')
     args = ap.parse_args()
-    sys.path[:0] = args.pythonpath
-    resetter_cls = importlib.import_module(args.resetter).WorldResetter
 
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
     failed = 0
-    for cfg in sorted(args.configs):
-        doc = {'config': Path(cfg).name, 'seed': args.seed, 'resets': args.resets,
-               'presets': record(resetter_cls, load_scene(cfg), args.seed, args.resets)}
-        target = out_dir / (Path(cfg).stem + '.json')
+    for task in args.tasks:
+        scene = spec.load(task)
+        doc = {'task': scene.name, 'seed': args.seed, 'resets': args.resets,
+               'runs': record(scene.resetter_scene(), args.seed, args.resets)}
+        target = out_dir / (scene.name + '.json')
         if args.check:
             same = target.exists() and json.loads(target.read_text()) == doc
             failed += not same

@@ -72,7 +72,7 @@ def test_plan_becomes_a_task(know, tmp_path):
     f = tmp_path / 'gpsr_x.yaml'
     f.write_text(placement.task_text(BASE, models, 'GPSR command: ' + COMMAND))
     task = spec.load(f)
-    assert task.world == BASE and [e.get('static', False) for e in task.presets['default']['models']] == [
+    assert task.world == BASE and [e.get('static', False) for e in task.models] == [
         False, False, True]
     lay = spec.add_to_world(layout.load(BASE), str(f))
     added = {m['name']: m for m in lay.models[-3:]}

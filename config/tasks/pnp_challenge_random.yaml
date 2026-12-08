@@ -3,17 +3,15 @@
 # placement_areas of the world layout; without a surfaces list, every surface of the world's furniture is used
 # (worldgen.placement: keys, defaults).
 world: "pnp_challenge"
-presets:
-  default:
-    random:
-      count: 15
-      surfaces:
-        - {model: "dining#dining_table", edge_margin: 0.12}
-        - {model: "dining#tall_table", edge_margin: 0.05}
-        - {model: "dining#shelf2", surface: top, edge_margin: 0.05}
-        - {model: "dining#shelf2", surface: plate1, edge_margin: 0.05}
-        - {model: "dining#shelf2", surface: plate2, edge_margin: 0.05}
-        - {model: "dining#shelf2", surface: plate3, edge_margin: 0.05}
-        - {model: "dining#bookshelf", surface: slit1, edge_margin: 0.05}
-        - {model: "dining#bookshelf", surface: slit2, edge_margin: 0.05}
-        - {model: "dining#bookshelf", surface: slit3, edge_margin: 0.05}
+random:
+  count: 15
+  surfaces:
+    - {model: "dining#dining_table", edge_margin: 0.12}
+    - {model: "dining#tall_table", edge_margin: 0.05}
+    - {model: "dining#shelf2", surface: top, edge_margin: 0.05}
+    - {model: "dining#shelf2", surface: plate1, edge_margin: 0.05}
+    - {model: "dining#shelf2", surface: plate2, edge_margin: 0.05}
+    - {model: "dining#shelf2", surface: plate3, edge_margin: 0.05}
+    - {model: "dining#bookshelf", surface: slit1, edge_margin: 0.05}
+    - {model: "dining#bookshelf", surface: slit2, edge_margin: 0.05}
+    - {model: "dining#bookshelf", surface: slit3, edge_margin: 0.05}

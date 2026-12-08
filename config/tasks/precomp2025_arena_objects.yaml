@@ -1,12 +1,10 @@
 # Task (ADR 0003): the objects of precomp2025_arena. The world layout holds the furniture only; launch the world with
 # task:=precomp2025_arena_objects to start with these objects (world.launch.py; world_task:= in a robot's sim launch).
 world: "precomp2025_arena"
-presets:
-  default:
-    models:
-      cheez-it: {uri: "model://ycb_001_cheez-it", pose: {x: -4.02, y: 0.28, z: 0.4, yaw: 1.57}}
-      spam: {uri: "model://ycb_005_spam", pose: {x: -1.54, y: 3.52, z: 0.31, yaw: 1.57}}
-      apple: {uri: "model://ycb_013_apple", pose: {x: -3.71, y: 0.39, z: 0.40, yaw: 1.57}}
-      banana: {uri: "model://ycb_011_banana", pose: {x: -1.69, y: 3.52, z: 0.61, yaw: 1.57}}
-      bowl: {uri: "model://ycb_024_bowl", pose: {x: -1.53, y: 3.40, z: 0.91, yaw: 1.57}}
-      mug: {uri: "model://ycb_025_mug", pose: {x: -4.44, y: 0.52, z: 0.40, yaw: 1.57}}
+models:
+  cheez-it: {uri: "model://ycb_001_cheez-it", pose: {x: -4.02, y: 0.28, z: 0.4, yaw: 1.57}}
+  spam: {uri: "model://ycb_005_spam", pose: {x: -1.54, y: 3.52, z: 0.31, yaw: 1.57}}
+  apple: {uri: "model://ycb_013_apple", pose: {x: -3.71, y: 0.39, z: 0.40, yaw: 1.57}}
+  banana: {uri: "model://ycb_011_banana", pose: {x: -1.69, y: 3.52, z: 0.61, yaw: 1.57}}
+  bowl: {uri: "model://ycb_024_bowl", pose: {x: -1.53, y: 3.40, z: 0.91, yaw: 1.57}}
+  mug: {uri: "model://ycb_025_mug", pose: {x: -4.44, y: 0.52, z: 0.40, yaw: 1.57}}

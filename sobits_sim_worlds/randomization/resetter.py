@@ -6,10 +6,10 @@ teleports each listed model via an injected set_pose_fn. Poses carry RPY;
 the quaternion simulators want is derived here. Each pose field may be given a
 randomize [lo, hi] range, sampled per reset.
 
-A preset may also carry a `pool`: candidate models of which `pool_count`
+A task may also carry a `pool`: candidate models of which `pool_count`
 [lo, hi] are drawn per reset and placed like `models`. Undrawn spawned (uri)
-models, and those of other presets, are removed via remove_fn: objects resting
-on the floor cost real-time factor (4 coincident ground planes).
+pool models are removed via remove_fn: objects resting on the floor cost
+real-time factor (4 coincident ground planes).
 
 A model with `on_surface: {model, surface}` gives its pose and randomize ranges from the centre of that furniture surface:
 frame_fn(on) returns the surface's frame {x, y, z, yaw} in the world at this reset, and the drawn pose is turned
@@ -48,7 +48,7 @@ class ResetResult:
 
 class WorldResetter:
     """
-    Applies a scene preset's model poses via an injected teleport function.
+    Applies a task's model poses via an injected teleport function.
 
     ``set_pose_fn`` is injected so randomization.scene_reset can place through SceneClient and tests can pass a
     recording stub instead.
@@ -70,36 +70,23 @@ class WorldResetter:
         self._logger = logger
         self._max_tries = max(1, int(max_placement_tries))
 
-    def reset(self, preset: str = '') -> ResetResult:
+    def reset(self) -> ResetResult:
         """
-        Apply the given preset's model poses (or the scene's active preset).
-
-        An empty ``preset`` falls back to the scene's ``active_preset``, then
-        to 'default'. Callers that do not set the field therefore follow the
-        config rather than being pinned to 'default'.
+        Apply the task's model poses (scene dict: {task, models, pool[, pool_count]}).
 
         Every listed model is teleported with both position and orientation.
-        Returns a ResetResult; never raises on a bad preset, a missing model
-        field, or a per-model teleport failure.
+        Returns a ResetResult; never raises on a missing model field or a
+        per-model teleport failure.
         """
-        presets = self._scene.get('presets')
-        if not isinstance(presets, dict) or not presets:
-            return ResetResult(False, 'Scene has no presets defined.')
-
-        preset_name = preset or self._scene.get('active_preset') or 'default'
-        preset_data = presets.get(preset_name)
-        if preset_data is None:
-            return ResetResult(
-                False, 'Unknown preset {!r}.'.format(preset_name)
-            )
-
-        models = preset_data.get('models') if isinstance(preset_data, dict) else None
+        data = self._scene if isinstance(self._scene, dict) else {}
+        task = data.get('task') or 'task'
+        models = data.get('models')
         if not isinstance(models, list):
             return ResetResult(
-                False, 'Preset {!r} has no model list.'.format(preset_name)
+                False, 'Task {!r} has no model list.'.format(task)
             )
 
-        drawn, to_remove = self._draw_pool(preset_name, preset_data)
+        drawn, to_remove = self._draw_pool(data)
 
         # Sample every pose first so overlaps can be rejected before anything
         # is teleported -- a mid-list clash would otherwise need a rollback.
@@ -151,8 +138,8 @@ class WorldResetter:
                 'Failed to reset: {}'.format(', '.join(failed_names)),
                 models_reset=reset_names, models_placed=placed_names,
             )
-        msg = 'Reset {} model(s) in preset {!r}.'.format(len(reset_names), preset_name)
-        if preset_data.get('pool'):
+        msg = 'Reset {} model(s) of task {!r}.'.format(len(reset_names), task)
+        if data.get('pool'):
             msg += ' Placed: {}.'.format(', '.join(placed_names))
         return ResetResult(
             True, msg, models_reset=reset_names, models_placed=placed_names,
@@ -168,30 +155,27 @@ class WorldResetter:
             except Exception as exc:
                 self._warn('remove_fn raised for {!r}: {}'.format(name, exc))
 
-    def _draw_pool(self, preset_name: str, preset_data: Dict[str, Any]) -> tuple:
+    def _draw_pool(self, data: Dict[str, Any]) -> tuple:
         """
-        Draw pool_count [lo, hi] models from the preset's pool.
+        Draw pool_count [lo, hi] models from the task's pool.
 
-        Returns (drawn entries, names to remove): undrawn pool models and other
-        presets' models, both only when spawned from a uri (else not respawnable).
+        Returns (drawn entries, names to remove): the undrawn pool models, only
+        when spawned from a uri (else not respawnable).
         """
-        pool = [e for e in preset_data.get('pool') or []
+        pool = [e for e in data.get('pool') or []
                 if isinstance(e, dict) and 'name' in e and 'pose' in e]
         drawn = pool
-        if pool and preset_data.get('pool_count'):
-            lo, hi = sorted(int(b) for b in preset_data['pool_count'])
+        if pool and data.get('pool_count'):
+            lo, hi = sorted(int(b) for b in data['pool_count'])
             count = random.randint(max(0, lo), min(len(pool), hi))
             drawn = random.sample(pool, count)
-        keep = {e.get('name') for e in list(preset_data.get('models') or []) + drawn
+        keep = {e.get('name') for e in list(data.get('models') or []) + drawn
                 if isinstance(e, dict)}
         to_remove: List[str] = []
-        for other in self._scene['presets'].values():
-            if not isinstance(other, dict):
-                continue
-            for e in list(other.get('models') or []) + list(other.get('pool') or []):
-                if (isinstance(e, dict) and e.get('uri') and e.get('name') not in keep
-                        and e['name'] not in to_remove):
-                    to_remove.append(e['name'])
+        for e in list(data.get('models') or []) + list(data.get('pool') or []):
+            if (isinstance(e, dict) and e.get('uri') and e.get('name') not in keep
+                    and e['name'] not in to_remove):
+                to_remove.append(e['name'])
         return drawn, to_remove
 
     @staticmethod

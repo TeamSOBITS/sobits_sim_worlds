@@ -1,4 +1,4 @@
-"""scene.spec (ADR 0003): loading a scene file into WorldResetter's scene dict, uris, model poses.
+"""scene.spec (ADR 0003): loading a task file (one task per file) into WorldResetter's scene dict, uris, model poses.
 
   python3 -m pytest test/test_scene_spec.py
 """
@@ -17,28 +17,44 @@ def test_load(tmp_path):
     f = tmp_path / 'demo.yaml'
     f.write_text('''
 world: arena
-presets:
-  default:
-    models:
-      robot: {pose: {x: 1, y: 2, z: 0, yaw: 1.5}}
-      box: {uri: model://box, radius: 0.1, pose: {x: 0, y: 0, z: 0.4}, randomize: {x: [-1, 1], bad: [0, 1]}}
-      no_pose: {pose: {x: 1}}
-    pool: {cup: {uri: cups/cup.usda, pose: {x: 2, y: 0, z: 0}}}
-    pool_count: [0, 1]
-    reference: {logger_only: {pose: {x: 0, y: 0, z: 0.7}}}
+models:
+  robot: {pose: {x: 1, y: 2, z: 0, yaw: 1.5}}
+  box: {uri: model://box, radius: 0.1, pose: {x: 0, y: 0, z: 0.4}, randomize: {x: [-1, 1], bad: [0, 1]}}
+  no_pose: {pose: {x: 1}}
+pool: {cup: {uri: cups/cup.usda, pose: {x: 2, y: 0, z: 0}}}
+pool_count: [0, 1]
+reference: {logger_only: {pose: {x: 0, y: 0, z: 0.7}}}
 ''')
     scene = spec.load(f)
-    assert spec.resolve(str(f)) == f and scene.world == 'arena' and scene.active_preset == ''
-    d = scene.presets['default']
-    assert [e['name'] for e in d['models']] == ['robot', 'box'] and d['pool_count'] == [0, 1]
-    assert d['models'][0] == {'name': 'robot', 'radius': 0.0,
-                              'pose': {'x': 1.0, 'y': 2.0, 'z': 0.0, 'roll': 0.0, 'pitch': 0.0, 'yaw': 1.5}}
-    assert d['models'][1]['randomize'] == {'x': [-1, 1]}
+    assert spec.resolve(str(f)) == f and scene.world == 'arena' and scene.name == 'demo' and scene.random is None
+    assert [e['name'] for e in scene.models] == ['robot', 'box'] and scene.pool_count == [0, 1]
+    assert scene.models[0] == {'name': 'robot', 'radius': 0.0,
+                               'pose': {'x': 1.0, 'y': 2.0, 'z': 0.0, 'roll': 0.0, 'pitch': 0.0, 'yaw': 1.5}}
+    assert scene.models[1]['randomize'] == {'x': [-1, 1]}
+    assert scene.resetter_scene() == {'task': 'demo', 'models': scene.models, 'pool': scene.pool,
+                                      'pool_count': [0, 1]}
     assert scene.uris() == {'box': 'model://box', 'cup': 'cups/cup.usda'}
-    assert scene.model_pose('default', 'cup')['x'] == 2.0 and scene.model_pose('default', 'logger_only')['z'] == 0.7
-    assert scene.model_pose('default', 'nothing') is None
+    assert scene.model_pose('cup')['x'] == 2.0 and scene.model_pose('logger_only')['z'] == 0.7
+    assert scene.model_pose('nothing') is None
     with pytest.raises(FileNotFoundError):
         spec.resolve('no_such_scene')
+
+
+@pytest.mark.parametrize('old', ['presets:\n  default:\n    models: {}\n', 'active_preset: a\nmodels: {}\n'])
+def test_a_file_with_presets_is_refused(tmp_path, old):
+    """One task per file: the old presets: / active_preset: format is an error that says how to fix it."""
+    f = tmp_path / 'old.yaml'
+    f.write_text('world: arena\n' + old)
+    with pytest.raises(ValueError, match='split it into one file per task'):
+        spec.load(f)
+
+
+def test_every_task_loads():
+    """config/tasks holds world-related tasks only, each one task (the VLA tasks are sobits_vla_common's)."""
+    names = sorted(p.stem for p in spec.TASKS_DIR.glob('*.yaml'))
+    assert names and all(n.endswith(('_objects', '_random')) or n in ('simready_demo', 'toxsam_demo') for n in names)
+    for name in names:
+        spec.load(name)
 
 
 class FakeClient:
@@ -75,26 +91,27 @@ class Node:
 
 
 SCENE = """
-active_preset: a
-presets:
-  a: {models: {robot: {pose: {x: 0, y: 0, z: 0}}, box: {uri: model://box, pose: {x: 1, y: 0, z: 0}}}}
-  b: {models: {robot: {pose: {x: 2, y: 0, z: 0}}}}
+models: {robot: {pose: {x: 0, y: 0, z: 0}}, box: {uri: model://box, pose: {x: 1, y: 0, z: 0}}}
 """
 
 
 def test_scene_resetter(tmp_path):
-    """A uri model is spawned once, then teleported; switching preset removes it, and the next use spawns again."""
+    """A uri model is spawned once, then teleported; clear removes it (not the robot), and the next reset spawns it
+    again."""
     pytest.importorskip('simulation_interfaces')
     from sobits_sim_worlds.randomization.scene_reset import SceneResetter
     f = tmp_path / 's.yaml'
     f.write_text(SCENE)
     client = FakeClient()
     r = SceneResetter(Node(), 'gz', spec.load(f), client=client)
-    assert client.registered == {'box': 'model://box'} and r.effective_preset() == 'a'
-    assert r.reset().success and r.reset('a').success and r.reset('b').success and r.reset('a').success
+    assert client.registered == {'box': 'model://box'}
+    assert r.reset().success and r.reset().success
+    cleared = r.clear()
+    assert cleared.success and cleared.models_reset == ['box']
+    assert r.reset().success
     assert client.calls == [('set_pose', 'robot'), ('spawn', 'box', 'model://box'),
                             ('set_pose', 'robot'), ('set_pose', 'box'),
-                            ('remove', 'box'), ('set_pose', 'robot'),
+                            ('remove', 'box'),
                             ('set_pose', 'robot'), ('spawn', 'box', 'model://box')]
 
 
@@ -102,8 +119,8 @@ def test_random_objects_are_a_tasks():
     """Where random objects go is a task's random: block (config/tasks/<world>_random.yaml), not the world's."""
     from sobits_sim_worlds.worldgen import layout
     scene = spec.load('rcjo2025_arena_random')
-    assert scene.world == 'rcjo2025_arena' and scene.presets['default']['random']['count'] == 15
-    assert scene.uris() == {} and scene.model_pose('default', 'random_01') is None
+    assert scene.world == 'rcjo2025_arena' and scene.random['count'] == 15
+    assert scene.uris() == {} and scene.model_pose('random_01') is None
     lay = spec.add_to_world(layout.load('rcjo2025_arena'), 'rcjo2025_arena_random')  # drawn once for a launch
     added = [m for m in lay.models if m['name'].startswith('random_')]
     assert len(added) == 15 and not any(m['static'] for m in added)
@@ -135,25 +152,21 @@ def test_worlds_hold_furniture_and_tasks_the_objects():
     mug = next(m for m in lay.models if m['name'] == 'mug')
     assert mug['uri'] == 'model://ycb_025_mug' and not mug['static'] and mug['pose']['z'] == 0.40
     assert '<name>mug</name>' in layout.compose_sdf(lay)
-    n = len(layout.load('rcw2026_arena').models)
-    with_can = spec.add_to_world(layout.load('rcw2026_arena'), 'sobit_home:can_on_table')
-    assert [m['name'] for m in with_can.models[n:]] == ['tomato_soup_can']
-    assert len(spec.add_to_world(with_can, 'sobit_home:can_on_table').models) == n + 1  # a name is added once
-    with pytest.raises(KeyError, match='nope'):
-        spec.add_to_world(layout.load('rcw2026_arena'), 'sobit_home:nope')
+    n = len(layout.load('precomp2025_arena').models)
+    assert len(spec.add_to_world(lay, 'precomp2025_arena_objects').models) == n + 6  # a name is added once
+    with pytest.raises(FileNotFoundError, match='nope'):
+        spec.add_to_world(layout.load('rcw2026_arena'), 'nope')
 
 
 ON_TASK = '''
 world: rcjo2026_arena
-presets:
-  default:
-    models:
-      apple:
-        uri: "model://ycb_013_apple"
-        on_surface: {model: long_table, surface: top}
-        pose: {x: 0.2, y: 0.1, z: 0.005}
-        randomize: {x: [-0.05, 0.05]}
-      free: {uri: "model://ycb_014_lemon", pose: {x: 1.0, y: 1.0, z: 0.0}}
+models:
+  apple:
+    uri: "model://ycb_013_apple"
+    on_surface: {model: long_table, surface: top}
+    pose: {x: 0.2, y: 0.1, z: 0.005}
+    randomize: {x: [-0.05, 0.05]}
+  free: {uri: "model://ycb_014_lemon", pose: {x: 1.0, y: 1.0, z: 0.0}}
 '''
 
 
@@ -177,8 +190,8 @@ def test_a_model_on_a_surface_follows_its_furniture(tmp_path):
     assert apple['pose']['x'] == pytest.approx(top['x'] + c * 0.2 - s * 0.1)
     assert apple['pose']['y'] == pytest.approx(top['y'] + s * 0.2 + c * 0.1)
     assert apple['pose']['z'] == pytest.approx(top['z'] + 0.005)
-    assert scene.model_pose('default', 'apple') == apple['pose']
-    assert scene.model_pose('default', 'free')['x'] == 1.0  # no on_surface: a world pose
+    assert scene.model_pose('apple') == apple['pose']
+    assert scene.model_pose('free')['x'] == 1.0  # no on_surface: a world pose
 
     # a reset asks where the furniture is now: moved 1 m and turned a quarter, the apple goes with it
     live = (table['pose']['x'] + 1.0, table['pose']['y'], 0.0) + quat_from_rpy(0, 0, table['pose'].get('yaw', 0.0) + math.pi / 2)
@@ -202,31 +215,31 @@ def test_a_model_on_a_surface_follows_its_furniture(tmp_path):
 
 RANDOM_SCENE = """
 world: rcjo2025_arena
-presets:
-  shuffled:
-    models: {robot: {pose: {x: 0, y: 0, z: 0}}}
-    random: {count: 4, surfaces: [{model: "living_room#long_table"}, {model: "dining_room#dining_table"}]}
-  seeded:
-    random: {count: 3, seed: 5, prefix: seeded}
-  plain:
-    models: {robot: {pose: {x: 1, y: 0, z: 0}}}
+models: {robot: {pose: {x: 0, y: 0, z: 0}}}
+random: {count: 4, surfaces: [{model: "living_room#long_table"}, {model: "dining_room#dining_table"}]}
+"""
+SEEDED_SCENE = """
+world: rcjo2025_arena
+random: {count: 3, seed: 5, prefix: seeded}
 """
 
 
 def test_a_reset_draws_new_random_objects(tmp_path):
-    """Each reset of a preset with random: draws a new set (the same set with a seed); the previous random objects
-    are removed when they are not drawn again, or respawned under another uri."""
+    """Each reset of a task with random: draws a new set (the same set with a seed); the previous random objects
+    are removed when they are not drawn again, or respawned under another uri; clear removes them all."""
     pytest.importorskip('simulation_interfaces')
     from sobits_sim_worlds.randomization.scene_reset import SceneResetter
     f = tmp_path / 'r.yaml'
     f.write_text(RANDOM_SCENE)
+    seeded_f = tmp_path / 'seeded.yaml'
+    seeded_f.write_text(SEEDED_SCENE)
     client = FakeClient()
     r = SceneResetter(Node(), 'gz', spec.load(f), client=client)
     def objects(prefix='random'):
         return {n: p for n, p in client.poses.items() if n.startswith(prefix + '_')}
 
     client.poses['random_ycb_013_apple_9'] = ('model://ycb_013_apple', None)  # left by a launch with task:=
-    result = r.reset('shuffled')
+    result = r.reset()
     first = objects()
     assert result.success and result.models_placed == ['robot'] + list(first) and len(first) == 4
     assert ('remove', 'random_ycb_013_apple_9') in client.calls  # what was there and is not drawn goes
@@ -238,7 +251,7 @@ def test_a_reset_draws_new_random_objects(tmp_path):
     assert all(pose[2] > 0.3 for _, pose in first.values())  # on the tables, not on the floor
 
     client.calls.clear()
-    assert r.reset('shuffled').success
+    assert r.reset().success
     second = objects()
     assert second != first and len(second) == 4  # a new set
     for n in set(first) | set(second):  # drawn again: moved; not drawn again: removed; new: spawned
@@ -248,29 +261,33 @@ def test_a_reset_draws_new_random_objects(tmp_path):
         assert mine == want
 
     client.calls.clear()
-    assert r.reset('seeded').success
-    assert sorted(c for c in client.calls if c[0] == 'remove') == sorted(('remove', n) for n in second)
+    cleared = r.clear()  # the random objects go, the robot (no uri) stays
+    assert cleared.success and sorted(cleared.models_reset) == sorted(second)
+    assert sorted(client.calls) == sorted(('remove', n) for n in second) and objects() == {}
+    client.calls.clear()
+    assert r.reset().success and len(objects()) == 4  # and a reset draws again
+    assert [c[0] for c in client.calls if c[1] != 'robot'] == ['spawn'] * 4
+
+    client = FakeClient()
+    r = SceneResetter(Node(), 'gz', spec.load(seeded_f), client=client)
+    assert r.reset().success
     seeded = objects('seeded')
     assert len(seeded) == 3
     client.calls.clear()
-    assert r.reset('seeded').success
+    assert r.reset().success
     assert client.calls == [('set_pose', n) for n in seeded]  # the same set: only moved, to the same poses
     assert objects('seeded') == seeded
-
-    client.calls.clear()
-    assert r.reset('plain').success
-    assert client.calls == [('remove', n) for n in seeded] + [('set_pose', 'robot')]
 
     # MuJoCo: no object can be added to a running scene; a reset re-draws among those compiled into it
     client = FakeClient()
     r = SceneResetter(Node(), 'mujoco', spec.load(f), client=client)
-    assert not r.reset('shuffled').success  # none compiled in: says how to launch
+    assert not r.reset().success  # none compiled in: says how to launch
     compiled = ['random_ycb_013_apple_1', 'random_ycb_025_mug_1', 'random_ycb_011_banana_1']
     for n in compiled:
         client.poses[n] = (None, None)
     for _ in range(4):
         client.calls.clear()
-        assert r.reset('shuffled').success
+        assert r.reset().success
         placed = {c[1] for c in client.calls if c[0] in ('spawn', 'set_pose')} - {'robot'}
         assert placed and placed <= set(compiled)
         client.poses.update({n: (None, None) for n in compiled})  # MuJoCo parks: the bodies stay in the scene
@@ -281,10 +298,9 @@ def test_a_static_model_is_spawned_static_in_gazebo(tmp_path):
     pytest.importorskip('geometry_msgs')
     from sobits_sim_worlds.randomization.scene_reset import SceneResetter
     f = tmp_path / 's.yaml'
-    f.write_text('presets:\n  default:\n    models: {person: {uri: "model://person_sitting", static: true, '
-                 'pose: {x: 1, y: 0, z: 0}}}\n')
+    f.write_text('models: {person: {uri: "model://person_sitting", static: true, pose: {x: 1, y: 0, z: 0}}}\n')
     scene = spec.load(f)
-    assert scene.presets['default']['models'][0]['static'] is True
+    assert scene.models[0]['static'] is True
     client = FakeClient()
     assert SceneResetter(Node(), 'gz', scene, client=client).reset().success
     assert '<static>true</static>' in client.sdf['person'].replace(' ', '')

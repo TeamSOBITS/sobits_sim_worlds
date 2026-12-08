@@ -1,33 +1,32 @@
 """Task spec (ADR 0003, "scene" in the code): one plain YAML file per task in config/tasks/ -- the objects an
-experiment places and re-draws per reset in a world. No ROS imports.
+experiment places and re-draws per reset in a world. One file is one task: a task that differs (other objects, other
+poses, another world) is another file. No ROS imports.
 
-  world: rcw2026_arena          # Gazebo world name
-  active_preset: pickup_block   # preset of a reset that names none (else 'default')
-  presets:
-    <preset>:
-      models: {<name>: {pose: {x, y, z[, roll, pitch, yaw]}, randomize: {<field>: [lo, hi]}, radius: m, uri: ...,
-                        on_surface: {model: <furniture of the world>, surface: <its surface, default top>}}}
+  world: rcw2026_arena          # world layout the objects stand in
+  models: {<name>: {pose: {x, y, z[, roll, pitch, yaw]}, randomize: {<field>: [lo, hi]}, radius: m, uri: ...,
+                    on_surface: {model: <furniture of the world>, surface: <its surface, default top>}}}
                                 # on_surface: pose and randomize are measured from the centre of that surface (x / y along
                                 # the furniture's axes, z above the surface), so the object follows the furniture;
                                 # without it the pose is a world pose
                                 # radius is optional: left out, the uri's one in config/object_catalog.yaml, else 0
                                 # static: true -- placed as a static model (a person of a GPSR task)
-      pool: {<name>: {...}}     # candidates, same blocks as models
-      pool_count: [lo, hi]      # drawn from pool per reset
-      random: {count: 15, seed: 3, surfaces: [{model: <furniture>, surface: top}, ...]}
+  pool: {<name>: {...}}         # candidates, same blocks as models
+  pool_count: [lo, hi]          # drawn from pool per reset
+  random: {count: 15, seed: 3, surfaces: [{model: <furniture>, surface: top}, ...]}
                                 # random objects of config/object_catalog.yaml on furniture surfaces, drawn anew per
                                 # reset and per launch (worldgen.placement: every key there; without surfaces, every
                                 # surface of the world's furniture but seats, beds and the like)
-      reference: {<name>: {pose: ...}}   # poses known but never placed (e.g. the robot, for a logger baseline)
+  reference: {<name>: {pose: ...}}   # poses known but never placed (e.g. the robot, for a logger baseline)
 
-  scene = load('sobit_home')            # config/tasks/sobit_home.yaml, or a path
-  scene = load('sobits_vla_common/x')   # <ament share of sobits_vla_common>/config/tasks/x.yaml (another package's tasks)
-  WorldResetter(scene.resetter_scene(), set_pose_fn); scene.uris(); scene.model_pose('can_on_shelf', 'sobit_home')
+  scene = load('rcjo2025_arena_objects')          # config/tasks/rcjo2025_arena_objects.yaml, or a path
+  scene = load('sobits_vla_common/x')             # <ament share of sobits_vla_common>/config/tasks/x.yaml
+  WorldResetter(scene.resetter_scene(), set_pose_fn); scene.uris(); scene.model_pose('sobit_home')
 
-A world layout (config/worlds) holds the furniture only; the objects are a task's, random ones included. A model with
-a uri is spawned by the first reset, or is there from the start when the world is launched with
-task:=<task>[:<preset>] (add_to_world). random_models() draws a preset's random objects as task models standing on
-a surface (on_surface); random_task() finds the random: block a random world uses.
+A file with the old presets: / active_preset: keys is refused (load raises ValueError): split it into one file per
+task. A world layout (config/worlds) holds the furniture only; the objects are a task's, random ones included. A
+model with a uri is spawned by the first reset, or is there from the start when the world is launched with
+task:=<task> (add_to_world). random_models() draws the random: block as task models standing on a surface
+(on_surface); random_task() finds the task whose random: block a random world uses.
 
 A model without x / y / z is skipped (warned), as world_reset_node did with the old parameter files.
 """
@@ -45,6 +44,9 @@ BUILT_IN = Path('<built-in random task>')
 
 TASKS_DIR = PKG / 'config' / 'tasks'
 
+KEYS = ('world', 'models', 'pool', 'pool_count', 'random', 'reference')
+REMOVED_KEYS = ('presets', 'active_preset')
+
 _log = logging.getLogger(__name__)
 
 
@@ -52,31 +54,34 @@ _log = logging.getLogger(__name__)
 class Scene:
     path: Path
     world: str = ''
-    active_preset: str = ''
-    presets: dict = field(default_factory=dict)   # name -> {'models': [entry], 'pool': [entry][, 'pool_count'][, 'random']}
-    reference: dict = field(default_factory=dict)  # preset -> {name: pose dict}, never placed
+    models: list = field(default_factory=list)     # resetter entries [{name, pose[, randomize, radius, uri, on, static]}]
+    pool: list = field(default_factory=list)       # same entries, pool_count of them drawn per reset
+    pool_count: list = None                        # [lo, hi], or None: the whole pool
+    random: dict = None                            # the random: block ({} = every default surface), None: none
+    reference: dict = field(default_factory=dict)  # name -> pose dict, never placed
     _layout: object = field(default=None, repr=False, compare=False)
 
+    @property
+    def name(self):
+        return self.path.stem
+
     def resetter_scene(self):
-        """The scene dict randomization.resetter.WorldResetter walks."""
-        return {'presets': self.presets, 'active_preset': self.active_preset}
+        """The scene dict randomization.resetter.WorldResetter walks: {task, models, pool[, pool_count]}."""
+        out = {'task': self.name, 'models': self.models, 'pool': self.pool}
+        if self.pool_count:
+            out['pool_count'] = list(self.pool_count)
+        return out
 
     def uris(self):
-        """name -> uri of every model with one (the first uri wins when presets disagree)."""
-        out = {}
-        for data in self.presets.values():
-            for e in data['models'] + data['pool']:
-                if 'uri' in e:
-                    if out.setdefault(e['name'], e['uri']) != e['uri']:
-                        _log.warning('model %r has two uris; keeping %r', e['name'], out[e['name']])
-        return out
+        """name -> uri of every model with one."""
+        return {e['name']: e['uri'] for e in self.models + self.pool if 'uri' in e}
 
     def layout(self):
         """The world layout of the task's world (loaded once)."""
         if self._layout is None:
             from sobits_sim_worlds.worldgen import layout
             if not self.world:
-                raise KeyError('task %s names no world (needed for a model with on_surface:)' % self.path.stem)
+                raise KeyError('task %s names no world (needed for a model with on_surface:)' % self.name)
             self._layout = layout.load(self.world)
         return self._layout
 
@@ -105,42 +110,32 @@ class Scene:
             return self.world
         return path.stem if layout.exists(path.stem) and layout.resolve(path.stem) == path else self.world
 
-    def preset_name(self, preset=''):
-        """preset, else active_preset, else 'default'; KeyError when the task has no such preset."""
-        preset = preset or self.active_preset or 'default'
-        if preset not in self.presets:
-            raise KeyError('task %s has no preset %r (it has: %s)' % (self.path.stem, preset, ', '.join(self.presets)))
-        return preset
-
-    def raw_models(self, preset=''):
-        """The models block of a preset as the file writes it: [{name, uri, pose, ...}] ([] for the built-in
-        defaults of random_task)."""
+    def raw_models(self):
+        """The models block as the file writes it: [{name, uri, pose, ...}] ([] for the built-in defaults of
+        random_task)."""
         if not self.path.is_file():
             return []
-        doc = yaml.safe_load(self.path.read_text()) or {}
-        block = ((doc.get('presets') or {}).get(self.preset_name(preset)) or {}).get('models') or {}
+        block = (yaml.safe_load(self.path.read_text()) or {}).get('models') or {}
         return [dict(spec or {}, name=str(name)) for name, spec in block.items()]
 
-    def random_models(self, preset='', lay=None, live_fn=None, count=None, seed=None, prefix=None, rng=None,
-                      names=None):
-        """The random objects of a preset's random: block, drawn now (worldgen.placement.expand): task model entries
-        [{name, uri, on_surface: {model, surface}, pose: {x, y, z, yaw}}]; [] for a preset without one. count / seed
-        / prefix override the block's; without a seed (and rng) every call draws another set. The preset's models
+    def random_models(self, lay=None, live_fn=None, count=None, seed=None, prefix=None, rng=None, names=None):
+        """The random objects of the random: block, drawn now (worldgen.placement.expand): task model entries
+        [{name, uri, on_surface: {model, surface}, pose: {x, y, z, yaw}}]; [] for a task without one. count / seed
+        / prefix override the block's; without a seed (and rng) every call draws another set. The task's models
         are obstacles at their nominal world poses. live_fn(model) -> (x, y, z, qx, qy, qz, qw) of a furniture model
         in the simulator now, or None for its pose in lay (default: the task's world layout). names {uri: [entity
         names]} limits the draw to entities that exist (placement.place)."""
         from sobits_sim_worlds.worldgen import placement
-        data = self.presets[self.preset_name(preset)]
-        if 'random' not in data:
+        if self.random is None:
             return []
-        block = dict(data['random']) if isinstance(data['random'], dict) else data['random']
+        block = dict(self.random) if isinstance(self.random, dict) else self.random
         for key, value in (('count', count), ('seed', seed), ('prefix', prefix)):
             if value is not None and isinstance(block, dict):
                 block[key] = value
         lay = lay or self.layout()
         live_fn = live_fn or (lambda model: None)
         obstacles = []
-        for e in data['models']:
+        for e in self.models:
             try:
                 p = in_frame(self.frame(e['on'], lay, live_fn(e['on']['model'])), e['pose']) if e.get('on') else e['pose']
             except KeyError:  # furniture the world does not have: that model is not placed either
@@ -148,48 +143,40 @@ class Scene:
             obstacles.append((p['x'], p['y'], p['z'], e.get('radius', 0.0)))
         return placement.expand(block, lay, rng, obstacles, lambda model: _live_pose(live_fn(model)), names)
 
-    def random_entries(self, preset='', lay=None, live_fn=None, **kwargs):
+    def random_entries(self, lay=None, live_fn=None, **kwargs):
         """random_models as resetter entries (as load() makes them from a file: radius from the catalogue)."""
-        preset = self.preset_name(preset)
-        return _entries(preset, {e['name']: e for e in self.random_models(preset, lay, live_fn, **kwargs)})
+        return _entries(self.name, {e['name']: e for e in self.random_models(lay, live_fn, **kwargs)})
 
-    def model_pose(self, preset, name):
-        """Nominal world pose dict of a model (models, pool or reference) in a preset, None when absent."""
-        data = self.presets.get(preset) or {}
-        found = next((self.world_pose(e) for e in data.get('models', []) + data.get('pool', [])
-                      if e['name'] == name), None)
-        return found if found is not None else (self.reference.get(preset) or {}).get(name)
+    def model_pose(self, name):
+        """Nominal world pose dict of a model (models, pool or reference), None when absent."""
+        found = next((self.world_pose(e) for e in self.models + self.pool if e['name'] == name), None)
+        return found if found is not None else self.reference.get(name)
 
-
-    def layout_models(self, preset='', lay=None):
-        """The models of a preset ('' = active_preset, else 'default') a world can include (a uri with a scheme:
-        model://, primitive://, simready://, ...), as world layout models at their nominal poses (an on_surface is that
-        of lay, default the task's world), free to move unless static: true. A random: block is drawn once (its seed,
-        else anew) and its objects are added."""
-        preset = self.preset_name(preset)
-        lay = lay or self.layout() if 'random' in self.presets[preset] else lay
-        entries = self.presets[preset]['models'] + self.random_entries(preset, lay)
+    def layout_models(self, lay=None):
+        """The models a world can include (a uri with a scheme: model://, primitive://, simready://, ...), as world
+        layout models at their nominal poses (an on_surface is that of lay, default the task's world), free to move
+        unless static: true. A random: block is drawn once (its seed, else anew) and its objects are added."""
+        lay = lay or self.layout() if self.random is not None else lay
+        entries = self.models + self.random_entries(lay)
         return [{'name': e['name'], 'uri': e['uri'], 'pose': self.world_pose(e, lay), 'static': bool(e.get('static'))}
                 for e in entries if '://' in e.get('uri', '')]
 
 
 def add_to_world(lay, task):
-    """Add the objects of a task to a world layout (in memory): task is <task>[:<preset>], a task as load() takes
-    it. A world holds the furniture and a task the objects; a launch with task:= starts with both, the objects at
-    their nominal poses (a reset then moves them). A name the world already has stays the world's."""
+    """Add the objects of a task to a world layout (in memory): task is a task as load() takes it. A world holds the
+    furniture and a task the objects; a launch with task:= starts with both, the objects at their nominal poses (a
+    reset then moves them). A name the world already has stays the world's."""
     if not task:
         return lay
-    name, _, preset = str(task).partition(':')
     have = {m['name'] for m in lay.models}
-    lay.models = lay.models + [m for m in load(name).layout_models(preset, lay) if m['name'] not in have]
+    lay.models = lay.models + [m for m in load(task).layout_models(lay) if m['name'] not in have]
     return lay
 
 
 def random_task(task='', world=''):
-    """(Scene, preset) whose random: block makes the random objects of a world: task <task>[:<preset>] (a preset
-    with a random: block), else <world>_random of config/tasks when it exists, else the built-in defaults (random: {}:
-    every default surface of the world's furniture, placement.default_surfaces). A world given with a task must be
-    the task's."""
+    """The task whose random: block makes the random objects of a world: task (a task with a random: block), else
+    <world>_random of config/tasks when it exists, else the built-in defaults (random: {}: every default surface of
+    the world's furniture, placement.default_surfaces). A world given with a task must be the task's."""
     from sobits_sim_worlds.worldgen import layout
     if not task and world and (TASKS_DIR / (layout.resolve(world).stem + '_random.yaml')).is_file():
         task = layout.resolve(world).stem + '_random'
@@ -197,15 +184,13 @@ def random_task(task='', world=''):
         if not world:
             raise ValueError('random objects need a world or a task')
         layout.resolve(world)  # an unknown world fails here
-        return Scene(BUILT_IN, str(world), '', {'default': {'models': [], 'pool': [], 'random': {}}}), 'default'
-    name, _, preset = str(task).partition(':')
-    scene = load(name)
-    preset = scene.preset_name(preset)
-    if 'random' not in scene.presets[preset]:
-        raise ValueError('task %s, preset %s, has no random: block' % (scene.path.stem, preset))
+        return Scene(BUILT_IN, str(world), random={})
+    scene = load(task)
+    if scene.random is None:
+        raise ValueError('task %s has no random: block' % scene.name)
     if world and layout.resolve(world) != layout.resolve(scene.world):
-        raise ValueError('task %s is for the world %s, not %s' % (scene.path.stem, scene.world, world))
-    return scene, preset
+        raise ValueError('task %s is for the world %s, not %s' % (scene.name, scene.world, world))
+    return scene
 
 
 def resolve(scene):
@@ -227,19 +212,26 @@ def resolve(scene):
 
 
 def load(scene):
+    """A task file -> Scene. ValueError for a file in the old format (presets: / active_preset:)."""
     path = resolve(scene)
     doc = yaml.safe_load(path.read_text()) or {}
-    presets, reference = {}, {}
-    for preset, data in (doc.get('presets') or {}).items():
-        data = data or {}
-        out = {'models': _entries(preset, data.get('models')), 'pool': _entries(preset, data.get('pool'))}
-        if data.get('pool_count'):
-            out['pool_count'] = list(data['pool_count'])
-        if 'random' in data:  # checked when drawn (placement.random_problems) and by check_model_assets.py
-            out['random'] = {} if data['random'] is None else data['random']
-        presets[str(preset)] = out
-        reference[str(preset)] = {e['name']: e['pose'] for e in _entries(preset, data.get('reference'))}
-    return Scene(path, str(doc.get('world') or ''), str(doc.get('active_preset') or ''), presets, reference)
+    if not isinstance(doc, dict):
+        raise ValueError('task %s: not a mapping' % path)
+    old = [k for k in REMOVED_KEYS if k in doc]
+    if old:
+        raise ValueError('task %s has %s: a task file is one task now (world, models, pool, pool_count, random, '
+                         'reference at the top level); split it into one file per task, one for each preset'
+                         % (path, ' and '.join(k + ':' for k in old)))
+    for key in doc:
+        if key not in KEYS:
+            _log.warning('task %s: unknown key %r -- ignored', path.stem, key)
+    name = path.stem
+    random_block = None
+    if 'random' in doc:  # checked when drawn (placement.random_problems) and by check_model_assets.py
+        random_block = {} if doc['random'] is None else doc['random']
+    return Scene(path, str(doc.get('world') or ''), _entries(name, doc.get('models')), _entries(name, doc.get('pool')),
+                 list(doc['pool_count']) if doc.get('pool_count') else None, random_block,
+                 {e['name']: e['pose'] for e in _entries(name, doc.get('reference'))})
 
 
 def _live_pose(live):
@@ -261,15 +253,15 @@ def _radius(spec):
     return 0.0
 
 
-def _entries(preset, block):
-    """{name: spec} -> resetter entries in file order."""
+def _entries(task, block):
+    """{name: spec} -> resetter entries in file order (task: its name, for the warnings)."""
     entries = []
     for name, spec in (block or {}).items():
         spec = spec or {}
         pose = spec.get('pose') or {}
         missing = [k for k in POSE_FIELDS[:3] if k not in pose]
         if missing:
-            _log.warning('preset %r: model %r has no pose %s -- skipped', preset, name, '/'.join(missing))
+            _log.warning('task %r: model %r has no pose %s -- skipped', task, name, '/'.join(missing))
             continue
         entry = {'name': str(name), 'pose': {k: float(pose.get(k, 0.0)) for k in POSE_FIELDS}}
         randomize = {}
@@ -277,7 +269,7 @@ def _entries(preset, block):
             if k in POSE_FIELDS and len(bounds) == 2:
                 randomize[k] = list(bounds)
             else:
-                _log.warning('preset %r: %r randomize.%s needs a pose field and 2 values -- ignored', preset, name, k)
+                _log.warning('task %r: %r randomize.%s needs a pose field and 2 values -- ignored', task, name, k)
         if randomize:
             entry['randomize'] = randomize
         entry['radius'] = _radius(spec)
@@ -286,14 +278,14 @@ def _entries(preset, block):
         if spec.get('static'):
             entry['static'] = True
         if True in spec:  # YAML reads a bare `on:` key as the boolean true
-            _log.warning('preset %r: %r has a key `on:` (YAML reads it as true); write on_surface: -- skipped',
-                         preset, name)
+            _log.warning('task %r: %r has a key `on:` (YAML reads it as true); write on_surface: -- skipped',
+                         task, name)
             continue
         if spec.get('on_surface'):
             on = spec['on_surface'] if isinstance(spec['on_surface'], dict) else {'model': spec['on_surface']}
             if not on.get('model'):
-                _log.warning('preset %r: %r on_surface: needs a model (the furniture it stands on) -- skipped',
-                             preset, name)
+                _log.warning('task %r: %r on_surface: needs a model (the furniture it stands on) -- skipped',
+                             task, name)
                 continue
             entry['on'] = {'model': str(on['model']), 'surface': str(on.get('surface') or '')}
         entries.append(entry)

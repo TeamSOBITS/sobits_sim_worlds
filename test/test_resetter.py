@@ -11,27 +11,21 @@ from sobits_sim_worlds.randomization.resetter import WorldResetter  # noqa: E402
 
 def _scene():
     return {
-        'world_name': 'simple_data_collection',
-        'settle_s': 0.5,
-        'presets': {
-            'default': {
-                'models': [
-                    {
-                        'name': 'sobit_home',
-                        'pose': {
-                            'x': 2.0, 'y': -1.5, 'z': 0.0,
-                            'roll': 0.0, 'pitch': 0.0, 'yaw': math.pi / 2,
-                        },
-                    },
-                    {
-                        'name': 'box_to_pick',
-                        'pose': {'x': 2.0, 'y': -0.5, 'z': 0.45},
-                        'randomize': {'x': [-0.05, 0.05], 'y': [-0.05, 0.05]},
-                    },
-                ],
+        'task': 'pickup_block',
+        'models': [
+            {
+                'name': 'sobit_home',
+                'pose': {
+                    'x': 2.0, 'y': -1.5, 'z': 0.0,
+                    'roll': 0.0, 'pitch': 0.0, 'yaw': math.pi / 2,
+                },
             },
-            'empty': {'models': []},
-        },
+            {
+                'name': 'box_to_pick',
+                'pose': {'x': 2.0, 'y': -0.5, 'z': 0.45},
+                'randomize': {'x': [-0.05, 0.05], 'y': [-0.05, 0.05]},
+            },
+        ],
     }
 
 
@@ -46,32 +40,26 @@ class _RecordingSetPose:
         return name not in self._fail_names
 
 
-class TestPresetSelection:
+class TestTaskReset:
 
-    def test_default_preset_resets_all_models(self):
+    def test_reset_places_all_models(self):
         set_pose = _RecordingSetPose()
         resetter = WorldResetter(_scene(), set_pose)
         result = resetter.reset()
         assert result.success
         assert set(result.models_reset) == {'sobit_home', 'box_to_pick'}
         assert len(set_pose.calls) == 2
+        assert "task 'pickup_block'" in result.message
 
-    def test_empty_preset_resets_nothing(self):
+    def test_empty_task_resets_nothing(self):
         set_pose = _RecordingSetPose()
-        resetter = WorldResetter(_scene(), set_pose)
-        result = resetter.reset(preset='empty')
+        resetter = WorldResetter({'models': []}, set_pose)
+        result = resetter.reset()
         assert result.success
         assert result.models_reset == []
         assert set_pose.calls == []
 
-    def test_unknown_preset_fails(self):
-        set_pose = _RecordingSetPose()
-        resetter = WorldResetter(_scene(), set_pose)
-        result = resetter.reset(preset='does_not_exist')
-        assert not result.success
-        assert set_pose.calls == []
-
-    def test_no_presets_in_scene_fails(self):
+    def test_no_model_list_fails(self):
         set_pose = _RecordingSetPose()
         resetter = WorldResetter({}, set_pose)
         result = resetter.reset()
@@ -100,7 +88,7 @@ class TestRandomizeBounds:
 
     def test_swapped_bounds_still_samples_in_range(self):
         scene = _scene()
-        scene['presets']['default']['models'][1]['randomize'] = {'x': [0.05, -0.05]}
+        scene['models'][1]['randomize'] = {'x': [0.05, -0.05]}
         set_pose = _RecordingSetPose()
         resetter = WorldResetter(scene, set_pose)
         for _ in range(20):
@@ -114,7 +102,7 @@ class TestMissingModelHandling:
 
     def test_missing_name_field_is_skipped(self):
         scene = _scene()
-        scene['presets']['default']['models'].append({'pose': {'x': 0.0}})
+        scene['models'].append({'pose': {'x': 0.0}})
         set_pose = _RecordingSetPose()
         resetter = WorldResetter(scene, set_pose)
         result = resetter.reset()
@@ -123,7 +111,7 @@ class TestMissingModelHandling:
 
     def test_missing_pose_field_is_skipped(self):
         scene = _scene()
-        scene['presets']['default']['models'].append({'name': 'ghost'})
+        scene['models'].append({'name': 'ghost'})
         set_pose = _RecordingSetPose()
         resetter = WorldResetter(scene, set_pose)
         result = resetter.reset()
@@ -168,7 +156,7 @@ class TestOrientation:
 
     def test_randomized_yaw_varies_and_stays_normalised(self):
         scene = _scene()
-        scene['presets']['default']['models'][1]['randomize'] = {
+        scene['models'][1]['randomize'] = {
             'yaw': [-math.pi, math.pi]
         }
         set_pose = _RecordingSetPose()
@@ -192,13 +180,13 @@ class TestOrientation:
 class TestCollisionAvoidance:
 
     def _two_models(self, radius, spread=0.05):
-        return {'presets': {'default': {'models': [
+        return {'models': [
             {'name': 'a', 'radius': radius,
              'pose': {'x': 0.0, 'y': 0.0, 'z': 0.0}},
             {'name': 'b', 'radius': radius,
              'pose': {'x': 0.0, 'y': 0.0, 'z': 0.0},
              'randomize': {'x': [-spread, spread], 'y': [-spread, spread]}},
-        ]}}}
+        ]}
 
     def test_radius_keeps_models_apart(self):
         set_pose = _RecordingSetPose()
@@ -230,15 +218,15 @@ class TestCollisionAvoidance:
 
 class TestMalformedYaml:
 
-    def test_preset_without_models_key_fails(self):
-        scene = {'presets': {'default': {}}}
+    def test_task_without_models_key_fails(self):
+        scene = {'pool': []}
         set_pose = _RecordingSetPose()
         resetter = WorldResetter(scene, set_pose)
         result = resetter.reset()
         assert not result.success
 
     def test_model_entry_not_a_dict_is_skipped(self):
-        scene = {'presets': {'default': {'models': ['not_a_dict']}}}
+        scene = {'models': ['not_a_dict']}
         set_pose = _RecordingSetPose()
         resetter = WorldResetter(scene, set_pose)
         result = resetter.reset()
@@ -246,17 +234,17 @@ class TestMalformedYaml:
         assert result.models_reset == []
 
     def test_pose_not_a_dict_is_skipped(self):
-        scene = {'presets': {'default': {'models': [
+        scene = {'models': [
             {'name': 'sobit_home', 'pose': 'not_a_dict'},
-        ]}}}
+        ]}
         set_pose = _RecordingSetPose()
         resetter = WorldResetter(scene, set_pose)
         result = resetter.reset()
         assert result.success
         assert result.models_reset == []
 
-    def test_presets_not_a_dict_fails(self):
-        scene = {'presets': ['default']}
+    def test_scene_not_a_dict_fails(self):
+        scene = ['default']
         set_pose = _RecordingSetPose()
         resetter = WorldResetter(scene, set_pose)
         result = resetter.reset()
@@ -270,10 +258,11 @@ def _pool_scene(count):
          'randomize': {'x': [-0.3, 0.3], 'y': [-0.1, 0.1]}}
         for i in range(6)
     ]
-    return {'presets': {'sort': {
+    return {
+        'task': 'sort',
         'models': [{'name': 'bin', 'pose': {'x': 1.5, 'y': -0.5, 'z': 0.4}}],
         'pool': pool, 'pool_count': count,
-    }}}
+    }
 
 
 class TestPool:
@@ -282,7 +271,7 @@ class TestPool:
         for _ in range(50):
             rec, removed = _RecordingSetPose(), []
             result = WorldResetter(
-                _pool_scene([3, 4]), rec, remove_fn=removed.append).reset('sort')
+                _pool_scene([3, 4]), rec, remove_fn=removed.append).reset()
             assert result.success
             assert result.models_placed[0] == 'bin'
             drawn = result.models_placed[1:]
@@ -293,25 +282,22 @@ class TestPool:
     def test_no_pool_count_places_whole_pool(self):
         removed = []
         result = WorldResetter(
-            _pool_scene(None), _RecordingSetPose(), remove_fn=removed.append).reset('sort')
+            _pool_scene(None), _RecordingSetPose(), remove_fn=removed.append).reset()
         assert len(result.models_placed) == 7 and removed == []
 
-    def test_preset_without_pool_unchanged(self):
+    def test_task_without_pool_unchanged(self):
         rec = _RecordingSetPose()
-        result = WorldResetter(_scene(), rec).reset('default')
+        result = WorldResetter(_scene(), rec).reset()
         assert result.models_placed == ['sobit_home', 'box_to_pick']
 
-    def test_other_presets_spawned_models_are_removed(self):
+    def test_only_undrawn_pool_models_are_removed(self):
         scene = _pool_scene([6, 6])
-        scene['presets']['other'] = {'models': [
-            {'name': 'robot', 'pose': {'x': 0.0, 'y': 0.0, 'z': 0.0}},
-            {'name': 'can', 'uri': 'model://can', 'pose': {'x': 1.0, 'y': 1.0, 'z': 1.0}},
-        ]}
+        scene['models'].append({'name': 'can', 'uri': 'model://can', 'pose': {'x': 1.0, 'y': 1.0, 'z': 1.0}})
         removed = []
-        WorldResetter(scene, _RecordingSetPose(), remove_fn=removed.append).reset('sort')
-        assert removed == ['can']
+        result = WorldResetter(scene, _RecordingSetPose(), remove_fn=removed.append).reset()
+        assert removed == [] and 'can' in result.models_placed
 
     def test_without_remove_fn_nothing_removed(self):
         rec = _RecordingSetPose()
-        WorldResetter(_pool_scene([3, 3]), rec).reset('sort')
+        WorldResetter(_pool_scene([3, 3]), rec).reset()
         assert len(rec.calls) == 4

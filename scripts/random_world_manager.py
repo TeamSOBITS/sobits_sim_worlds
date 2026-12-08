@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Random objects (config/object_catalog.yaml) on the furniture of a running Gazebo world, as free bodies:
 /random_world/regenerate and /random_world/clear (Trigger).
-The objects are drawn from the random: block of a task (parameter task, <task>[:<preset>]; empty: <base_world>_random
+The objects are drawn from the random: block of a task (parameter task; empty: <base_world>_random
 when it exists, else every default surface of the world, worldgen.placement), on the furniture where Gazebo has it
 now; seed / object_count override the block's (empty / -1: the task's). The manager tracks what it spawned, and the
 objects of initial_task (the task random_world.launch.py started Gazebo with) whose names start with object_prefix_.
@@ -134,7 +134,7 @@ class RandomWorldManager(Node):
         if not path or not Path(path).is_file():
             return []
         scene = spec.load(path)
-        entries = [e for e in scene.presets[scene.preset_name()]['models']
+        entries = [e for e in scene.models
                    if e['name'].startswith(self._object_prefix + '_') and e.get('uri')]
         return self._specs(scene, entries, live=False)
 
@@ -224,8 +224,8 @@ class RandomWorldManager(Node):
             spawned_new_layout = []
             try:
                 self._delete_layout(previous_layout, ignore_missing=True)
-                scene, preset = spec.random_task(self._task, self._base_world)
-                entries = scene.random_entries(preset, live_fn=self._scene.get_pose,
+                scene = spec.random_task(self._task, self._base_world)
+                entries = scene.random_entries(live_fn=self._scene.get_pose,
                                                count=None if object_count < 0 else object_count, seed=seed,
                                                prefix=self._object_prefix)
                 new_layout = self._specs(scene, entries)

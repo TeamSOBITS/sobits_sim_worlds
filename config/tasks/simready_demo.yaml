@@ -4,32 +4,29 @@
 # A SimReady pose is its rigid body frame (Isaac moves that prim): z = desk top + the asset's body_offset
 # (simready.json) + 3 mm.
 world: "rcw2026_arena"
-active_preset: "laundry_desk"
-presets:
-  laundry_desk:
-    models:
-      tray:
-        uri: "simready://kitchenware_tray_a01"   # 0.27 x 0.45 m, body at its bottom
-        radius: 0.26
-        pose: {x: -3.25, y: 4.55, z: 0.736}
-        randomize: {x: [-0.02, 0.02], y: [-0.02, 0.02], yaw: [-0.1, 0.1]}
-      mug:
-        uri: "simready://dishware_mug_a01"        # body 0.037 m above its bottom
-        radius: 0.06
-        pose: {x: -2.95, y: 4.38, z: 0.773}
-        randomize: {x: [-0.03, 0.03], y: [-0.03, 0.03], yaw: [-3.1416, 3.1416]}
-      can:
-        uri: "simready://food_can_tomatoSoup_a01" # body 0.054 m above its bottom
-        radius: 0.04
-        pose: {x: -2.95, y: 4.70, z: 0.790}
-        randomize: {x: [-0.03, 0.03], y: [-0.03, 0.03], yaw: [-3.1416, 3.1416]}
-      bowl:
-        uri: "simready://dishware_bowl_a01"       # body at its bottom
-        radius: 0.085
-        pose: {x: -2.72, y: 4.42, z: 0.736}
-        randomize: {x: [-0.03, 0.03], y: [-0.03, 0.03], yaw: [-3.1416, 3.1416]}
-      mustard:
-        uri: "simready://food_bottle_mustard_a01" # body 0.098 m above its bottom
-        radius: 0.05
-        pose: {x: -2.72, y: 4.72, z: 0.834}
-        randomize: {x: [-0.03, 0.03], y: [-0.03, 0.03], yaw: [-3.1416, 3.1416]}
+models:
+  tray:
+    uri: "simready://kitchenware_tray_a01"   # 0.27 x 0.45 m, body at its bottom
+    radius: 0.26
+    pose: {x: -3.25, y: 4.55, z: 0.736}
+    randomize: {x: [-0.02, 0.02], y: [-0.02, 0.02], yaw: [-0.1, 0.1]}
+  mug:
+    uri: "simready://dishware_mug_a01"        # body 0.037 m above its bottom
+    radius: 0.06
+    pose: {x: -2.95, y: 4.38, z: 0.773}
+    randomize: {x: [-0.03, 0.03], y: [-0.03, 0.03], yaw: [-3.1416, 3.1416]}
+  can:
+    uri: "simready://food_can_tomatoSoup_a01" # body 0.054 m above its bottom
+    radius: 0.04
+    pose: {x: -2.95, y: 4.70, z: 0.790}
+    randomize: {x: [-0.03, 0.03], y: [-0.03, 0.03], yaw: [-3.1416, 3.1416]}
+  bowl:
+    uri: "simready://dishware_bowl_a01"       # body at its bottom
+    radius: 0.085
+    pose: {x: -2.72, y: 4.42, z: 0.736}
+    randomize: {x: [-0.03, 0.03], y: [-0.03, 0.03], yaw: [-3.1416, 3.1416]}
+  mustard:
+    uri: "simready://food_bottle_mustard_a01" # body 0.098 m above its bottom
+    radius: 0.05
+    pose: {x: -2.72, y: 4.72, z: 0.834}
+    randomize: {x: [-0.03, 0.03], y: [-0.03, 0.03], yaw: [-3.1416, 3.1416]}

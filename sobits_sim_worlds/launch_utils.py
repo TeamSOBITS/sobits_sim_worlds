@@ -103,7 +103,7 @@ def layout_name(world):
 def gz_world_file(world, closed=False, xacro_args=None, task=''):
     """The SDF file gzserver loads for a world argument: a layout composed (shell + includes, ADR 0006; the layout's
     own closed: wins over closed), else the world file resolved and its xacro expanded (expand_world). task
-    (<task>[:<preset>], config/tasks) adds that task's objects to a layout."""
+    (a task of config/tasks, <package>/<task> or a task file) adds that task's objects to a layout."""
     name = layout_name(world)
     if name is None:
         if task:

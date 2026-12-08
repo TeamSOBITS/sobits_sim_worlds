@@ -65,7 +65,7 @@ def generate_launch_description():
             'task',
             default_value='',
             description=(
-                "Task whose objects the world starts with, <task>[:<preset>] (config/tasks/<task>.yaml, or <package>/<task>); empty = furniture only (a world reset spawns its task's objects itself)."
+                "Task whose objects the world starts with: config/tasks/<task>.yaml, <package>/<task> (that package's config/tasks) or a task file; empty = furniture only (a world reset spawns its task's objects itself)."
             ),
         ),
         DeclareLaunchArgument(

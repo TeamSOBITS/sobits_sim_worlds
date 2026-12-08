@@ -14,7 +14,7 @@ from sobits_sim_worlds.scene import spec
 from sobits_sim_worlds.worldgen import catalog, layout, placement, surfaces
 
 RANDOM_TASKS = sorted(p.stem for p in spec.TASKS_DIR.glob('*.yaml')
-                      if any('random' in d for d in spec.load(p).presets.values()))
+                      if spec.load(p).random is not None)
 SEATS = ['arm_chair', 'chair', 'chair_gray', 'rcw26_chair', 'aws_robomaker_residential_SofaB_01', 'rcw26_sofa',
          'sofa_leather', 'aws_robomaker_residential_Bed_01', 'rcw26_bed', 'trash_box']
 
@@ -108,10 +108,10 @@ def _check_on_surface(entries, lay, block):
 @pytest.mark.parametrize('task', RANDOM_TASKS)
 def test_random_objects_stand_on_their_surface_clear_of_each_other(task):
     scene = spec.load(task)
-    lay, block = scene.layout(), scene.presets['default']['random']
+    lay, block = scene.layout(), scene.random
     for seed in range(5):
-        entries = scene.random_models('default', seed=seed)
-        assert entries == scene.random_models('default', seed=seed)  # a seed: the same objects every time
+        entries = scene.random_models(seed=seed)
+        assert entries == scene.random_models(seed=seed)  # a seed: the same objects every time
         assert len(entries) == 15 and len({e['name'] for e in entries}) == 15
         assert all(e['name'] == placement.object_name('random', e['uri'], int(e['name'].rsplit('_', 1)[1])) for e in entries)  # a name says its model
         _check_on_surface(entries, lay, block)
@@ -150,7 +150,7 @@ def test_default_surfaces_leave_out_seats_and_high_ones():
 def test_a_full_area_hands_over_and_no_room_is_an_error():
     lay = layout.load('rcjo2025_arena')
     areas = placement.random_areas(yaml.safe_load(
-        (spec.TASKS_DIR / 'rcjo2025_arena_random.yaml').read_text())['presets']['default']['random'], lay)
+        (spec.TASKS_DIR / 'rcjo2025_arena_random.yaml').read_text())['random'], lay)
     small = min(areas, key=lambda a: a['rect']['hx'] * a['rect']['hy'])
     specs = placement.place(12, [dict(small, weight=1000.0), areas[0]], random.Random(1))
     assert {s['area']['area_key'] for s in specs} == {small['area_key'], areas[0]['area_key']}
@@ -161,7 +161,7 @@ def test_a_full_area_hands_over_and_no_room_is_an_error():
 
 
 def test_fixed_models_are_obstacles():
-    """The preset's fixed models block the surface they stand on."""
+    """The task's fixed models block the surface they stand on."""
     lay = layout.load('rcjo2025_arena')
     block = {'count': 4, 'seed': 2, 'surfaces': [{'model': 'living_room#long_table'}]}
     area = placement.random_areas(block, lay)[0]
@@ -190,11 +190,16 @@ def test_random_blocks_are_checked():
 def test_tasks_are_checked(tmp_path):
     assert placement.problems() == []
     f = tmp_path / 'bad.yaml'
-    f.write_text("world: rcjo2025_arena\npresets:\n  default:\n    random: {surfaces: [{model: sofa}]}\n"
-                 "    models: {a: {uri: model://ycb_013_apple, on_surface: {model: living_room#long_table, "
+    f.write_text("world: rcjo2025_arena\nrandom: {surfaces: [{model: sofa}]}\n"
+                 "models: {a: {uri: model://ycb_013_apple, on_surface: {model: living_room#long_table, "
                  "surface: plate1}, pose: {x: 0, y: 0, z: 0}}}\n")
     texts = placement.task_problems(spec.load(f))
     assert len(texts) == 2 and "no model 'sofa'" in texts[0] and "no surface 'plate1'" in texts[1]
+    old = tmp_path / 'old' / 'two.yaml'  # another package's task folder: a file with presets: is an error there too
+    old.parent.mkdir()
+    old.write_text("world: rcjo2025_arena\npresets:\n  a: {models: {}}\n  b: {models: {}}\n")
+    found = placement.problems([old.parent])
+    assert len(found) == 1 and found[0][0] == 'error' and 'split it into one file per task' in found[0][1]
 
 
 def test_no_world_layout_has_placement_areas():
@@ -215,19 +220,19 @@ def test_a_layout_with_placement_areas_is_warned_and_ignored(tmp_path, monkeypat
 
 
 def test_a_random_task_is_written_and_read_back(tmp_path):
-    scene, preset = spec.random_task('', 'rcjo2025_arena')
-    assert scene.path.stem == 'rcjo2025_arena_random' and preset == 'default'
-    models = scene.random_models(preset, count=4, seed=3)
+    scene = spec.random_task('', 'rcjo2025_arena')
+    assert scene.name == 'rcjo2025_arena_random'
+    models = scene.random_models(count=4, seed=3)
     f = tmp_path / 'random_arena.yaml'
     f.write_text(placement.task_text(scene.world_name(), models, 'seed 3'))
     back = spec.load(f)
-    assert back.world == 'rcjo2025_arena' and 'random' not in back.presets['default']
-    assert [e['name'] for e in back.presets['default']['models']] == [m['name'] for m in models]
-    assert back.presets['default']['models'][0]['on'] == models[0]['on_surface']
-    assert back.presets['default']['models'][0]['pose']['x'] == pytest.approx(models[0]['pose']['x'], abs=1e-4)
+    assert back.world == 'rcjo2025_arena' and back.random is None
+    assert [e['name'] for e in back.models] == [m['name'] for m in models]
+    assert back.models[0]['on'] == models[0]['on_surface']
+    assert back.models[0]['pose']['x'] == pytest.approx(models[0]['pose']['x'], abs=1e-4)
     lay = spec.add_to_world(layout.load('rcjo2025_arena'), str(f))
     assert sdf_count(layout.compose_sdf(lay)) == 4
-    built_in, _ = spec.random_task('', 'rcw2026_arena')  # no rcw2026_arena_random: every default surface
+    built_in = spec.random_task('', 'rcw2026_arena')  # no rcw2026_arena_random: every default surface
     assert built_in.path == spec.BUILT_IN and len(built_in.random_models(count=5, seed=1)) == 5
     with pytest.raises(ValueError, match='not rcw2026_arena'):
         spec.random_task('rcjo2025_arena_random', 'rcw2026_arena')
