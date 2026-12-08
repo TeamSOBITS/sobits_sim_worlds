@@ -24,9 +24,11 @@
   <exec_depend>tmc_wrs_gz_worlds</exec_depend>
   <exec_depend>aws_small_house_world</exec_depend>
   <exec_depend>xacro</exec_depend>
-  <exec_depend>std_srvs</exec_depend>
   <exec_depend>sobits_interfaces</exec_depend>
   <exec_depend>simulation_interfaces</exec_depend>
+  <exec_depend>builtin_interfaces</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>trajectory_msgs</exec_depend>
 
   <test_depend>ament_cmake_pytest</test_depend>
   <test_depend>ament_lint_auto</test_depend>

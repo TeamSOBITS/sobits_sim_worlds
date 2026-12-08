@@ -1,10 +1,17 @@
 """Gazebo with random objects on the furniture of a world: the random: block of a task (config/tasks, ADR 0003;
 worldgen.placement) is drawn once, written as a concrete task (objects with on_surface) and Gazebo starts through
-world.launch.py world:=<base_world> task:=<that task>. random_world_manager.py then serves /random_world/regenerate
-and /random_world/clear. With launch_gazebo:=false the manager attaches to a running Gazebo instead.
+world.launch.py world:=<base_world> task:=<that task>. The world reset node (world_reset_node.py) then serves
+/world_reset_node/reset_simulation (simulation_interfaces/srv/ResetSimulation) for the random task: SCOPE_STATE (2)
+draws the random objects anew on the furniture where Gazebo has it, SCOPE_SPAWNED (4) removes them. object_count /
+seed are written into the task the node resets (a temporary copy of the random task), so they hold for every reset.
+With launch_gazebo:=false the node attaches to a running Gazebo instead.
+
+  ros2 launch sobits_sim_worlds random_world.launch.py base_world:=rcjo2025_arena object_count:=8
+  ros2 service call /world_reset_node/reset_simulation simulation_interfaces/srv/ResetSimulation "{scope: 2}"
 """
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction, SetEnvironmentVariable
+from launch.actions import (DeclareLaunchArgument, ExecuteProcess, IncludeLaunchDescription, OpaqueFunction,
+                            SetEnvironmentVariable)
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
@@ -14,6 +21,8 @@ import launch.logging
 import os
 import tempfile
 from pathlib import Path
+
+import yaml
 
 from sobits_sim_worlds.scene import spec
 from sobits_sim_worlds.worldgen import placement
@@ -28,10 +37,12 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument(
             'launch_gazebo', default_value='true',
-            description='If false, attach the random world services to an already running Gazebo.'),
+            description='If false, attach the world reset node to an already running Gazebo (its random objects '
+                        'are drawn by the first reset).'),
         DeclareLaunchArgument(
             'spawn_on_start', default_value='false',
-            description='If true, spawn random objects on manager startup when attaching to an existing Gazebo.'),
+            description='If true, call /world_reset_node/reset_simulation once at startup (scope 2) when attaching '
+                        'to an existing Gazebo, so the random objects are there without a first service call.'),
         DeclareLaunchArgument('headless', default_value='false',
                               description='Gazebo server only, no GUI (world.launch.py headless).'),
         DeclareLaunchArgument(
@@ -44,19 +55,20 @@ def generate_launch_description():
                         '<package>/<task> or a task file); default: <base_world>_random when it exists, else every surface of '
                         "the world's furniture (seats, beds and surfaces above 1.6 m left out)."),
         DeclareLaunchArgument('seed', default_value='',
-                              description="Seed for the same objects again; empty = the task's seed (if any)."),
+                              description="Seed for the same objects again (at launch and at every reset); empty = "
+                                          "the task's seed (if any; else every reset draws another set)."),
         DeclareLaunchArgument('object_count', default_value='',
-                              description="Number of random objects (config/object_catalog.yaml); empty = the "
-                                          "task's count (15 by default)."),
+                              description="Number of random objects (config/object_catalog.yaml), at launch and at "
+                                          "every reset; empty = the task's count (15 by default)."),
         DeclareLaunchArgument('human_count', default_value='0',
                               description='Number of humans to spawn using gz_human_sim.'),
         DeclareLaunchArgument('human_model', default_value='person_standing',
                               description='Human model preset passed to gz_human_sim.'),
         DeclareLaunchArgument(
             'save_task', default_value='false',
-            description='If true, keep the generated objects as the task config/tasks/<output_task_name>.yaml (for '
-                        'base_world; launch it later with world.launch.py world:=<base_world> '
-                        'task:=<output_task_name>, in any simulator).'),
+            description='If true, keep the objects drawn at launch as the task config/tasks/<output_task_name>.yaml '
+                        '(for base_world; launch it later with world.launch.py world:=<base_world> '
+                        'task:=<output_task_name>, in any simulator). Resets still draw from the random task.'),
         DeclareLaunchArgument('output_task_name', default_value='',
                               description='Name of the task save_task writes.'),
         OpaqueFunction(function=_launch_setup),
@@ -66,6 +78,21 @@ def generate_launch_description():
 def _tasks_output_dir(package_share):
     """config/tasks of the source tree (spec.TASKS_DIR with a symlink install), else of the installed share."""
     return spec.TASKS_DIR if spec.TASKS_DIR.is_dir() else Path(package_share) / 'config' / 'tasks'
+
+
+def _reset_task_text(scene, base_world, count, seed):
+    """YAML text of the task the reset node re-draws: the random task (its file, or the built-in defaults for
+    base_world) with object_count / seed written into its random: block."""
+    doc = dict(yaml.safe_load(scene.path.read_text()) or {}) if scene.path.is_file() else {'world': base_world}
+    block = doc.get('random')
+    block = dict(block) if isinstance(block, dict) else {}
+    if count != '':
+        block['count'] = int(count)
+    if seed != '':
+        block['seed'] = int(seed)
+    doc['random'] = block
+    return ('# Task the world reset node of random_world.launch.py re-draws (from %s).\n'
+            % (scene.name if scene.path.is_file() else 'the default surfaces')) + yaml.safe_dump(doc, sort_keys=False)
 
 
 def _include(package, launch_file, arguments):
@@ -101,11 +128,15 @@ def _launch_setup(context, *args, **kwargs):
 
     scene = spec.random_task(task, arg('base_world') or ('' if task else DEFAULT_WORLD))
     base_world = arg('base_world') or scene.world_name()
-    block = scene.random or {}
-    prefix = block.get('prefix', placement.DEFAULT_PREFIX) if isinstance(block, dict) else placement.DEFAULT_PREFIX
     source = scene.name if scene.path.is_file() else 'the default surfaces'
 
     temp_paths, task_file = [], ''
+    # The task the reset node re-draws: object_count / seed written into it, so every reset keeps them.
+    fd, reset_task = tempfile.mkstemp(prefix='%sreset_task_%s_' % (GENERATED_PREFIX, Path(base_world).stem),
+                                      suffix='.yaml')
+    os.close(fd)
+    temp_paths.append(reset_task)
+    Path(reset_task).write_text(_reset_task_text(scene, base_world, object_count, seed))
     if launch_gazebo:
         models = scene.random_models(count=int(object_count) if object_count else None,
                                      seed=int(seed) if seed else None)
@@ -140,25 +171,28 @@ def _launch_setup(context, *args, **kwargs):
                             {'world': base_world, 'task': os.path.abspath(task_file), 'paused': 'true',
                              'headless': arg('headless')})]
     else:
-        # Gazebo is already running (a robot bringup's gzserver): the manager talks to it over /gzserver.
+        # Gazebo is already running (a robot bringup's gzserver): the node talks to it over /gzserver.
         actions = [SetEnvironmentVariable(name='GZ_SIM_RESOURCE_PATH', value=build_gz_resource_path(package_share))]
 
+    # The objects Gazebo starts with are named <prefix>_<model>_<n>: the node's first reset finds them (SceneResetter)
+    # and removes those it does not draw again.
     actions.append(Node(
         package='sobits_sim_worlds',
-        executable='random_world_manager.py',
+        executable='world_reset_node.py',
+        name='world_reset_node',
         output='screen',
         parameters=[{
-            'world_name': world_name,
-            'base_world': base_world,
-            'task': task if task else (scene.name if scene.path.is_file() else ''),
-            'initial_task': os.path.abspath(task_file) if task_file else '',
-            'seed': seed,
-            'object_count': int(object_count) if object_count else -1,
-            'object_prefix': prefix,
-            'pause_physics_during_reconfigure': True,
-            'spawn_on_start': is_true(arg('spawn_on_start')),
+            'world_reset.task': reset_task,
+            'world_reset.backend': 'gz',
+            'world_reset.settle_s': 0.0,
+            'use_sim_time': True,
         }],
     ))
+    if not launch_gazebo and is_true(arg('spawn_on_start')):
+        actions.append(ExecuteProcess(
+            cmd=['ros2', 'service', 'call', '/world_reset_node/reset_simulation',
+                 'simulation_interfaces/srv/ResetSimulation', '{scope: 2}'],
+            output='screen'))
 
     for index, (x, y, z, yaw) in enumerate(human_spawn_poses, start=1):
         actions.append(_spawn_human(f'human_{index}', f'gz_human_{index}', world_name, human_model, x, y, z, yaw))
