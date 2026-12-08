@@ -1,0 +1,38 @@
+<?xml version="1.0" ?>
+<!--
+  The wood floor a shell shows, as one macro. Visual only: the floor's collision and friction are world_common's
+  ground_plane (worlds/include/world_common.xacro).
+
+    <xacro:include filename="$(find sobits_sim_worlds)/worlds/include/wood_floor.xacro"/>
+    <world name="my_infra">
+      <xacro:world_common/>
+      <xacro:wood_floor/>
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <!-- A 20 x 20 m wood floor to look at: 4 tiles of 10 x 10 m around the origin (the arena and the staging area
+       outside its doors), visual only: no collision, no friction (world_common's ground_plane has both). -->
+  <xacro:macro name="wood_floor">
+    <xacro:macro name="floor_tile" params="tname x y">
+      <model name="${tname}">
+        <static>true</static>
+        <pose>${x} ${y} 0 0 0 0</pose>
+        <link name="link">
+          <visual name="visual">
+            <cast_shadows>false</cast_shadows>
+            <geometry><plane><normal>0 0 1</normal><size>10 10</size></plane></geometry>
+            <material>
+              <diffuse>1.0 1.0 1.0 1.0</diffuse>
+              <pbr><metal>
+                <albedo_map>model://wrc_ground_plane/materials/photos_2015_09_18_fst_765b3qqmm4v.jpg</albedo_map>
+              </metal></pbr>
+            </material>
+          </visual>
+        </link>
+      </model>
+    </xacro:macro>
+    <xacro:floor_tile tname="floor_plane_fl" x="5" y="5"/>
+    <xacro:floor_tile tname="floor_plane_fr" x="5" y="-5"/>
+    <xacro:floor_tile tname="floor_plane_bl" x="-5" y="5"/>
+    <xacro:floor_tile tname="floor_plane_br" x="-5" y="-5"/>
+  </xacro:macro>
+</robot>

@@ -11,6 +11,7 @@
   <xacro:arg name="door_lower" default="$(arg doors)"/>
   <xacro:property name="closed" value="$(arg closed)"/>
   <xacro:include filename="$(find sobits_sim_worlds)/worlds/include/world_common.xacro"/>
+  <xacro:include filename="$(find sobits_sim_worlds)/worlds/include/wood_floor.xacro"/>
 
   <!-- The arena: walls (rcjo2025_frame), ceiling and lights; the 2 entrance doors. models/rcjo2025_frame is the
        same walls frozen at the closed settings (for model://rcjo2025_frame). -->

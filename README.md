@@ -550,7 +550,7 @@ The source GLBs live in `real_furniture/` (untracked). To add one:
 > [!NOTE]
 > The floor is the same in every simulator and comes from `worlds/include/world_common.xacro`: one collision plane
 > (`ground_plane`, nothing to see) carries the robots and objects. What the floor looks like is each shell's own, and
-> visual only, with no collision and no friction: the arena shells call `<xacro:wood_floor/>` (the `floor_plane_*`
+> visual only, with no collision and no friction: the arena shells call `<xacro:wood_floor/>` (`worlds/include/wood_floor.xacro`) (the `floor_plane_*`
 > tiles), `empty_infra` shows no floor. Its friction is set there and nowhere else (`floor_mu`, `floor_mu2`: 100 / 50; the
 > exports clamp it to 1.0 for MuJoCo and 0.5 for Isaac Sim). Do not give a floor mesh or tile a collision. A tile's
 > material needs its `<diffuse>` term (a bare `<plane>` + `albedo_map` renders black).
