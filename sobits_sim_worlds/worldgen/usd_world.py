@@ -16,6 +16,7 @@ import os
 import re
 import xml.etree.ElementTree as ET
 
+from sobits_sim_worlds.assets import fuel
 from sobits_sim_worlds.geometry import parse_pose, quat_from_rpy, to_wxyz
 from sobits_sim_worlds.importers import simready, toxsam
 from sobits_sim_worlds.worldgen import layout
@@ -34,9 +35,10 @@ def model_usd(uri, models_dir):
     for importer, match in ((simready, simready.is_simready), (toxsam, toxsam.is_toxsam)):
         if match(uri):
             return str(importer.ensure(uri, 'isaac', os.path.dirname(os.path.abspath(models_dir))))
-    if not uri.startswith('model://'):
+    from sobits_sim_worlds.worldgen.compose import model_name
+    m = model_name(uri)  # model:// or a Fuel URL (exported as fuel_<name>)
+    if m is None:
         raise ValueError('unsupported uri %r' % uri)
-    m = uri[len('model://'):].strip('/')
     return os.path.join(os.path.abspath(models_dir), m, m + '.usda')
 
 
@@ -73,8 +75,9 @@ def rigid_body_prims(usd_path):
 
 
 def model_sdf(uri, usd_path):
-    """SDF of a layout uri: model:// from the model roots, else the model.sdf next to its USD (simready / toxsam)."""
-    if uri.startswith('model://'):
+    """SDF of a layout uri: model:// from the model roots, a Fuel URL from the Fuel cache, else the model.sdf next to
+    its USD (simready / toxsam)."""
+    if uri.startswith('model://') or fuel.is_fuel(uri):
         from sobits_sim_worlds.assets.sdf_models import resolve_uri
         return str(resolve_uri(uri, download=False))
     return os.path.join(os.path.dirname(usd_path), 'model.sdf')

@@ -11,7 +11,7 @@ exported shell under root is used (a download without ROS / xacro).
 import os
 from pathlib import Path
 
-from sobits_sim_worlds.assets import layout as assets
+from sobits_sim_worlds.assets import fuel, layout as assets
 from sobits_sim_worlds.worldgen import layout
 
 
@@ -58,14 +58,25 @@ def world(fmt, lay, closed=False, root=None, xacro_args=None, out=None, sdf_expo
     return out
 
 
+def model_name(uri):
+    """Name of the exported model (<fmt>/models/<name>/) a layout uri places: model://<name>, or fuel_<name> for a
+    Fuel URL (fuel.model_name); None for simready:// and toxsam:// (built on demand)."""
+    if uri.startswith('model://'):
+        return uri[len('model://'):].strip('/').split('/')[0]
+    if fuel.is_fuel(uri):
+        return fuel.model_name(uri)
+    return None
+
+
 def model_uris(lays):
-    """model:// model names placed by the layouts (simready:// and toxsam:// are built on demand)."""
-    out = set()
-    for lay in lays:
-        for m in lay.models:
-            if m['uri'].startswith('model://'):
-                out.add(m['uri'][len('model://'):].strip('/').split('/')[0])
-    return sorted(out)
+    """Names of the exported models the layouts place (model:// and Fuel; simready:// and toxsam:// are built on
+    demand)."""
+    return sorted({n for lay in lays for n in (model_name(m['uri']) for m in lay.models) if n})
+
+
+def fuel_uris(lays):
+    """{exported name: Fuel URL} of the Fuel models the layouts place."""
+    return {fuel.model_name(m['uri']): m['uri'].strip() for lay in lays for m in lay.models if fuel.is_fuel(m['uri'])}
 
 
 def missing_models(fmt, names, root):

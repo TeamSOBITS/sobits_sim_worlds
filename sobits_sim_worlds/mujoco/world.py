@@ -12,7 +12,9 @@ import os
 import xml.etree.ElementTree as ET
 
 from sobits_sim_worlds import geometry
+from sobits_sim_worlds.assets import fuel
 from sobits_sim_worlds.mujoco import scene as mscene
+from sobits_sim_worlds.worldgen.compose import model_name as exported_model
 
 
 # MuJoCo writes quaternions (w, x, y, z); the maths is geometry's (x, y, z, w)
@@ -43,6 +45,9 @@ def model_pose(model_xml, uri):
         from sobits_sim_worlds.assets.sdf_models import model_roots
         name = uri[len('model://'):].strip('/')
         candidates = [os.path.join(str(r), name, 'model.sdf') for r in model_roots()] + candidates
+    elif fuel.is_fuel(uri):
+        from sobits_sim_worlds.assets.sdf_models import resolve_uri
+        candidates = [str(resolve_uri(uri, download=False))] + candidates
     for path in candidates:
         if os.path.isfile(path):
             model = ET.parse(path).getroot().find('model')
@@ -144,7 +149,7 @@ def compose(lay, shell_path, out_path, models_dir=None):
     shared = set()
     for m in lay.models:
         uri = m['uri']
-        model = uri[len('model://'):].strip('/') if uri.startswith('model://') else uri
+        model = exported_model(uri) or uri  # model:// and Fuel: exported; simready / toxsam: built
         if m['name'] in taken:
             raise ValueError('layout model %r is already a body of the shell' % m['name'])
         path = mscene.model_file(model, models_dir)

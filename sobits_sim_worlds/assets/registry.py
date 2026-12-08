@@ -30,8 +30,10 @@ def load(path=MANIFEST):
 
 
 def package_models(entries):
-    """Entries of models from other packages (source: package): not in models/."""
-    return {m for m, e in entries.items() if (e or {}).get('source') == 'package'}
+    """Entries of models that are not in models/: other packages' (source: package) and the Fuel models world
+    layouts place by URL (source: fuel with a uri, exported as fuel_<name>)."""
+    return {m for m, e in entries.items()
+            if (e or {}).get('source') == 'package' or ((e or {}).get('source') == 'fuel' and (e or {}).get('uri'))}
 
 
 def problems(entries, models, publishable=False):
@@ -51,6 +53,10 @@ def problems(entries, models, publishable=False):
             errors.append(f'{m}: visibility must be public or private')
         if e.get('source') == 'package' and not e.get('package'):
             errors.append(f'{m}: a package model needs package (the ROS package that has it)')
+        if e.get('uri') and e.get('source') == 'fuel':
+            from sobits_sim_worlds.assets import fuel
+            if not fuel.is_fuel(e['uri']) or fuel.model_name(e['uri']) != m:
+                errors.append(f'{m}: uri must be a Fuel model URL whose exported name is {m}')
         if e.get('source') == 'package' and m in models:
             errors.append(f'{m}: source package, but models/{m} exists')
         if e.get('source') in EXTERNAL and not (e.get('url') and e.get('title')):

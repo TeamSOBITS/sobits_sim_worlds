@@ -275,8 +275,22 @@ def model_dirs(names=None):
     return [found[n] for n in sorted(found)]
 
 
-def export_models(args, out, paths, env, results, extra=()):
-    """--models (none named: all of this package's) plus extra (named models of any resource dir)."""
+def export_models(args, out, paths, env, results, extra=(), fuel_models=None):
+    """--models (none named: all of this package's) plus extra (named models of any resource dir, or Fuel models
+    of fuel_models {exported name: Fuel URL}, converted from a local copy of the Fuel cache)."""
+    fuel_models = fuel_models or {}
+    for name in sorted(set(extra) & set(fuel_models)):
+        try:
+            sdf = sdf_models.model_sdf(fuel.local_model(fuel_models[name], out / '.cache' / 'fuel'))
+        except (RuntimeError, subprocess.SubprocessError) as exc:
+            print('error: Fuel model %s: %s' % (name, exc), file=sys.stderr)
+            sdf = None
+        if sdf is None:
+            results.append({'name': name, 'fmt': 'sdf', 'ok': False, 'secs': 0.0})
+            continue
+        lint_inertia(sdf, paths)
+        convert(name, sdf, args, out, paths, env, results, model=True)
+    extra = set(extra) - set(fuel_models)
     selected = None if args.models == [] else set(args.models or []) | set(extra)
     dirs = model_dirs(sorted(set(args.models or []) | set(extra)))
     for name in sorted(set(extra) - {d.name for d in dirs}):
@@ -410,12 +424,13 @@ def main(argv=None):
                 continue
             export_world(name, closed, args, out, paths, env, results)
     placed = compose.model_uris(lay for lay, _ in layouts)
+    fuel_models = compose.fuel_uris(lay for lay, _ in layouts)
     named = set(args.models or [])
     needed = sorted({n for fmt in args.formats for n in compose.missing_models(fmt, placed, out)} - named)
     if needed:  # models the layouts place that have no export yet (aws, wrc, ycb, ... included)
         print('layout models without an export: %s' % ', '.join(needed))
     if args.models is not None or needed:
-        export_models(args, out, paths, env, results, extra=needed)
+        export_models(args, out, paths, env, results, extra=needed, fuel_models=fuel_models)
     run_jobs([r for r in results if 'cmd' in r], args.jobs, args.dry_run)
     written = [r['dst'] for r in results if r.get('fmt') == 'usd' and r.get('ok') and 'dst' in r]
     if written and not args.dry_run:

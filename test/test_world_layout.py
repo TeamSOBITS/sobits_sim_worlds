@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from sobits_sim_worlds.worldgen import layout, usd_world
+from sobits_sim_worlds.worldgen import compose, layout, usd_world
 from sobits_sim_worlds.mujoco import world as mworld
 
 PKG = Path(__file__).resolve().parents[1]
@@ -378,3 +378,16 @@ static:
     write(dirs / 'layouts', 'bad.yaml', 'shell: w\nstatic:\n  a: {uri: "model://${nope}"}\n')
     with pytest.raises(ValueError, match='nope'):
         layout.load('bad', dirs / 'layouts')
+
+
+def test_fuel_models_are_exported_by_name():
+    """A layout's Fuel include is exported (USD / MJCF) and registered as fuel_<name>."""
+    url = 'https://fuel.gazebosim.org/1.0/OpenRobotics/models/Small Dry Bag Handle'
+    assert compose.model_name(url) == 'fuel_small_dry_bag_handle'
+    assert compose.model_name('model://chair/') == 'chair'
+    assert compose.model_name('simready://mug') is None
+    lay = layout.Layout(name='w', path=Path('w.yaml'), shell='s', models=[
+        {'name': 'a', 'uri': url}, {'name': 'b', 'uri': 'model://chair'}, {'name': 'c', 'uri': 'toxsam://x'}])
+    assert compose.model_uris([lay]) == ['chair', 'fuel_small_dry_bag_handle']
+    assert compose.fuel_uris([lay]) == {'fuel_small_dry_bag_handle': url}
+    assert usd_world.model_usd(url, '/m') == '/m/fuel_small_dry_bag_handle/fuel_small_dry_bag_handle.usda'

@@ -22,6 +22,22 @@ def is_fuel(uri):
     return bool(FUEL_URL.match((uri or '').strip()))
 
 
+def model_name(uri):
+    """Name a Fuel model is exported under (USD / MJCF, <fmt>/models/<name>/) and registered with in
+    config/model_assets.yaml: fuel_<model name>, lower-case, runs of other characters as _ (Cafe table ->
+    fuel_cafe_table)."""
+    m = FUEL_URL.match((uri or '').strip())
+    if m is None:
+        raise ValueError(f'not a Fuel model URL: {uri}')
+    return 'fuel_' + re.sub(r'[^a-z0-9]+', '_', unquote(m['name']).lower()).strip('_')
+
+
+def local_model(uri, staging_dir, download=True):
+    """Folder of a local copy of a Fuel model (in staging_dir) whose file URIs point into the Fuel cache, for the
+    converters (sdf2usd / sdf2mjcf have no Fuel support)."""
+    return _localized_copy(local_dir(uri, download), staging_dir)
+
+
 def cache_root():
     return Path(os.environ.get('GZ_FUEL_CACHE_PATH') or Path.home() / '.gz' / 'fuel')
 
