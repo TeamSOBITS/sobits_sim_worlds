@@ -11,6 +11,7 @@ Calls block the calling thread until the service answers, so the node must be sp
   client.alias('robot_body', '/sobit_light/Geometry/base_footprint')  # explicit simulator ids for a scene name
   client.get_twist('box'); client.get_bounds('box'); client.exists('box')
 """
+import re
 from threading import Event
 
 from geometry_msgs.msg import Pose
@@ -48,6 +49,8 @@ class SceneClient:
         self._parked = {}     # name -> park slot (profiles that park on remove)
         self._gz_world = None  # world of the native set_pose (gz)
         self._alias = {}       # name -> (path, body): explicit simulator ids, see alias()
+        self._looked_up = set()  # names already searched among the world file's models (Isaac)
+        self._in_world = set()   # names found there: they exist, a spawn moves them
 
     # ------------------------------------------------------------------ plumbing
     def _client(self, srv_type, name):
@@ -71,17 +74,49 @@ class SceneClient:
             return None
         return future.result()
 
+    def world_models(self):
+        """{name: prim path} of the models the loaded world file placed, where the simulator lists them by path under
+        the world's prim (Isaac Sim: /<world>/<model>; a name is the last path element, as the world composer wrote
+        it: letters, digits and _). {} elsewhere: there such models are top-level entities()."""
+        if not self.profile.path_names:
+            return {}
+        res = self._call(GetEntities, 'get_entities', GetEntities.Request())
+        if res is None or res.result.result != Result.RESULT_OK:
+            return {}
+        found, twice = {}, set()
+        for path in res.entities:
+            parts = path.strip('/').split('/')
+            if len(parts) == 2:
+                twice.add(parts[1]) if parts[1] in found else found.setdefault(parts[1], '/' + '/'.join(parts))
+        return {n: p for n, p in found.items() if n not in twice}
+
+    def _find(self, name):
+        """A name nobody spawned or aliased may be a model of the world file (furniture, the objects of a task the
+        world was launched with): address it by its prim path from then on (Isaac Sim; looked up once per name)."""
+        if (not self.profile.path_names or name in self._alias or name in self._looked_up
+                or name in self._parked):
+            return
+        self._looked_up.add(name)
+        path = self.world_models().get(re.sub(r'[^A-Za-z0-9_]', '_', name))
+        if path:
+            body = self._bodies.get(name)
+            self.alias(name, path, path + '/' + body if body else None)
+            self._in_world.add(name)
+
     def _entity(self, name):
         """Id of the body whose state is read and set."""
+        self._find(name)
         if name in self._alias:
             return self._alias[name][1]
         return self.profile.entity(name, self._bodies.get(name))
 
     def _path(self, name):
         """Id of the whole entity (bounds, delete, membership)."""
+        self._find(name)
         return self._alias[name][0] if name in self._alias else self.profile.entity(name)
 
     def _spawn_name(self, name):
+        self._find(name)
         return self._alias[name][0].strip('/') if name in self._alias else name
 
     def alias(self, name, path, body=None):
@@ -190,7 +225,8 @@ class SceneClient:
         """Spawn the model (from uri, or from resource_string, e.g. an SDF document, when given), or teleport it
         when the name is already taken (also a parked entity)."""
         self.register(name, uri)
-        if name in self._parked:
+        self._find(name)
+        if name in self._parked or name in self._in_world:  # parked, or a model the world file placed: it is there
             return self.set_pose(name, pose)
         req = SpawnEntity.Request(name=self._spawn_name(name), allow_renaming=False, resource_string=resource_string,
                                   uri='' if resource_string else self.profile.resolve_uri(uri, self.asset_root))

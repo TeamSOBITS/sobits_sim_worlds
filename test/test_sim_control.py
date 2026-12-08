@@ -230,3 +230,21 @@ def test_alias_spawn_name(sim, msgs, monkeypatch):
     assert client.exists('obj')  # mujoco lists 'can' for the alias '/can'
     if sim == 'gz':  # gz moves address the model name
         assert client.spawn('obj', 'model://can', (2, 0, 0)) and fake.calls[-1] == 'gz_set_pose'
+
+
+def test_isaac_finds_the_models_of_the_world_file(msgs, monkeypatch):
+    """Isaac Sim lists a world file's models by path (/<world>/<model>): a plain name reaches them, a spawn of one
+    moves it instead of adding a second object, and other simulators are unchanged."""
+    client, fake = client_for('isaac', msgs, monkeypatch)
+    fake.entities.update({'/arena': None, '/arena/long_table': None, '/arena/living_room_shelf': None,
+                          '/arena/random_ycb_013_apple_1': None, '/sobit_home': None, '/sobit_home/base_link': None,
+                          '/other/base_link': None})
+    assert client.world_models()['long_table'] == '/arena/long_table'
+    assert 'base_link' not in client.world_models()  # under two parents: not a name to guess
+    assert client.get_pose('long_table') is not None and fake.requested == '/arena/long_table'
+    assert client.get_pose('living_room#shelf') is not None and fake.requested == '/arena/living_room_shelf'
+    n = len(fake.entities)
+    assert client.spawn('random_ycb_013_apple_1', 'model://ycb_013_apple', (1, 0, 0))
+    assert len(fake.entities) == n and fake.moved.startswith('/arena/random_ycb_013_apple_1')
+    assert client.spawn('new_one', 'model://ycb_013_apple', (1, 0, 0)) and '/new_one' in fake.entities
+    assert client_for('gz', msgs, monkeypatch)[0].world_models() == {}
