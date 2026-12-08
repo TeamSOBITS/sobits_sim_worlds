@@ -133,6 +133,7 @@
 
   <world name='rcjo2025_arena_infra'>
     <xacro:world_common/>
+    <xacro:wood_floor/>  <!-- the floor to look at: visual only -->
     <xacro:rcjo2025_frame name="rcjo2025_frame" wall_h="${2.5 if closed else 0.8}" ceiling="${closed}" lights="${closed}"/>
     <xacro:rcjo2025_doors front_x="-5.0" upper="$(arg door_upper)" lower="$(arg door_lower)"/>
   </world>

@@ -532,8 +532,9 @@ GPSRタスクの人モデルも，同様に対象の部屋の周辺で衝突回�
 3. レイアウトに`uri: model://rcw26_<name>`で置く．
 
 > [!NOTE]
-> 床は全シミュレータ共通で，`worlds/include/world_common.xacro`が定義する．木目のタイル（`floor_plane_*`）は
-> ビジュアルのみで，コリジョンも摩擦も持たない．ロボットと物体は1枚のコリジョン平面（`ground_plane`）が支える．
+> 床は全シミュレータ共通で，`worlds/include/world_common.xacro`が定義する．ロボットと物体は1枚のコリジョン平面
+> （`ground_plane`，見えない）が支える．床の見た目は各シェルが持ち，ビジュアルのみでコリジョンも摩擦も持たない．
+> アリーナのシェルは`<xacro:wood_floor/>`（`floor_plane_*`タイル）を呼び，`empty_infra`は床を表示しない．
 > 床の摩擦はそこだけで設定する（`floor_mu`・`floor_mu2`：100 / 50．エクスポートはMuJoCoで1.0，Isaac Simで0.5に
 > 制限する）．床のメッシュやタイルにコリジョンを付けないこと．タイルのマテリアルには`<diffuse>`項が必要である
 > （素の`<plane>`＋`albedo_map`は黒く表示される）．
