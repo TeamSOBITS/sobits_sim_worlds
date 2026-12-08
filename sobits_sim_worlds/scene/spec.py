@@ -5,7 +5,11 @@ experiment places and re-draws per reset in a world. No ROS imports.
   active_preset: pickup_block   # preset of a reset that names none (else 'default')
   presets:
     <preset>:
-      models: {<name>: {pose: {x, y, z[, roll, pitch, yaw]}, randomize: {<field>: [lo, hi]}, radius: m, uri: ...}}
+      models: {<name>: {pose: {x, y, z[, roll, pitch, yaw]}, randomize: {<field>: [lo, hi]}, radius: m, uri: ...,
+                        on_surface: {model: <furniture of the world>, surface: <its surface, default top>}}}
+                                # on_surface: pose and randomize are measured from the centre of that surface (x / y along
+                                # the furniture's axes, z above the surface), so the object follows the furniture;
+                                # without it the pose is a world pose
                                 # radius is optional: left out, the uri's one in config/object_catalog.yaml, else 0
       pool: {<name>: {...}}     # candidates, same blocks as models
       pool_count: [lo, hi]      # drawn from pool per reset
@@ -28,7 +32,7 @@ from pathlib import Path
 import yaml
 
 from sobits_sim_worlds.assets.layout import PKG
-from sobits_sim_worlds.geometry import POSE_FIELDS
+from sobits_sim_worlds.geometry import POSE_FIELDS, in_frame, yaw_of
 
 TASKS_DIR = PKG / 'config' / 'tasks'
 
@@ -42,6 +46,7 @@ class Scene:
     active_preset: str = ''
     presets: dict = field(default_factory=dict)   # name -> {'models': [entry], 'pool': [entry][, 'pool_count']}
     reference: dict = field(default_factory=dict)  # preset -> {name: pose dict}, never placed
+    _layout: object = field(default=None, repr=False, compare=False)
 
     def resetter_scene(self):
         """The scene dict randomization.resetter.WorldResetter walks."""
@@ -57,20 +62,50 @@ class Scene:
                         _log.warning('model %r has two uris; keeping %r', e['name'], out[e['name']])
         return out
 
+    def layout(self):
+        """The world layout of the task's world (loaded once)."""
+        if self._layout is None:
+            from sobits_sim_worlds.worldgen import layout
+            if not self.world:
+                raise KeyError('task %s names no world (needed for a model with on_surface:)' % self.path.stem)
+            self._layout = layout.load(self.world)
+        return self._layout
+
+    def frame(self, on, lay=None, live=None):
+        """The frame {x, y, z, yaw} in the world of the surface a model stands on (on_surface: {model, surface}): the
+        surface of config/model_surfaces.yaml at the furniture's pose -- live (x, y, z, qx, qy, qz, qw) when given,
+        else its pose in lay (default: the task's world layout). The furniture is taken as upright."""
+        from sobits_sim_worlds.worldgen import surfaces
+        lay = lay or self.layout()
+        model = next((m for m in lay.models if m['name'] == on['model']), None)
+        if model is None:
+            raise KeyError('world %s has no model %r' % (lay.name, on['model']))
+        pose = model['pose']
+        if live is not None:
+            pose = {'x': live[0], 'y': live[1], 'z': live[2], 'yaw': yaw_of(live[3:7])}
+        rect = surfaces.world_rect(pose, surfaces.surface(model['uri'], on.get('surface') or None))
+        return {'x': rect['x'], 'y': rect['y'], 'z': rect['z'], 'yaw': float(pose.get('yaw', 0.0))}
+
+    def world_pose(self, entry, lay=None):
+        """The nominal world pose dict of a model entry (its pose, through its on_surface when it has one)."""
+        return in_frame(self.frame(entry['on'], lay), entry['pose']) if entry.get('on') else dict(entry['pose'])
+
     def model_pose(self, preset, name):
-        """Nominal pose dict of a model (models, pool or reference) in a preset, None when absent."""
+        """Nominal world pose dict of a model (models, pool or reference) in a preset, None when absent."""
         data = self.presets.get(preset) or {}
-        found = next((e['pose'] for e in data.get('models', []) + data.get('pool', []) if e['name'] == name), None)
+        found = next((self.world_pose(e) for e in data.get('models', []) + data.get('pool', [])
+                      if e['name'] == name), None)
         return found if found is not None else (self.reference.get(preset) or {}).get(name)
 
 
-    def layout_models(self, preset=''):
+    def layout_models(self, preset='', lay=None):
         """The models of a preset ('' = active_preset, else 'default') a world can include (a uri with a scheme:
-        model://, primitive://, simready://, ...), as world layout models at their nominal poses, free to move."""
+        model://, primitive://, simready://, ...), as world layout models at their nominal poses (an on_surface is that of
+        lay, default the task's world), free to move."""
         preset = preset or self.active_preset or 'default'
         if preset not in self.presets:
             raise KeyError('task %s has no preset %r (it has: %s)' % (self.path.stem, preset, ', '.join(self.presets)))
-        return [{'name': e['name'], 'uri': e['uri'], 'pose': dict(e['pose']), 'static': False}
+        return [{'name': e['name'], 'uri': e['uri'], 'pose': self.world_pose(e, lay), 'static': False}
                 for e in self.presets[preset]['models'] if '://' in e.get('uri', '')]
 
 
@@ -82,7 +117,7 @@ def add_to_world(lay, task):
         return lay
     name, _, preset = str(task).partition(':')
     have = {m['name'] for m in lay.models}
-    lay.models = lay.models + [m for m in load(name).layout_models(preset) if m['name'] not in have]
+    lay.models = lay.models + [m for m in load(name).layout_models(preset, lay) if m['name'] not in have]
     return lay
 
 
@@ -153,5 +188,16 @@ def _entries(preset, block):
         entry['radius'] = _radius(spec)
         if spec.get('uri'):
             entry['uri'] = str(spec['uri'])
+        if True in spec:  # YAML reads a bare `on:` key as the boolean true
+            _log.warning('preset %r: %r has a key `on:` (YAML reads it as true); write on_surface: -- skipped',
+                         preset, name)
+            continue
+        if spec.get('on_surface'):
+            on = spec['on_surface'] if isinstance(spec['on_surface'], dict) else {'model': spec['on_surface']}
+            if not on.get('model'):
+                _log.warning('preset %r: %r on_surface: needs a model (the furniture it stands on) -- skipped',
+                             preset, name)
+                continue
+            entry['on'] = {'model': str(on['model']), 'surface': str(on.get('surface') or '')}
         entries.append(entry)
     return entries

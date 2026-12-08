@@ -49,6 +49,23 @@ def from_wxyz(q):
     return (q[1], q[2], q[3], q[0])
 
 
+def yaw_of(q):
+    """Yaw (rotation about Z) of an (x, y, z, w) quaternion."""
+    x, y, z, w = q
+    return math.atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
+
+
+def in_frame(frame, pose):
+    """A pose dict given in a frame ({x, y, z, yaw} in the world: an upright surface) as a world pose dict:
+    x / y turn with the frame's yaw, z is above it, yaw adds; roll and pitch are kept."""
+    c, s = math.cos(frame['yaw']), math.sin(frame['yaw'])
+    out = {k: float(pose.get(k, 0.0)) for k in POSE_FIELDS}
+    x, y = out['x'], out['y']
+    out.update(x=frame['x'] + c * x - s * y, y=frame['y'] + s * x + c * y, z=frame['z'] + out['z'],
+               yaw=frame['yaw'] + out['yaw'])
+    return out
+
+
 def parse_pose(text):
     """An SDF <pose> 'x y z roll pitch yaw' as a list of 6 floats (missing values are 0; None or '' is the origin)."""
     pose = [float(v) for v in (text or '').split()][:6]

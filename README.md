@@ -380,6 +380,20 @@ $ ros2 launch sobit_home_bringup sim_minimal.launch.py world_model:=rcw2026_aren
 in Gazebo, Isaac Sim and MuJoCo. `precomp2025_arena_objects`, `rcjo2025_arena_objects` and `doing_laundry_objects`
 are the objects those worlds used to place themselves.
 
+A task object can stand on a furniture surface instead of at a world pose. Its `pose` and `randomize` ranges are
+then measured from the centre of that surface (`config/model_surfaces.yaml`; x / y along the furniture's axes, z
+above the surface), and it follows the furniture: a reset reads where the furniture is at that moment.
+
+```yaml
+apple:
+  uri: "model://ycb_013_apple"
+  on_surface: {model: long_table, surface: top}   # furniture of the world; surface defaults to top
+  pose: {x: 0.3, y: 0.0, z: 0.01}
+  randomize: {x: [-0.05, 0.05], y: [-0.05, 0.05]}
+```
+
+A model without `on_surface` keeps a world pose. (The key is not `on`: YAML reads a bare `on` as `true`.)
+
 A variant starts from another layout: `extends: rcw2026_arena`, `remove: [bed_cushion]`, and the models it lists replace
 or add to the parent's. A uri is `model://<name>` (a model folder, or a Gazebo Fuel model by the name `config/model_assets.yaml` registers it under: `model://fuel_fridge` is `fuel://OpenRobotics/Fridge` there, and Gazebo downloads it), `simready://`, `toxsam://` or `primitive://<name>` (a box, cylinder
 or sphere from `config/primitive_models.yaml`, written for each simulator on first use and never uploaded); one that resolves to

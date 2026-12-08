@@ -10,6 +10,10 @@ A preset may also carry a `pool`: candidate models of which `pool_count`
 [lo, hi] are drawn per reset and placed like `models`. Undrawn spawned (uri)
 models, and those of other presets, are removed via remove_fn: objects resting
 on the floor cost real-time factor (4 coincident ground planes).
+
+A model with `on_surface: {model, surface}` gives its pose and randomize ranges from the centre of that furniture surface:
+frame_fn(on) returns the surface's frame {x, y, z, yaw} in the world at this reset, and the drawn pose is turned
+into a world pose before the overlap check (the draws themselves are the same as for a world pose).
 """
 
 from __future__ import annotations
@@ -18,7 +22,7 @@ from dataclasses import dataclass, field
 import random
 from typing import Any, Callable, Dict, List, Optional
 
-from sobits_sim_worlds.geometry import POSE_FIELDS, quat_from_rpy
+from sobits_sim_worlds.geometry import POSE_FIELDS, in_frame, quat_from_rpy
 from sobits_sim_worlds.randomization import clearance
 
 
@@ -57,10 +61,12 @@ class WorldResetter:
         logger: Optional[Any] = None,
         max_placement_tries: int = 100,
         remove_fn: Optional[RemoveFn] = None,
+        frame_fn: Optional[Callable[[Dict[str, Any]], Dict[str, float]]] = None,
     ) -> None:
         self._scene = scene
         self._set_pose_fn = set_pose_fn
         self._remove_fn = remove_fn
+        self._frame_fn = frame_fn
         self._logger = logger
         self._max_tries = max(1, int(max_placement_tries))
 
@@ -99,6 +105,8 @@ class WorldResetter:
         # is teleported -- a mid-list clash would otherwise need a rollback.
         placed: List[tuple] = []
         plan: List[tuple] = []
+        frames: Dict[tuple, Any] = {}   # (model, surface) -> frame, looked up once per reset
+        unplaced: List[str] = []
         for entry in list(models) + drawn:
             if not isinstance(entry, dict) or 'name' not in entry or 'pose' not in entry:
                 self._warn('Skipping malformed model entry: {!r}'.format(entry))
@@ -109,13 +117,19 @@ class WorldResetter:
                 self._warn('Skipping {!r}: pose is not a mapping.'.format(name))
                 continue
 
-            sampled = self._sample_clear_pose(name, entry, placed)
+            frame = None
+            if entry.get('on'):
+                frame = self._frame_of(name, entry['on'], frames)
+                if frame is None:
+                    unplaced.append(name)
+                    continue
+            sampled = self._sample_clear_pose(name, entry, placed, frame)
             placed.append((sampled['x'], sampled['y'], self._radius_of(entry)))
             plan.append((name, sampled))
         placed_names = [name for name, _ in plan]
 
         reset_names: List[str] = []
-        failed_names: List[str] = []
+        failed_names: List[str] = list(unplaced)
         self._remove_models(to_remove)
         for name, sampled in plan:
             x, y, z = sampled['x'], sampled['y'], sampled['z']
@@ -188,8 +202,21 @@ class WorldResetter:
         except (TypeError, ValueError):
             return 0.0
 
+    def _frame_of(self, name: str, on: Dict[str, Any], frames: Dict[tuple, Any]):
+        """The world frame of the surface a model stands on (None, warned, when it cannot be found)."""
+        key = (on.get('model'), on.get('surface'))
+        if key not in frames:
+            try:
+                if self._frame_fn is None:
+                    raise RuntimeError('this resetter was given no frame_fn')
+                frames[key] = self._frame_fn(on)
+            except Exception as exc:
+                self._warn('{!r}: on {} -- {}'.format(name, on, exc))
+                frames[key] = None
+        return frames[key]
+
     def _sample_clear_pose(
-        self, name: str, entry: Dict[str, Any], placed: List[tuple]
+        self, name: str, entry: Dict[str, Any], placed: List[tuple], frame: Optional[Dict[str, float]] = None
     ) -> Dict[str, float]:
         """
         Sample a pose whose radius does not overlap an already-placed model.
@@ -201,11 +228,15 @@ class WorldResetter:
         pose = entry['pose']
         randomize = entry.get('randomize')
         radius = self._radius_of(entry)
+        def draw():
+            sampled = self._sample_pose(pose, randomize)
+            return in_frame(frame, sampled) if frame else sampled
+
         if not isinstance(randomize, dict) or radius <= 0.0:
-            return self._sample_pose(pose, randomize)
+            return draw()
 
         sampled, tries = clearance.sample_clear(
-            lambda: self._sample_pose(pose, randomize), lambda p: (p['x'], p['y']),
+            draw, lambda p: (p['x'], p['y']),
             radius, placed, self._max_tries,
         )
         if tries is None:

@@ -375,6 +375,20 @@ $ ros2 launch sobit_home_bringup sim_minimal.launch.py world_model:=rcw2026_aren
 （Gazebo・Isaac Sim・MuJoCo共通）．`precomp2025_arena_objects`・`rcjo2025_arena_objects`・`doing_laundry_objects`は，
 これらのワールドが以前自分で置いていた物体である．
 
+タスクの物体は，ワールド座標の代わりに家具の面の上に置ける．その場合`pose`と`randomize`の範囲は面の中心から測り
+（`config/model_surfaces.yaml`．x / yは家具の軸方向，zは面からの高さ），物体は家具に追従する．リセットはその時点の
+家具の位置を読む．
+
+```yaml
+apple:
+  uri: "model://ycb_013_apple"
+  on_surface: {model: long_table, surface: top}   # ワールドの家具．surfaceの既定はtop
+  pose: {x: 0.3, y: 0.0, z: 0.01}
+  randomize: {x: [-0.05, 0.05], y: [-0.05, 0.05]}
+```
+
+`on_surface`のないモデルはワールド座標の姿勢のままである．（キーを`on`にしないのは，YAMLが`on`を`true`と読むため．）
+
 派生は別のレイアウトから始める：`extends: rcw2026_arena`，`remove: [bed_cushion]`．書いたモデルは親の同名モデルを置き換えるか
 追加される．uriは`model://<name>`（モデルフォルダ，または`config/model_assets.yaml`に登録した名前で指すGazebo Fuelのモデル．`model://fuel_fridge`はそこで`fuel://OpenRobotics/Fridge`を指し，Gazeboがダウンロードする）・`simready://`・`toxsam://`・`primitive://<name>`（`config/primitive_models.yaml`の
 箱・円柱・球．初回使用時に各シミュレータ用に書き出し，アップロードしない）で，（`args`経由で）`none`になるものは

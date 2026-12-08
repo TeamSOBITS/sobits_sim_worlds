@@ -1,7 +1,8 @@
 """SceneResetter (ADR 0003): a scene preset sampled by WorldResetter and placed through SceneClient (ADR 0002).
 
 A model with a uri is spawned the first time (teleported when the simulator already has it), teleported afterwards;
-models outside the drawn preset are removed (Gazebo deletes, Isaac Sim / MuJoCo park). Blocking like SceneClient: spin
+models outside the drawn preset are removed (Gazebo deletes, Isaac Sim / MuJoCo park). A model with on_surface: stands on a
+furniture surface: its pose is taken from where that furniture is at the reset. Blocking like SceneClient: spin
 the node in another thread.
 
   resetter = SceneResetter(node, 'gz', spec.load('sobit_home'), callback_group=cb)
@@ -23,7 +24,8 @@ class SceneResetter:
         for name, uri in self._uris.items():  # models a previous run spawned move as objects too
             self.client.register(name, uri)
         self._resetter = WorldResetter(scene.resetter_scene(), self._place, logger=node.get_logger(),
-                                       max_placement_tries=max_placement_tries, remove_fn=self._remove)
+                                       max_placement_tries=max_placement_tries, remove_fn=self._remove,
+                                       frame_fn=self._frame)
 
     def reset(self, preset=''):
         """Sample and place a preset ('' = the scene's active_preset, else 'default')."""
@@ -31,6 +33,11 @@ class SceneResetter:
 
     def effective_preset(self, preset=''):
         return preset or self.scene.active_preset or 'default'
+
+    def _frame(self, on):
+        """The surface a model stands on, where its furniture is now (the simulator's pose of it; the world layout's
+        when the simulator does not know the furniture by that name)."""
+        return self.scene.frame(on, live=self.client.get_pose(on['model']))
 
     def _place(self, name, x, y, z, qx, qy, qz, qw):
         pose = (x, y, z, qx, qy, qz, qw)

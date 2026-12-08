@@ -129,3 +129,60 @@ def test_worlds_hold_furniture_and_tasks_the_objects():
     assert len(spec.add_to_world(with_can, 'sobit_home:can_on_table').models) == n + 1  # a name is added once
     with pytest.raises(KeyError, match='nope'):
         spec.add_to_world(layout.load('rcw2026_arena'), 'sobit_home:nope')
+
+
+ON_TASK = '''
+world: rcjo2026_arena
+presets:
+  default:
+    models:
+      apple:
+        uri: "model://ycb_013_apple"
+        on_surface: {model: long_table, surface: top}
+        pose: {x: 0.2, y: 0.1, z: 0.005}
+        randomize: {x: [-0.05, 0.05]}
+      free: {uri: "model://ycb_014_lemon", pose: {x: 1.0, y: 1.0, z: 0.0}}
+'''
+
+
+def test_a_model_on_a_surface_follows_its_furniture(tmp_path):
+    """on_surface: {model, surface}: the pose is measured from the surface centre, wherever the furniture is."""
+    import math
+    import random
+    from sobits_sim_worlds.geometry import quat_from_rpy
+    from sobits_sim_worlds.randomization.resetter import WorldResetter
+    from sobits_sim_worlds.worldgen import layout, surfaces
+    f = tmp_path / 'on.yaml'
+    f.write_text(ON_TASK)
+    scene = spec.load(f)
+    lay = layout.load('rcjo2026_arena')
+    table = next(m for m in lay.models if m['name'] == 'long_table')
+    top = surfaces.world_rect(table['pose'], surfaces.surface(table['uri'], 'top'))
+    c, s = math.cos(table['pose'].get('yaw', 0.0)), math.sin(table['pose'].get('yaw', 0.0))
+
+    # nominal: what a launch with task:= composes, and what model_pose reports
+    apple = next(m for m in scene.layout_models() if m['name'] == 'apple')
+    assert apple['pose']['x'] == pytest.approx(top['x'] + c * 0.2 - s * 0.1)
+    assert apple['pose']['y'] == pytest.approx(top['y'] + s * 0.2 + c * 0.1)
+    assert apple['pose']['z'] == pytest.approx(top['z'] + 0.005)
+    assert scene.model_pose('default', 'apple') == apple['pose']
+    assert scene.model_pose('default', 'free')['x'] == 1.0  # no on_surface: a world pose
+
+    # a reset asks where the furniture is now: moved 1 m and turned a quarter, the apple goes with it
+    live = (table['pose']['x'] + 1.0, table['pose']['y'], 0.0) + quat_from_rpy(0, 0, table['pose'].get('yaw', 0.0) + math.pi / 2)
+    calls = {}
+    random.seed(0)
+    r = WorldResetter(scene.resetter_scene(), lambda n, *p: calls.setdefault(n, p) is not None,
+                      frame_fn=lambda on: scene.frame(on, live=live))
+    assert r.reset().success
+    moved = scene.frame({'model': 'long_table', 'surface': 'top'}, live=live)
+    x, y, z = calls['apple'][:3]
+    lx = (x - moved['x']) * math.cos(moved['yaw']) + (y - moved['y']) * math.sin(moved['yaw'])
+    ly = -(x - moved['x']) * math.sin(moved['yaw']) + (y - moved['y']) * math.cos(moved['yaw'])
+    assert 0.15 <= lx <= 0.25 and ly == pytest.approx(0.1) and z == pytest.approx(top['z'] + 0.005)
+    assert calls['free'][:2] == (1.0, 1.0)
+
+    # furniture the world does not have: that model fails, the others are placed
+    r = WorldResetter(scene.resetter_scene(), lambda n, *p: True, frame_fn=lambda on: scene.frame({'model': 'nope'}))
+    result = r.reset()
+    assert not result.success and 'apple' in result.message and result.models_reset == ['free']

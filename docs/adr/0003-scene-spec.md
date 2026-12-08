@@ -61,6 +61,19 @@ sobits_sim_worlds/
                            teleport afterwards, remove = delete or park)
 ```
 
+## Amendment: objects on a furniture surface (user, 2026-12-08)
+
+- A model may carry `on_surface: {model: <furniture>, surface: <name, default top>}`. Its `pose` and `randomize`
+  are then relative to the centre of that surface of `config/model_surfaces.yaml` (x / y along the furniture's
+  axes, z above it, yaw added to the furniture's); the furniture is taken as upright.
+- The frame is resolved when the object is placed: a launch with `task:=` uses the layout's furniture pose, a reset
+  the simulator's pose of the furniture (the layout's when the simulator does not know that name), once per reset.
+  The pose is turned into a world pose before the overlap check; the random draws are the same as for a world pose.
+- Furniture missing from the world fails that model only. `on:` is refused (YAML reads it as `true`).
+- Measured (2026-12-08): a static furniture model moved at runtime keeps colliding at its new place in Gazebo
+  (set_entity_state), Isaac Sim (set_entity_state) and MuJoCo (`model.body_pos`; not exposed by the MuJoCo server,
+  which only moves free bodies).
+
 ## Consequences
 
 - Equivalence: the moved `WorldResetter` on the converted scene files must reproduce `test/reset_baseline/data`
