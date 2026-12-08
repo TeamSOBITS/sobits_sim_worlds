@@ -89,14 +89,19 @@ def private_world(world):
     return any(world == w or world == w + '_closed' for w in layout.PRIVATE_WORLDS)
 
 
-def usd_shell_textures(export, shell):
-    """Textures a shell USD references (usd/shells/materials/...), relative to the export."""
-    path = export / layout.shell_file('usd', shell)
+def usd_textures(export, rel):
+    """Textures the USD export/<rel> references in its materials/ folder, relative to the export."""
+    path = export / rel
     if not path.is_file():
         return []
     base = path.parent
     refs = set(re.findall(r'@(materials/[^@]+)@', path.read_text()))
     return sorted((base / r).relative_to(export).as_posix() for r in refs)
+
+
+def usd_shell_textures(export, shell):
+    """Textures a shell USD references (usd/shells/materials/...), relative to the export."""
+    return usd_textures(export, layout.shell_file('usd', shell))
 
 
 def layout_patterns(export, world, formats, visibility='public', entries=None):
@@ -138,8 +143,8 @@ def upload_patterns(export, formats, robots=None, models=None):
         allow += layout_patterns(export, w, formats)
     for w in publishable_worlds(export):
         allow += [pat for f in formats + ['sdf'] for pat in layout.world_own_patterns(f, w)]
-    if 'usd' in formats:
-        allow.append('%s/*' % layout.MATERIALS)
+        if 'usd' in formats:  # only the usd/materials/ textures a published full world uses
+            allow += usd_textures(export, layout.world_file('usd', w))
     for m in public_models() if models is None else models:
         allow += [pat for f in formats for pat in layout.model_patterns(f, m)]
     for r in robot_names(export):

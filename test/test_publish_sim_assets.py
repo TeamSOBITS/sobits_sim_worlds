@@ -26,7 +26,7 @@ EXPORT = [
     'robots/bot.json', 'usd/robots/bot/bot.usd', 'mjcf/robots/bot/bot.xml',
     # kept local
     'mjcf/arena/scene_bot.xml', 'mjcf/arena_can/arena_can.xml', 'usd/arena_can.usda',
-    'usd/models/unregistered/unregistered.usda',
+    'usd/models/unregistered/unregistered.usda', 'usd/materials/unused.png',
     'usd/robots/bot_ee/bot_ee.usd', 'usd/robots/bot/bak_1/bot.usd', 'mjcf/robots/bot/bot.xml.bak_x',
     'sdf/%s.sdf' % PRIVATE, 'sdf/%s_closed.sdf' % PRIVATE, 'usd/%s.usda' % PRIVATE,
     'mjcf/%s/%s.xml' % (PRIVATE, PRIVATE), 'export.log', '_staging_x/x.usda',
@@ -41,6 +41,7 @@ def export(tmp_path):
     for f in EXPORT:
         (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / f).write_text('x')
+    (tmp_path / 'usd/arena.usda').write_text('asset inputs:file = @materials/wood.png@')  # used; unused.png is not
     return tmp_path
 
 
