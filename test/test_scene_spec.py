@@ -90,12 +90,16 @@ def test_scene_resetter(tmp_path):
                             ('set_pose', 'robot'), ('spawn', 'box', 'model://box')]
 
 
-def test_placement_areas_live_in_the_world_layouts():
-    """worldgen placement areas are a key of the world layout (no separate file); a task file has none."""
-    from sobits_sim_worlds.worldgen import layout, placement
-    assert layout.load('rcjo2025_arena').placement_areas
-    assert placement.placement_area_specs('pnp_challenge') == layout.load('pnp_challenge').placement_areas
-    assert not (spec.TASKS_DIR / 'rcjo2025_arena.yaml').exists()
+def test_random_objects_are_a_tasks():
+    """Where random objects go is a task's random: block (config/tasks/<world>_random.yaml), not the world's."""
+    from sobits_sim_worlds.worldgen import layout
+    scene = spec.load('rcjo2025_arena_random')
+    assert scene.world == 'rcjo2025_arena' and scene.presets['default']['random']['count'] == 15
+    assert scene.uris() == {} and scene.model_pose('default', 'random_01') is None
+    lay = spec.add_to_world(layout.load('rcjo2025_arena'), 'rcjo2025_arena_random')  # drawn once for a launch
+    added = [m for m in lay.models if m['name'].startswith('random_')]
+    assert len(added) == 15 and not any(m['static'] for m in added)
+    assert all(m['pose']['z'] > 0.3 for m in added)  # on furniture, not on the floor
 
 
 def test_a_task_model_without_a_radius_takes_the_catalogue_one():

@@ -66,6 +66,18 @@ def in_frame(frame, pose):
     return out
 
 
+def to_frame(frame, pose):
+    """The inverse of in_frame: a world pose dict as a pose dict in a frame ({x, y, z, yaw} in the world); yaw is
+    wrapped to [-pi, pi]."""
+    c, s = math.cos(frame['yaw']), math.sin(frame['yaw'])
+    out = {k: float(pose.get(k, 0.0)) for k in POSE_FIELDS}
+    dx, dy = out['x'] - frame['x'], out['y'] - frame['y']
+    yaw = out['yaw'] - frame['yaw']
+    out.update(x=c * dx + s * dy, y=-s * dx + c * dy, z=out['z'] - frame['z'],
+               yaw=math.atan2(math.sin(yaw), math.cos(yaw)))
+    return out
+
+
 def parse_pose(text):
     """An SDF <pose> 'x y z roll pitch yaw' as a list of 6 floats (missing values are 0; None or '' is the origin)."""
     pose = [float(v) for v in (text or '').split()][:6]

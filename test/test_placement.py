@@ -1,15 +1,22 @@
-"""Random objects on furniture: the object catalogue, the furniture surfaces, the shared overlap rule and the random
-world layouts (worldgen.placement)."""
+"""Random objects on furniture: the object catalogue, the furniture surfaces, the shared overlap rule and the random:
+block of a task (worldgen.placement)."""
 import collections
 import math
 import random
 
 import pytest
 
+import yaml
+
+from sobits_sim_worlds.geometry import in_frame
 from sobits_sim_worlds.randomization import clearance
+from sobits_sim_worlds.scene import spec
 from sobits_sim_worlds.worldgen import catalog, layout, placement, surfaces
 
-WORLDS = [n for n in layout.names() if layout.load(n).placement_areas]
+RANDOM_TASKS = sorted(p.stem for p in spec.TASKS_DIR.glob('*.yaml')
+                      if any('random' in d for d in spec.load(p).presets.values()))
+SEATS = ['arm_chair', 'chair', 'chair_gray', 'rcw26_chair', 'aws_robomaker_residential_SofaB_01', 'rcw26_sofa',
+         'sofa_leather', 'aws_robomaker_residential_Bed_01', 'rcw26_bed', 'trash_box']
 
 
 def test_every_object_has_a_written_category_and_a_measured_radius():
@@ -77,55 +84,155 @@ def test_overlap_rule():
     assert clearance.sample_clear(lambda: (0.0, 0.0), lambda p: p, 0.05, placed, 5) == ((0.0, 0.0), None)
 
 
-@pytest.mark.parametrize('world', WORLDS)
-def test_random_objects_stand_on_their_surface_clear_of_each_other(world):
-    areas = {a['area_key']: a for a in placement.load_placement_areas(world, world)}
+def _check_on_surface(entries, lay, block):
+    """Every object stands inside its surface (as placed), fits it, keeps clear of the others on it."""
+    models = {m['name']: m for m in lay.models}
+    on = collections.defaultdict(list)
+    for e in entries:
+        m, e_cat = models[e['on_surface']['model']], catalog.entry(e['uri'])
+        s = surfaces.of(m['uri'])[e['on_surface']['surface']]
+        frame = surfaces.frame(m['pose'], s)
+        world = in_frame(frame, e['pose'])
+        area = next(a for a in placement.random_areas(block, lay)
+                    if a['area_key'] == '%s:%s' % (m['name'], e['on_surface']['surface']))
+        assert abs(e['pose']['x']) <= area['rect']['hx'] + 1e-9 and abs(e['pose']['y']) <= area['rect']['hy'] + 1e-9
+        assert e['pose']['z'] == pytest.approx(placement.DROP - e_cat.get('bottom', 0.0))
+        assert not area['categories'] or e_cat['category'] in area['categories']
+        assert s.get('clearance') is None or catalog.height(e_cat) <= s['clearance']
+        assert all(a <= b for a, b in zip(sorted(e_cat['size'][:2]), sorted(s['size'])))  # it fits on the surface
+        for px, py, pr in on[area['area_key']]:
+            assert math.hypot(world['x'] - px, world['y'] - py) >= pr + e_cat['radius'] + area['gap'] - 1e-9
+        on[area['area_key']].append((world['x'], world['y'], e_cat['radius']))
+
+
+@pytest.mark.parametrize('task', RANDOM_TASKS)
+def test_random_objects_stand_on_their_surface_clear_of_each_other(task):
+    scene = spec.load(task)
+    lay, block = scene.layout(), scene.presets['default']['random']
     for seed in range(5):
-        specs = placement.generate_random_object_specs(world, world, 15, seed=seed)
-        assert specs == placement.generate_random_object_specs(world, world, 15, seed=seed)
-        assert [s['name'] for s in specs] == ['random_ycb_%02d' % i for i in range(1, 16)]
-        on = collections.defaultdict(list)
-        for s in specs:
-            area, e = areas[s['area_key']], catalog.entry(s['uri'])
-            r, (x, y, z, _yaw) = area['rect'], s['pose']
-            u = math.cos(-r['yaw']) * (x - r['x']) - math.sin(-r['yaw']) * (y - r['y'])
-            v = math.sin(-r['yaw']) * (x - r['x']) + math.cos(-r['yaw']) * (y - r['y'])
-            assert abs(u) <= r['hx'] + 1e-9 and abs(v) <= r['hy'] + 1e-9
-            assert z == pytest.approx(r['z'] + placement.DROP - e.get('bottom', 0.0)) and s['static'] is False
-            assert not area['allowed_categories'] or e['category'] in area['allowed_categories']
-            assert r['clearance'] is None or catalog.height(e) <= r['clearance']
-            assert all(a <= b for a, b in zip(sorted(e['size'][:2]), sorted(r['size'])))  # it fits on the surface
-            for px, py, pr in on[s['area_key']]:
-                assert math.hypot(x - px, y - py) >= pr + e['radius'] + placement.GAP - 1e-9
-            on[s['area_key']].append((x, y, e['radius']))
+        entries = scene.random_models('default', seed=seed)
+        assert entries == scene.random_models('default', seed=seed)  # a seed: the same objects every time
+        assert [e['name'] for e in entries] == ['random_%02d' % i for i in range(1, 16)]
+        _check_on_surface(entries, lay, block)
+
+
+def test_a_seed_in_the_block_gives_the_same_objects_and_none_another_set():
+    lay = layout.load('rcjo2025_arena')
+    block = {'count': [3, 6], 'seed': 7, 'prefix': 'obj'}
+    first = placement.expand(block, lay)
+    assert first == placement.expand(block, lay) and 3 <= len(first) <= 6 and first[0]['name'] == 'obj_01'
+    unseeded = [placement.expand({'count': 4}, lay) for _ in range(3)]
+    assert len({str(e) for e in unseeded}) == 3
+
+
+def test_default_surfaces_leave_out_seats_and_high_ones():
+    """Without a surface list: every surface of the world's furniture, but not of models marked objects: false nor
+    above max_height; a task may still name a marked model (explicit opt-in)."""
+    assert all(surfaces.load()[m].get('objects') is False for m in SEATS)
+    assert surfaces.for_objects('model://shelf') and not surfaces.for_objects('model://arm_chair')
+    lay = layout.load('rcjo2025_arena')
+    uri = {m['name']: m['uri'] for m in lay.models}
+    found = placement.default_surfaces(lay)
+    assert ('living_room#long_table', 'top') in found and ('study_room#shelf', 'plate1') in found
+    assert not [m for m, _ in found if surfaces.model_key(uri[m]) in SEATS]
+    assert ('bedroom#arm_chair', 'top') not in found and not [m for m, _ in found if m == 'bedroom#bed']
+    rcw = layout.load('rcw2026_arena')
+    high = [(m['name'], s) for m in rcw.models for s, v in (surfaces.of(m['uri']) or {}).items()
+            if surfaces.world_rect(m['pose'], v)['z'] > 1.6]
+    assert high and not set(high) & set(placement.default_surfaces(rcw))
+    assert set(high) <= set(placement.default_surfaces(rcw, max_height=3.0))
+    chosen = placement.expand({'count': 3, 'seed': 1, 'surfaces': [{'model': 'bedroom#arm_chair'}]}, lay)
+    assert {e['on_surface']['model'] for e in chosen} == {'bedroom#arm_chair'}
+    assert {e['on_surface']['surface'] for e in chosen} == {'top'}  # the surface defaults to top
 
 
 def test_a_full_area_hands_over_and_no_room_is_an_error():
-    areas = placement.load_placement_areas('rcjo2025_arena', 'rcjo2025_arena')
+    lay = layout.load('rcjo2025_arena')
+    areas = placement.random_areas(yaml.safe_load(
+        (spec.TASKS_DIR / 'rcjo2025_arena_random.yaml').read_text())['presets']['default']['random'], lay)
     small = min(areas, key=lambda a: a['rect']['hx'] * a['rect']['hy'])
-    specs = placement.generate_random_object_specs_from_data(
-        12, [dict(small, selection_weight=1000.0), areas[0]], rng=random.Random(1))
-    assert {s['area_key'] for s in specs} == {small['area_key'], areas[0]['area_key']}
-    with pytest.raises(RuntimeError, match='No placement area has room'):
-        placement.generate_random_object_specs_from_data(200, [small], rng=random.Random(1))
-    capped = placement.generate_random_object_specs_from_data(
-        3, [dict(small, max_objects=1), areas[0]], rng=random.Random(2))
-    assert sum(s['area_key'] == small['area_key'] for s in capped) <= 1
+    specs = placement.place(12, [dict(small, weight=1000.0), areas[0]], random.Random(1))
+    assert {s['area']['area_key'] for s in specs} == {small['area_key'], areas[0]['area_key']}
+    with pytest.raises(RuntimeError, match='No surface has room'):
+        placement.place(200, [small], random.Random(1))
+    capped = placement.place(3, [dict(small, max_objects=1), areas[0]], random.Random(2))
+    assert sum(s['area']['area_key'] == small['area_key'] for s in capped) <= 1
 
 
-def test_placement_area_keys_are_checked():
-    assert placement.area_problems({'name': 'a', 'allowed_categories': ['food', 'fruits']}) == []
-    assert 'min_object_spacing' in placement.area_problems({'name': 'a', 'min_object_spacing': 0.1})[0]
-    assert 'kitchen_item' in placement.area_problems({'name': 'a', 'allowed_categories': ['kitchen_item']})[0]
+def test_fixed_models_are_obstacles():
+    """The preset's fixed models block the surface they stand on."""
+    lay = layout.load('rcjo2025_arena')
+    block = {'count': 4, 'seed': 2, 'surfaces': [{'model': 'living_room#long_table'}]}
+    area = placement.random_areas(block, lay)[0]
+    centre = (area['rect']['x'], area['rect']['y'], area['rect']['z'] + 0.05, 0.1)
+    for e in placement.expand(block, lay, obstacles=[centre]):
+        p = in_frame(area['frame'], e['pose'])
+        assert math.hypot(p['x'] - centre[0], p['y'] - centre[1]) >= 0.1 + catalog.entry(e['uri'])['radius']
 
 
-def test_a_random_world_is_a_layout_that_extends_its_base(tmp_path):
-    specs = placement.generate_random_object_specs('rcjo2025_arena', 'rcjo2025_arena', 4, seed=3)
-    (tmp_path / 'random_arena.yaml').write_text(placement.layout_text('rcjo2025_arena', specs, 'seed 3'))
-    lay, base = layout.load(str(tmp_path / 'random_arena.yaml')), layout.load('rcjo2025_arena')
-    assert lay.base == 'rcjo2025_arena' and lay.placement_areas == base.placement_areas
-    added = [m for m in lay.models if m['name'].startswith('random_ycb_')]
-    assert len(added) == 4 and len(lay.models) == len(base.models) + 4 and not any(m['static'] for m in added)
-    assert added[0]['pose']['x'] == pytest.approx(specs[0]['pose'][0], abs=1e-4)
-    sdf = layout.compose_sdf(lay)
-    assert sdf.count('<name>random_ycb_') == 4 and '<world name="rcjo2025_arena">' in sdf.replace("'", '"')
+def test_random_blocks_are_checked():
+    lay = layout.load('rcjo2025_arena')
+    assert placement.random_problems({'count': 3, 'categories': ['food', 'fruits']}, lay) == []
+    assert placement.random_problems({}, lay) == []
+    texts = placement.random_problems({
+        'count': -1, 'colour': 1, 'categories': ['kitchen_item'],
+        'surfaces': [{'model': 'living_room#long_table', 'allowed_categories': ['food']}, {'model': 'nope'},
+                     {'model': 'study_room#shelf', 'surface': 'plate9'},
+                     {'model': 'living_room#tall_table', 'edge_margin': 0.3}]}, lay)
+    want = ["unknown key 'colour'", 'count must be', "unknown category 'kitchen_item'", "unknown key 'allowed_categories'",
+            "the world rcjo2025_arena has no model 'nope'", "has no surface 'plate9'", 'leaves nothing']
+    assert all(any(w in t for t in texts) for w in want), texts
+    with pytest.raises(ValueError, match="no model 'nope'"):
+        placement.expand({'surfaces': [{'model': 'nope'}]}, lay)
+
+
+def test_tasks_are_checked(tmp_path):
+    assert placement.problems() == []
+    f = tmp_path / 'bad.yaml'
+    f.write_text("world: rcjo2025_arena\npresets:\n  default:\n    random: {surfaces: [{model: sofa}]}\n"
+                 "    models: {a: {uri: model://ycb_013_apple, on_surface: {model: living_room#long_table, "
+                 "surface: plate1}, pose: {x: 0, y: 0, z: 0}}}\n")
+    texts = placement.task_problems(spec.load(f))
+    assert len(texts) == 2 and "no model 'sofa'" in texts[0] and "no surface 'plate1'" in texts[1]
+
+
+def test_no_world_layout_has_placement_areas():
+    """Where random objects go is a task's random: block; a layout that still has placement_areas is warned about."""
+    for name in layout.names():
+        assert 'placement_areas' not in (yaml.safe_load(layout.resolve(name).read_text()) or {}), name
+    assert not hasattr(layout.Layout('x', None), 'placement_areas')
+
+
+def test_a_layout_with_placement_areas_is_warned_and_ignored(tmp_path, monkeypatch):
+    warned = []
+    monkeypatch.setattr(layout._log, 'warning', lambda msg, *args: warned.append(msg % args))
+    f = tmp_path / 'old.yaml'
+    f.write_text('extends: rcjo2025_arena\nplacement_areas: [{name: living_room#long_table}]\n')
+    lay = layout.load(str(f))
+    assert len(lay.models) == len(layout.load('rcjo2025_arena').models)
+    assert len(warned) == 1 and "a task's random: block" in warned[0]
+
+
+def test_a_random_task_is_written_and_read_back(tmp_path):
+    scene, preset = spec.random_task('', 'rcjo2025_arena')
+    assert scene.path.stem == 'rcjo2025_arena_random' and preset == 'default'
+    models = scene.random_models(preset, count=4, seed=3)
+    f = tmp_path / 'random_arena.yaml'
+    f.write_text(placement.task_text(scene.world_name(), models, 'seed 3'))
+    back = spec.load(f)
+    assert back.world == 'rcjo2025_arena' and 'random' not in back.presets['default']
+    assert [e['name'] for e in back.presets['default']['models']] == ['random_%02d' % i for i in range(1, 5)]
+    assert back.presets['default']['models'][0]['on'] == models[0]['on_surface']
+    assert back.presets['default']['models'][0]['pose']['x'] == pytest.approx(models[0]['pose']['x'], abs=1e-4)
+    lay = spec.add_to_world(layout.load('rcjo2025_arena'), str(f))
+    assert sdf_count(layout.compose_sdf(lay)) == 4
+    built_in, _ = spec.random_task('', 'rcw2026_arena')  # no rcw2026_arena_random: every default surface
+    assert built_in.path == spec.BUILT_IN and len(built_in.random_models(count=5, seed=1)) == 5
+    with pytest.raises(ValueError, match='not rcw2026_arena'):
+        spec.random_task('rcjo2025_arena_random', 'rcw2026_arena')
+    with pytest.raises(ValueError, match='no random'):
+        spec.random_task('rcjo2025_arena_objects')
+
+
+def sdf_count(sdf):
+    return sdf.count('<name>random_')

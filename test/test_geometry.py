@@ -20,3 +20,11 @@ def test_rotation_conventions():
     r, p, y = 0.3, -0.2, 1.1  # fixed-axis XYZ: yaw * pitch * roll
     composed = g.qmul(g.quat_from_rpy(0, 0, y), g.qmul(g.quat_from_rpy(0, p, 0), g.quat_from_rpy(r, 0, 0)))
     assert composed == pytest.approx(g.quat_from_rpy(r, p, y))
+
+
+def test_to_frame_undoes_in_frame():
+    frame = {'x': 1.0, 'y': -2.0, 'z': 0.4, 'yaw': 2.5}
+    local = {'x': 0.3, 'y': -0.1, 'z': 0.005, 'roll': 0.0, 'pitch': 0.0, 'yaw': 1.0}
+    world = g.in_frame(frame, local)
+    assert g.to_frame(frame, world) == pytest.approx(local)
+    assert g.to_frame(frame, dict(world, yaw=world['yaw'] + 2 * math.pi))['yaw'] == pytest.approx(1.0)

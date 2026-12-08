@@ -1,10 +1,10 @@
-import os
+"""Spawning helpers of the random world manager (scripts/random_world_manager.py): a Pose, and the SDF text of a
+model to spawn as a free body or static."""
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from geometry_msgs.msg import Pose
 
-from sobits_sim_worlds.worldgen.placement import extract_random_object_specs_from_world
 from sobits_sim_worlds.sim_control.gz_cli import quaternion_from_euler
 from sobits_sim_worlds.assets.sdf_models import resolve_uri
 
@@ -32,8 +32,3 @@ def build_spawn_sdf(model_uri, entity_name, is_static=False):
     static_element.text = 'true' if is_static else 'false'
     return ET.tostring(root, encoding='unicode')
 
-
-def load_initial_layout_specs(initial_layout_world_path, object_prefix):
-    if not initial_layout_world_path or not os.path.exists(initial_layout_world_path):
-        return []
-    return extract_random_object_specs_from_world(initial_layout_world_path, object_prefix=object_prefix)

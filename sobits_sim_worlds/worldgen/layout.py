@@ -16,11 +16,10 @@ physics and plugins. config/worlds/<world>.yaml lists the models placed in it:
     bedroom_bed: {uri: model://rcw26_bed, pose: {x: 1.174, y: 0.644, z: 0.0, yaw: 0.0}}
   dynamic:                    # free bodies present at start (physics moves them)
     bed_cushion: {uri: model://rcw26_cushion, pose: {x: 0.869, y: 0.656, z: 0.47, yaw: 1.0472}}
-  placement_areas:            # optional: furniture surfaces random objects may go on (worldgen.placement)
-    - {name: bedroom_bed, edge_margin: 0.1, min_object_spacing: 0.15}
 
-A model of a child layout replaces the parent's model of the same name (args and doors merge the same way); a
-child's placement_areas replace the parent's.
+A model of a child layout replaces the parent's model of the same name (args and doors merge the same way).
+A layout holds furniture only: the objects, and where random objects go (a random: block), are a task's
+(config/tasks, scene.spec); a placement_areas key is warned about and ignored.
 Poses: x / y / z in metres, roll / pitch / yaw in radians (missing fields are 0), as in the scene files (ADR 0003).
 
 Other packages add layouts by registering an ament resource of type sobits_sim_worlds_layouts whose content is their
@@ -33,6 +32,7 @@ world takes the layout's name (world_name); a shell with another world name keep
 compose_sdf() gives the Gazebo world: the expanded shell with one <include> per model. The Isaac Sim and MuJoCo
 worlds are composed from the same layout (exported shell + exported models).
 """
+import logging
 import os
 import re
 from dataclasses import dataclass, field
@@ -49,6 +49,8 @@ SHELLS_DIR = PKG / 'worlds' / 'shells'
 SHELL_EXT = '.world.xacro'
 KINDS = ('static', 'dynamic')
 
+_log = logging.getLogger(__name__)
+
 
 @dataclass
 class Layout:
@@ -59,7 +61,6 @@ class Layout:
     base: str = ''                                 # root of the extends chain ('' = this layout)
     doors: object = None                           # None, 'open' / 'closed', or {door: 'open' / 'closed'}
     args: dict = field(default_factory=dict)       # the values ${name} in the uris were resolved with
-    placement_areas: list = field(default_factory=list)  # [{name, surface_name, edge_margin, ...}] (worldgen.placement)
     models: list = field(default_factory=list)     # [{'name', 'uri', 'pose', 'static'}], in file order
 
     @property
@@ -214,6 +215,9 @@ def _load_raw(world, layouts_dir=None, _seen=()):
     if path in _seen:
         raise ValueError('layout %s extends itself (%s)' % (path.stem, ' -> '.join(p.stem for p in _seen)))
     doc = yaml.safe_load(path.read_text()) or {}
+    if 'placement_areas' in doc:
+        _log.warning("%s: placement_areas is ignored: where random objects go belongs to a task's random: block "
+                     "(config/tasks/<task>.yaml, e.g. %s_random.yaml)", path.name, path.stem)
     unknown = (set(doc) - {'shell', 'closed', 'extends', 'remove', 'base', 'doors', 'args', 'placement_areas'}
                - set(KINDS))
     if unknown:
@@ -235,18 +239,16 @@ def _load_raw(world, layouts_dir=None, _seen=()):
         base = parent.base or parent.name
         doors = _merge(parent.doors, _doors(doc.get('doors'), path.name))
         defaults = dict(parent.args, **(doc.get('args') or {}))
-        areas = list(doc['placement_areas'] or []) if 'placement_areas' in doc else parent.placement_areas
     else:
         if doc.get('remove'):
             raise ValueError('%s: remove needs extends' % path.name)
         shell, closed = doc.get('shell'), doc.get('closed')
         base = doc.get('base') or ''  # a flat copy (dump) keeps its root
         doors, defaults = _doors(doc.get('doors'), path.name), dict(doc.get('args') or {})
-        areas = list(doc.get('placement_areas') or [])
     if not shell:
         raise ValueError('%s: no shell' % path.name)
     return Layout(name=path.stem, path=path, shell=str(shell), closed=closed, models=models,
-                  base='' if base == path.stem else str(base), doors=doors, args=defaults, placement_areas=areas)
+                  base='' if base == path.stem else str(base), doors=doors, args=defaults)
 
 
 def _merge(parent, child):
@@ -281,8 +283,6 @@ def dump(lay):
                   for m in lay.models if (kind == 'static') == m['static']}
         if models:
             doc[kind] = models
-    if lay.placement_areas:
-        doc['placement_areas'] = lay.placement_areas
     head = '# World layout %s (ADR 0006), extends resolved; source: config/worlds/%s.yaml\n' % (lay.name, lay.name)
     return head + yaml.safe_dump(doc, sort_keys=False, default_flow_style=None, width=120)
 

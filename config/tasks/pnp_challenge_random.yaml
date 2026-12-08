@@ -1,0 +1,19 @@
+# Task (ADR 0003): random objects of config/object_catalog.yaml on the furniture of pnp_challenge, drawn anew per reset
+# and per launch (random_world.launch.py, world.launch.py task:=pnp_challenge_random). These surfaces were the
+# placement_areas of the world layout; without a surfaces list, every surface of the world's furniture is used
+# (worldgen.placement: keys, defaults).
+world: "pnp_challenge"
+presets:
+  default:
+    random:
+      count: 15
+      surfaces:
+        - {model: "dining#dining_table", edge_margin: 0.12}
+        - {model: "dining#tall_table", edge_margin: 0.05}
+        - {model: "dining#shelf2", surface: top, edge_margin: 0.05}
+        - {model: "dining#shelf2", surface: plate1, edge_margin: 0.05}
+        - {model: "dining#shelf2", surface: plate2, edge_margin: 0.05}
+        - {model: "dining#shelf2", surface: plate3, edge_margin: 0.05}
+        - {model: "dining#bookshelf", surface: slit1, edge_margin: 0.05}
+        - {model: "dining#bookshelf", surface: slit2, edge_margin: 0.05}
+        - {model: "dining#bookshelf", surface: slit3, edge_margin: 0.05}

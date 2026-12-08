@@ -4,7 +4,9 @@ config/simready_assets.yaml against config/tasks/: every simready:// uri a scene
 config/toxsam_assets.yaml: valid recipes, and every toxsam:// uri a scene uses has a confirmed one (ADR 0005);
 the <inertial> of every dynamic link in models/ (assets.model_inertia); and what the randomizers read:
 config/object_catalog.yaml (every object has a category and a radius, every ycb_* model is listed) and
-config/model_surfaces.yaml (every static model of the world layouts is listed, every placement area names a surface).
+config/model_surfaces.yaml (every static model of the world layouts is listed), and the tasks of config/tasks
+on a world layout (valid random: blocks; every on_surface and random: surface names a model of the world and a
+surface that model has).
 
 Errors (exit 1): a model without an entry, a missing field or a bad value, a public entry whose licence
 is unknown. Unconfirmed entries and entries whose model is not in models/ (not downloaded yet, or

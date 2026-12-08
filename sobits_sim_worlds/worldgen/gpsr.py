@@ -186,8 +186,7 @@ def plan_specs(plan, base, know, seed=None, person_model=PERSON_MODEL, world_sdf
     specs, placed = [], {}
     for n, spawn in enumerate(plan['object_spawns'], start=1):
         name = know['placement_locations'][spawn['target_location']]
-        areas = [{'area_key': '%s:%s' % (name, s), 'name': name, 'edge_margin': 0.03, 'gap': placement.GAP,
-                  'rect': surfaces.world_rect(models[name]['pose'], surface, 0.03), 'allowed_categories': None}
+        areas = [placement.make_area(name, models[name]['uri'], models[name]['pose'], s, edge_margin=0.03)
                  for s, surface in surfaces.of(models[name]['uri']).items() if surface['z'] <= 1.5]
         uris = know['objects'][spawn['object_name']]
         fits = [a for a in areas if placement.eligible_uris(a, uris)]
