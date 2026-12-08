@@ -34,15 +34,6 @@ bag_black:
     and the USD came from a stale gz-usd (restitution 1): Isaac Sim tumbled and bounced it. Fixed model.sdf, USD and
     MJCF re-exported (gz-usd build-2505); not on Hugging Face until republished.
 
-box_to_pick:
-  source: own
-  author: Team SOBITS
-  license: BSD-3-Clause
-  visibility: private
-  confirmed: true
-  changes: the inline box_to_pick model of rcjo2026_data_collection made a model folder on 2026-12-08 (same mass and contact); inertia m s^2 / 6 = 2.8125e-4 instead of 0.001, which a 0.3 kg 7.5 cm cube cannot have
-  note: licence = package licence (BSD-3-Clause); private like the only world that places it (rcjo2026_data_collection)
-
 book_shelf:
   source: lab
   author: OnoFumiya
