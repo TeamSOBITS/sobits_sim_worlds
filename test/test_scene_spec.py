@@ -306,3 +306,17 @@ def test_a_static_model_is_spawned_static_in_gazebo(tmp_path):
     assert '<static>true</static>' in client.sdf['person'].replace(' ', '')
     other = FakeClient()
     assert SceneResetter(Node(), 'mujoco', scene, client=other).reset().success and other.sdf == {}
+
+
+def test_a_task_model_replaces_the_furniture_of_its_name(tmp_path):
+    """A task that names a piece of the world's furniture replaces it: the bin becomes movable, with no other world."""
+    f = tmp_path / 'bin.yaml'
+    f.write_text('world: rcw2026_arena\nmodels:\n  kitchen_trashbin: {uri: "model://rcw26_trashbin", '
+                 'pose: {x: -2.9, y: 0.3, z: 0.0}}\n')
+    from sobits_sim_worlds.worldgen import layout
+    base = layout.load("rcw2026_arena")
+    was = next(m for m in base.models if m['name'] == 'kitchen_trashbin')
+    lay = spec.add_to_world(layout.load('rcw2026_arena'), str(f))
+    now = [m for m in lay.models if m['name'] == 'kitchen_trashbin']
+    assert was['static'] and len(now) == 1 and not now[0]['static'] and now[0]['pose']['x'] == -2.9
+    assert len(lay.models) == len(base.models)

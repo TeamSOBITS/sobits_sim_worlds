@@ -147,7 +147,7 @@ def variant(lay, closed=False, shells_dir=None):
     """(closed, world tag, shell tag) of a layout for a requested closed value. The layout's own closed: wins; a shell
     without the closed arg has no closed variant. Tags name the exported files: <name>[_closed] and
     <shell>[_closed][_doors_...] (no _closed in the world tag when the layout itself fixes closed:
-    rcw2026_arena_closed_can; a doors suffix when the layout sets doors: rcjo2025_arena_infra_doors_closed)."""
+    rcjo2026_data_collection_closed; a doors suffix when the layout sets doors: rcjo2025_arena_infra_doors_closed)."""
     if lay.closed is not None:
         closed = bool(lay.closed)
     else:

@@ -37,6 +37,8 @@ PRIVATE_REPO_ID = 'team-sobits/sobits_sim_assets_private'
 MODEL_REPOS = {'public': REPO_ID, 'private': PRIVATE_REPO_ID}
 MODEL_ATTRIBUTION = 'models_attribution.md'
 # Worlds published only to the private dataset (closed variants included): publish_sim_assets.py --private-worlds.
+# (rcw2026_data_collection is no longer a world, it was rcw2026_arena: the name stays here so that an old export of
+# it is never taken for a public world.)
 PRIVATE_WORLDS = ('rcjo2026_data_collection', 'rcw2026_data_collection')
 # Worlds published to neither dataset: they place private models (the user, 2026-12-08).
 UNPUBLISHED_WORLDS = ('rcw2026_hri', 'restaurant')

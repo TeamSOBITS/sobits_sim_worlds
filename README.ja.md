@@ -348,6 +348,9 @@ $ ros2 launch sobits_sim_worlds world.launch.py world:=precomp2025_arena task:=p
 $ ros2 launch sobit_home_bringup sim_minimal.launch.py world_model:=rcw2026_arena world_task:=sobits_vla_common/sobit_home_can_on_table
 ```
 
+ワールドの家具と同じ名前のタスクモデルは，その家具を置き換える（`static: true`でなければ可動）．ロボットが押すゴミ箱のように，
+家具を可動にするためのワールドを別に作る必要はない．
+
 タスク（`config/tasks/`の名前，他パッケージの`config/tasks/`なら`<package>/<task>`，またはパス）は，その物体を
 その姿勢で追加する（Gazebo・Isaac Sim・MuJoCo共通）．タスクファイルは一つのタスクで，トップレベルのキーは`world`・
 `models`・`pool`・`pool_count`・`random`・`reference`である．`presets:`を持つファイルはエラーになる（タスクごとに
@@ -593,7 +596,7 @@ git管理下の各レイアウト（`export/layouts/<world>.yaml`）とそのシ
 `export/MANIFEST.json`（日付・gitのSHA・実行コマンド・個数・サイズ）を書き出し，`_renders/`とログは除外する．
 ダウンロードは`--formats usd,mjcf,sdf`，`--worlds`，`--models`で絞り込め，`--revision`（ブランチ/タグ）と
 `--force`も指定できる．公開リポジトリならトークン不要．
-データ収集用ワールド（`rcjo2026_data_collection`，`rcw2026_data_collection`．`sobits_sim_worlds/assets/layout.py`の
+データ収集用ワールド（`rcjo2026_data_collection`．`sobits_sim_worlds/assets/layout.py`の
 `PRIVATE_WORLDS`）は非公開データセット専用（`publish_sim_assets.py --private-worlds`．レイアウトとしてはまだアップロードしていない）．
 
 **モデル**　モデルフォルダ（`models/<model>/`：SDF・config・メッシュ・テクスチャ）はgitに置かず

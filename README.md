@@ -355,7 +355,9 @@ $ ros2 launch sobit_home_bringup sim_minimal.launch.py world_model:=rcw2026_aren
 ```
 
 A task (a name of `config/tasks/`, `<package>/<task>` for another package's `config/tasks/`, or a path) adds its
-objects at their poses, in Gazebo, Isaac Sim and MuJoCo. A task file is one task: its top-level keys are `world`,
+objects at their poses, in Gazebo, Isaac Sim and MuJoCo. A task model with the name of a piece of the world's
+furniture replaces it, free to move unless `static: true`: this is how a task makes furniture movable (a bin the
+robot pushes) without another world. A task file is one task: its top-level keys are `world`,
 `models`, `pool`, `pool_count`, `random` and `reference`; a file with `presets:` is refused (split it into one file per
 task). `precomp2025_arena_objects`, `rcjo2025_arena_objects` and `doing_laundry_objects`
 are the objects those worlds used to place themselves.
@@ -612,7 +614,7 @@ uploads each tracked layout (`export/layouts/<world>.yaml`) with its shells and 
 and `--prune` deletes dataset files no longer exported. The download fetches the layouts, then their shells and
 models, and composes the worlds into `export/` (the paths above). `rcw2026_hri` and `restaurant` are not published
 (`UNPUBLISHED_WORLDS`).
-The data-collection worlds (`rcjo2026_data_collection`, `rcw2026_data_collection`, `PRIVATE_WORLDS` in
+The data-collection world (`rcjo2026_data_collection`, `PRIVATE_WORLDS` in
 `sobits_sim_worlds/assets/layout.py`) are only for the private dataset (`publish_sim_assets.py --private-worlds`;
 not uploaded as layouts yet).
 

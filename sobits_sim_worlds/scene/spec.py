@@ -165,11 +165,13 @@ class Scene:
 def add_to_world(lay, task):
     """Add the objects of a task to a world layout (in memory): task is a task as load() takes it. A world holds the
     furniture and a task the objects; a launch with task:= starts with both, the objects at their nominal poses (a
-    reset then moves them). A name the world already has stays the world's."""
+    reset then moves them). A task model with the name of a piece of the world's furniture replaces it: this is how a
+    task makes furniture movable (the bin a robot pushes) or puts it elsewhere, without another world."""
     if not task:
         return lay
-    have = {m['name'] for m in lay.models}
-    lay.models = lay.models + [m for m in load(task).layout_models(lay) if m['name'] not in have]
+    added = load(task).layout_models(lay)
+    mine = {m['name'] for m in added}
+    lay.models = [m for m in lay.models if m['name'] not in mine] + added
     return lay
 
 

@@ -146,6 +146,15 @@ Runtime objects already come from YAML (`config/scenes/*.yaml`, ADR 0003) and ar
 - `random_world.launch.py` starts the world reset node (`world_reset_node.py`, `simulation_interfaces/srv/ResetSimulation`)
   instead of `random_world_manager.py`.
 
+## Amendment: no world for a movable bin or a closed room (user, 2026-12-08)
+
+- `rcw2026_arena_can`, `rcw2026_arena_closed_can` and `rcw2026_data_collection` were rcw2026_arena with objects (the
+  user): they are no longer worlds. The first two are the sobits_vla_common task `tomato_can_trashbin` on
+  `rcw2026_arena` (`world_closed:=true` for the closed room); the tasks of the third name `rcw2026_arena`.
+- For that, a task model with the name of a piece of the world's furniture replaces it (`spec.add_to_world`), free to
+  move unless `static: true`: the kitchen bin of the tomato task.
+- `rcjo2026_data_collection` stays a world: it has less furniture than rcjo2026_arena.
+
 ## Consequences
 
 - A furniture change is a YAML edit; a variant is a few lines with `extends`. The building is written once.
