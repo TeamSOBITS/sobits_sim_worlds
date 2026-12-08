@@ -11,6 +11,7 @@ Without --write the result is only printed. Geometry is read from the collisions
 spheres, meshes), the visuals when a model has none."""
 
 import argparse
+import re
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -30,6 +31,7 @@ MIN_Z = 0.08         # lower flat places are feet and base plates, not surfaces 
 MIN_AREA = 0.03      # smallest surface (m2)
 MAX_CLEARANCE = 1.0  # clearance is only looked for this far up (m)
 UP = 0.98            # z of the normal of a face that counts as flat
+SLIVER = 0.25        # a surface smaller than this share of the largest one of its level is dropped
 MAX_POINTS = 3_000_000  # sample points of one model at most
 
 
@@ -62,8 +64,12 @@ def _geometry(geom, sdf_path):
     if sph is not None:
         return trimesh.creation.icosphere(3, float(sph.findtext('radius')))
     if mesh is not None:
-        m = trimesh.load(_mesh_file(mesh.findtext('uri'), sdf_path), force='mesh')
+        path = _mesh_file(mesh.findtext('uri'), sdf_path)
+        m = trimesh.load(path, force='mesh')
         m.apply_scale([float(x) for x in (mesh.findtext('scale') or '1 1 1').split()])
+        if path.suffix.lower() == '.dae':  # Gazebo applies the COLLADA unit (<unit meter="0.01">); trimesh does not
+            unit = re.search(r'<unit[^>]*\bmeter="([0-9.eE+-]+)"', path.read_text(errors='ignore'))
+            m.apply_scale(float(unit.group(1)) if unit else 1.0)
         return m
     return None
 
@@ -140,7 +146,7 @@ def find_surfaces(uri):
     lo, hi = mesh.bounds[0], mesh.bounds[1]
     shape = (int(np.ceil((hi[0] - lo[0]) / CELL)) + 1, int(np.ceil((hi[1] - lo[1]) / CELL)) + 1)
     per_cell = min(24.0, MAX_POINTS * CELL ** 2 / max(mesh.area, 0.01))  # sample points per raster cell
-    pts, face = trimesh.sample.sample_surface(mesh, int(max(mesh.area, 0.01) * per_cell / CELL ** 2))
+    pts, face = trimesh.sample.sample_surface(mesh, int(max(mesh.area, 0.01) * per_cell / CELL ** 2), seed=0)
     flat = mesh.face_normals[face][:, 2] > UP
     ij = np.floor((pts[:, :2] - lo[:2]) / CELL).astype(int)
 
@@ -171,8 +177,22 @@ def find_surfaces(uri):
                 s['clearance'] = round(float(pts[inside][:, 2].min() - z), 3)
             found.append(s)
 
-    # names: the box collision a surface is the top of (top, plate1, ...), else top / level<n> from the floor up
-    found.sort(key=lambda s: (s['z'], s['center']))
+    # a sliver next to a much larger surface of the same level is the rim around it, not a place of its own
+    def area(s):
+        return s['size'][0] * s['size'][1]
+    found = [s for s in found
+             if area(s) >= SLIVER * max(area(o) for o in found if abs(o['z'] - s['z']) < 0.012)]
+    # a flat collision the visual is not flat at is a box around something else (a plant, a TV)
+    if any(el.tag == 'collision' for el in sdf_of(uri)[0].iter()):
+        try:
+            found = _seen_in_visual(uri, found)
+        except Exception as exc:  # a visual mesh that cannot be read: the collisions decide alone
+            print('  (%s: visual not checked: %s)' % (uri, str(exc)[:80]), file=sys.stderr)
+
+    # names: the box collision a surface is the top of (top, plate1, ...), else top / level<n> from the floor up;
+    # top is the highest one unless that is small next to the largest (a headboard is not the top of a bed)
+    found.sort(key=lambda s: (round(s['z'] / 0.02), area(s)))  # of one level, the largest last
+    largest = max((area(s) for s in found), default=0.0)
     out, used = {}, set()
     for n, s in enumerate(found, start=1):
         name, best = None, None
@@ -184,12 +204,30 @@ def find_surfaces(uri):
                 if best is None or extra < best:
                     name, best = part, extra
         if name is None:
-            name = 'top' if s is found[-1] and 'top' not in used else 'level%d' % n
+            name = ('top' if s is found[-1] and 'top' not in used and area(s) >= SLIVER * largest
+                    else 'level%d' % n)
         if name in used:
             name = next('%s_%d' % (name, k) for k in range(2, 99) if '%s_%d' % (name, k) not in used)
         used.add(name)
         out[name] = s
     return out
+
+
+def _seen_in_visual(uri, found):
+    """The surfaces whose rectangle is flat in the visual geometry too (at least half of it, within 3 cm)."""
+    mesh = trimesh.util.concatenate([g for _n, _b, g in model_parts(uri, kinds=('visual',))])
+    per_cell = min(24.0, MAX_POINTS * CELL ** 2 / max(mesh.area, 0.01))
+    pts, face = trimesh.sample.sample_surface(mesh, int(max(mesh.area, 0.01) * per_cell / CELL ** 2), seed=0)
+    pts = pts[mesh.face_normals[face][:, 2] > 0.9]
+    kept = []
+    for s in found:
+        (cx, cy), (sx, sy) = s['center'], s['size']
+        inside = ((np.abs(pts[:, 0] - cx) < sx / 2) & (np.abs(pts[:, 1] - cy) < sy / 2)
+                  & (np.abs(pts[:, 2] - s['z']) < 0.03))
+        cells = {(int((x - cx + sx / 2) / CELL), int((y - cy + sy / 2) / CELL)) for x, y in pts[inside][:, :2]}
+        if len(cells) >= 0.5 * (sx / CELL) * (sy / CELL):
+            kept.append(s)
+    return kept
 
 
 def _flow(d):

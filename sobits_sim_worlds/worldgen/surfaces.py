@@ -13,10 +13,12 @@ HEADER = '''# Surfaces of furniture models where objects can stand: rectangles i
 #   <model>:                 model:// name, or fuel_<name> for a Fuel model
 #     surfaces:
 #       <surface>: {center: [x, y], size: [x, y], z: <height>, clearance: <free height above, if something is>}
-#     manual: true           written by hand: scripts/measure_models.py leaves the entry alone
-# An empty surfaces: {} says the model has none (people, plants, a TV). A placement area of a world layout names a
+#     manual: true           only for an entry written by hand, which scripts/measure_models.py then leaves alone
+#                            (none is: every entry below was found)
+# An empty surfaces: {} says the model has none (people, plants, a TV: found so, not written by hand). A placement area of a world layout names a
 # model of that world and one of these surfaces (surface_name, default top).
-# Found by scripts/measure_models.py surfaces --layouts --write (flat, upward, free rectangles of the collisions).'''
+# Found by scripts/measure_models.py surfaces --layouts --write: flat, upward, free rectangles of the collisions that
+# are flat in the visual too (a box collision around a plant is not a surface); slivers beside a larger one dropped.'''
 
 
 @lru_cache(maxsize=None)
