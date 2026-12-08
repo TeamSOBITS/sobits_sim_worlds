@@ -155,6 +155,19 @@ Runtime objects already come from YAML (`config/scenes/*.yaml`, ADR 0003) and ar
   move unless `static: true`: the kitchen bin of the tomato task.
 - `rcjo2026_data_collection` stays a world: it has less furniture than rcjo2026_arena.
 
+## Amendment: articulated furniture, no loose objects in a world (user, 2026-12-08)
+
+- A static model's joints are frozen in Gazebo (measured: the washing machine's door and tray disappear from the
+  moving bodies), so furniture with moving parts cannot be `static`. It is listed under `articulated:` and its model
+  anchors its body to the world with a fixed joint from `world` (`washing_machine`, as `rcw26_door` does); the MuJoCo
+  composer gives such a model no free joint, the USD keeps its fixed joint.
+- The `dynamic:` key is gone (a layout with it is refused). What it held besides the washing machine were loose
+  objects: the laundry baskets, the bed cushion and the bag are in the `<world>_objects` tasks
+  (`rcjo2026_arena_objects`, `rcw2026_arena_objects`, `rcw2026_hri_objects`, `doing_laundry_objects`), and
+  `rcw26_washing_machine` (no joints) is static furniture. The VLA tasks on these worlds start without the basket (the
+  user).
+- `export_sim_formats.py` also exports the models the tasks of a world place.
+
 ## Consequences
 
 - A furniture change is a YAML edit; a variant is a few lines with `extends`. The building is written once.

@@ -175,6 +175,17 @@ def add_to_world(lay, task):
     return lay
 
 
+def tasks_of(world, tasks_dir=None):
+    """The tasks of tasks_dir (default config/tasks) written for a world: what an export of the world also needs."""
+    from sobits_sim_worlds.worldgen import layout
+    want, out = layout.resolve(world), []
+    for path in sorted(Path(tasks_dir or TASKS_DIR).glob('*.yaml')):
+        scene = load(str(path))
+        if scene.world and layout.exists(scene.world) and layout.resolve(scene.world) == want:
+            out.append(scene)
+    return out
+
+
 def random_task(task='', world=''):
     """The task whose random: block makes the random objects of a world: task (a task with a random: block), else
     <world>_random of config/tasks when it exists, else the built-in defaults (random: {}: every default surface of

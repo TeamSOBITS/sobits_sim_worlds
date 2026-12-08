@@ -61,10 +61,5 @@ static:
   bed_plant: {uri: "model://rcw26_plant_mid", pose: {x: 4.022, y: 0.340, z: 0.0, yaw: 0.0}}
   # Stand in the bedroom.
   bedroom_stand: {uri: "model://rcw26_stand", pose: {x: 3.962, y: 4.525, z: 0.000, yaw: 0.0000}}
-dynamic:
-  # Empty room (top-left KITCHEN quadrant, -X/+Y): washing machine
-  # (door-closed model), laundry basket, and laundry desk. Adjust freely.
+  # Washing machine (door-closed model, no moving parts), in the laundry corner with the desk.
   washing_machine: {uri: "model://rcw26_washing_machine", pose: {x: -1.708, y: 4.525, z: 0.000, yaw: 0.0000}}
-  laundry_basket: {uri: "model://rcw26_laundry_basket", pose: {x: -0.765, y: 4.534, z: 0.000, yaw: 0.0000}}
-  # Cushion over the bed (non-static). Bed top ~0.47; cushion placed on it.
-  bed_cushion: {uri: "model://rcw26_cushion", pose: {x: 0.869, y: 0.656, z: 0.470, yaw: 1.0472}}

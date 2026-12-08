@@ -3,7 +3,8 @@
   compose(layout.load('rcw2026_arena'), 'export/mjcf/shells/rcw2026_arena_infra/rcw2026_arena_infra.xml')  # shell MJCF
 
 A static model keeps its bodies fixed (no free joint, like sdf2mjcf exports a static <include>), a dynamic model
-keeps its free joint, or gets one when the model itself is static (its exported inertial is kept). A model's names
+keeps its free joint, or gets one when the model itself is static (its exported inertial is kept); a model with
+joints and no free joint is anchored by its own SDF (articulated furniture) and gets none. A model's names
 are prefixed "<entity>/" (its free joint becomes <entity>_joint, as for the pool objects of mujoco.scene) and its
 asset files are written relative to the output's meshdir / texturedir, so the composed file can move with the export.
 Only the standard library is needed.
@@ -100,7 +101,10 @@ def place_model(model_path, entity, pose, static, shared=None, own_pose=(0.0,) *
         b.set('pos', _fmt(world_pos))
         b.set('quat', _fmt(quat_mul(q0, quat_mul(qm, quat))))
     free = any(e.tag == 'freejoint' or (e.tag == 'joint' and e.get('type') == 'free') for b in bodies for e in b.iter())
-    if not static and not free:  # a static model placed dynamic, as an SDF include with <static>0</static>
+    # A model with joints and no free joint is anchored to the world by its own SDF (a fixed joint from world: the
+    # washing machine, a layout's articulated: furniture): it stays where it is and its joints move.
+    anchored = not free and any(e.tag == 'joint' for b in bodies for e in b.iter())
+    if not static and not free and not anchored:  # a static model placed dynamic (an include with <static>0</static>)
         if len(bodies) != 1:
             raise ValueError('%s: a static model made dynamic needs one top-level body, not %d'
                              % (model_path, len(bodies)))

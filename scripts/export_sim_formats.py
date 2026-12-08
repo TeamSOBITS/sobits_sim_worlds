@@ -423,12 +423,18 @@ def main(argv=None):
             if closed and not has_arg:  # a full world file without a closed variant
                 continue
             export_world(name, closed, args, out, paths, env, results)
-    placed = compose.model_uris(lay for lay, _ in layouts)
-    fuel_models = compose.fuel_uris(lay for lay, _ in layouts)
+    # what the worlds place, and what their tasks (config/tasks) place in them: a launch with task:= needs both
+    from types import SimpleNamespace
+    from sobits_sim_worlds.scene import spec
+    placing = [lay for lay, _ in layouts]
+    placing += [SimpleNamespace(models=[e for e in task.models + task.pool if e.get('uri')])
+                for name in {lay.name for lay in placing} for task in spec.tasks_of(name)]
+    placed = compose.model_uris(placing)
+    fuel_models = compose.fuel_uris(placing)
     named = set(args.models or [])
     needed = sorted({n for fmt in args.formats for n in compose.missing_models(fmt, placed, out)} - named)
-    if needed:  # models the layouts place that have no export yet (aws, wrc, ycb, ... included)
-        print('layout models without an export: %s' % ', '.join(needed))
+    if needed:  # models the layouts and their tasks place that have no export yet (aws, wrc, ycb, ... included)
+        print('layout and task models without an export: %s' % ', '.join(needed))
     if args.models is not None or needed:
         export_models(args, out, paths, env, results, extra=needed, fuel_models=fuel_models)
     run_jobs([r for r in results if 'cmd' in r], args.jobs, args.dry_run)

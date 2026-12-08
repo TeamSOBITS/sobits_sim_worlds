@@ -37,7 +37,7 @@ def dirs(tmp_path):
     write(tmp_path / 'layouts', 'base.yaml', """shell: w
 static:
   bed: {uri: "model://bed", pose: {x: 1, y: 2, z: 0, yaw: 1.5708}}
-dynamic:
+articulated:
   cushion: {uri: "model://cushion", pose: {x: 1, y: 2, z: 0.5}}
 """)
     write(tmp_path / 'layouts', 'variant.yaml', """extends: base
@@ -53,7 +53,7 @@ static:
 def test_load_and_extends(dirs):
     base = layout.load('base', dirs / 'layouts')
     assert base.shell == 'w' and base.closed is None
-    assert [m['name'] for m in base.static] == ['bed'] and [m['name'] for m in base.dynamic] == ['cushion']
+    assert [m['name'] for m in base.static] == ['bed'] and [m['name'] for m in base.articulated] == ['cushion']
     assert base.static[0]['pose'] == {'x': 1.0, 'y': 2.0, 'z': 0.0, 'roll': 0.0, 'pitch': 0.0, 'yaw': 1.5708}
     var = layout.load('variant', dirs / 'layouts')
     assert var.shell == 'w' and var.closed is True
@@ -288,7 +288,7 @@ def test_gz_world_file_composes_layouts():
     from sobits_sim_worlds import launch_utils
     assert launch_utils.layout_name('rcw2026_arena.world.xacro') == 'rcw2026_arena'
     assert launch_utils.layout_name('/abs/rcw2026_arena.sdf') is None
-    path = launch_utils.gz_world_file('rcw2026_arena', closed=True)
+    path = launch_utils.gz_world_file('rcw2026_arena', closed=True, task='rcw2026_arena_objects')
     try:
         world = ET.parse(path).getroot().find('world')
         names = {i.findtext('name') for i in world.findall('include')}
@@ -394,7 +394,11 @@ def test_fuel_models_are_exported_by_name():
     named = 'model://fuel_small_dry_bag_handle'  # the name config/model_assets.yaml registers the Fuel model under
     assert fuel.is_fuel(named) and fuel.url(named) == url and compose.model_name(named) == 'fuel_small_dry_bag_handle'
     assert not fuel.is_fuel('model://dining_table') and fuel.url('model://dining_table') == 'model://dining_table'
-    assert compose.fuel_uris([layout.load('rcw2026_hri')]) == {'fuel_small_dry_bag_handle': url}
+    from sobits_sim_worlds.scene import spec
+    assert compose.fuel_uris([layout.load('rcw2026_hri')]) == {}  # the bag is an object: the world's task has it
+    hri = spec.add_to_world(layout.load('rcw2026_hri'), 'rcw2026_hri_objects')
+    assert compose.fuel_uris([hri]) == {'fuel_small_dry_bag_handle': url}
+    assert [t.name for t in spec.tasks_of('rcw2026_hri')] == ['rcw2026_hri_objects']
     short = 'fuel://OpenRobotics/Small Dry Bag Handle'
     assert fuel.url(short) == url and fuel.url(short + '/4') == url + '/4' and fuel.url(url) == url
     assert compose.model_name(short) == 'fuel_small_dry_bag_handle'
@@ -415,3 +419,22 @@ def test_layouts_of_other_packages(tmp_path, monkeypatch):
     lay = layout.load('my_variant')
     assert lay.shell == 'rcw2026_arena_infra' and lay.base == 'rcw2026_arena'
     assert [m['name'] for m in lay.models][-1] == 'extra'
+
+
+def test_a_dynamic_key_is_refused(dirs):
+    """A layout holds furniture: fixed (static:) or with moving parts (articulated:). Loose objects are a task's."""
+    write(dirs / 'layouts', 'old.yaml', 'shell: w\ndynamic:\n  basket: {uri: "model://basket", pose: {x: 0, y: 0}}\n')
+    with pytest.raises(ValueError, match='articulated'):
+        layout.load('old', dirs / 'layouts')
+
+
+def test_mjcf_articulated_furniture_stays_anchored(tmp_path):
+    """Furniture with moving parts (a layout's articulated:) is exported without a free joint when its SDF anchors it
+    to the world: placed, it gets none either, and its joints are kept."""
+    model = write(tmp_path, 'washer.xml', '<mujoco model="washer"><worldbody><body name="body">'
+                  '<geom size="0.1 0.1 0.1" type="box"/><body name="door"><joint name="hinge" type="hinge"/>'
+                  '<geom size="0.1 0.1 0.1" type="box"/></body></body></worldbody></mujoco>')
+    pose = {'x': 1.0, 'y': 2.0, 'z': 0.0, 'roll': 0.0, 'pitch': 0.0, 'yaw': 0.0}
+    (body,), _, _ = mworld.place_model(str(model), 'washer', pose, False)
+    assert body.get('name') == 'washer' and body.find('freejoint') is None
+    assert [j.get('name') for j in body.iter('joint')] == ['washer/hinge']

@@ -14,12 +14,14 @@ physics and plugins. config/worlds/<world>.yaml lists the models placed in it:
   remove: [bed_cushion]       # optional, with extends: drop these models of the parent
   static:                     # furniture: part of the world when it loads, never moves
     bedroom_bed: {uri: model://rcw26_bed, pose: {x: 1.174, y: 0.644, z: 0.0, yaw: 0.0}}
-  dynamic:                    # free bodies present at start (physics moves them)
-    bed_cushion: {uri: model://rcw26_cushion, pose: {x: 0.869, y: 0.656, z: 0.47, yaw: 1.0472}}
+  articulated:                # furniture with moving parts (a door, a tray): not frozen, so its joints work; the
+                              #   model anchors itself to the world (a fixed joint), like the entrance doors
+    washing_machine: {uri: model://washing_machine, pose: {x: 1.375, y: -3.62, z: 0.0, yaw: 1.5708}}
 
 A model of a child layout replaces the parent's model of the same name (args and doors merge the same way).
-A layout holds furniture only: the objects, and where random objects go (a random: block), are a task's
-(config/tasks, scene.spec); a placement_areas key is warned about and ignored.
+A layout holds furniture only: the objects, loose things like a basket or a cushion included, and where random
+objects go (a random: block), are a task's (config/tasks, scene.spec). A dynamic: key is refused (it held both
+kinds until 2026-12-08); a placement_areas key is warned about and ignored.
 Poses: x / y / z in metres, roll / pitch / yaw in radians (missing fields are 0), as in the scene files (ADR 0003).
 
 Other packages add layouts by registering an ament resource of type sobits_sim_worlds_layouts whose content is their
@@ -47,7 +49,7 @@ LAYOUTS_DIR = PKG / 'config' / 'worlds'
 RESOURCE_TYPE = 'sobits_sim_worlds_layouts'  # ament resource of packages that add layouts (content: share-relative dir)
 SHELLS_DIR = PKG / 'worlds' / 'shells'
 SHELL_EXT = '.world.xacro'
-KINDS = ('static', 'dynamic')
+KINDS = ('static', 'articulated')
 
 _log = logging.getLogger(__name__)
 
@@ -68,7 +70,7 @@ class Layout:
         return [m for m in self.models if m['static']]
 
     @property
-    def dynamic(self):
+    def articulated(self):
         return [m for m in self.models if not m['static']]
 
     def shell_path(self, shells_dir=None):
@@ -215,6 +217,9 @@ def _load_raw(world, layouts_dir=None, _seen=()):
     if path in _seen:
         raise ValueError('layout %s extends itself (%s)' % (path.stem, ' -> '.join(p.stem for p in _seen)))
     doc = yaml.safe_load(path.read_text()) or {}
+    if 'dynamic' in doc:
+        raise ValueError('%s: dynamic: is no longer a layout key: furniture with moving parts goes under articulated:, '
+                         'loose objects (a basket, a cushion) into a task (config/tasks/<task>.yaml)' % path.name)
     if 'placement_areas' in doc:
         _log.warning("%s: placement_areas is ignored: where random objects go belongs to a task's random: block "
                      "(config/tasks/<task>.yaml, e.g. %s_random.yaml)", path.name, path.stem)

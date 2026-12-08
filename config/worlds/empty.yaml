@@ -2,4 +2,3 @@
 # (gz-sim systems, 4 ms physics, sun, 20 x 20 m floor). Robots use it with world_model:=empty.
 shell: empty_infra
 static: {}
-dynamic: {}

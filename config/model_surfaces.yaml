@@ -120,6 +120,9 @@ rcw26_tv: {surfaces: {}}
 rcw26_tv_stand:
   surfaces:
     top: {center: [0.001, 0.004], size: [1.36, 0.36], z: 0.545}
+rcw26_washing_machine:
+  surfaces:
+    top: {center: [0.009, 0.001], size: [0.62, 0.62], z: 0.85}
 shelf:
   surfaces:
     plate1: {center: [0.0, 0.01], clearance: 0.28, size: [0.4, 0.58], z: 0.31}

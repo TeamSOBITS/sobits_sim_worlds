@@ -95,7 +95,7 @@ holds them (`scripts/download_models.py`, `scripts/download_sim_assets.py`), wit
 The following features are currently supported:
 
 - One world source for Gazebo (SDF), Isaac Sim (USD) and MuJoCo (MJCF), and one `sim_minimal` launch per robot for all three
-- Worlds as a shell plus a YAML layout of static furniture and dynamic objects (`extends` / `remove` variants), composed at load
+- Worlds as a shell plus a YAML layout of furniture, fixed or with moving parts (`extends` / `remove` variants), composed at load; objects are a task's
 - Xacro arguments per world (`world_args`, e.g. who sits on each seat of rcw2026_hri)
 - Launching worlds with fixed furniture layouts
 - Random placement of catalogued objects (YCB) on furniture surfaces, as free bodies
@@ -352,11 +352,14 @@ doors: {upper: closed}        # optional: open / closed, for all doors or per do
 args: {guest: none}           # optional: defaults of ${guest} in the uris below (world_args:="guest:=..." overrides)
 static:                       # furniture: part of the world when it loads, never moves
   bedroom_bed: {uri: model://rcw26_bed, pose: {x: 1.174, y: 0.644, z: 0.0, yaw: 0.0}}
-dynamic:                      # furniture that is free to move (physics moves it)
-  bed_cushion: {uri: model://rcw26_cushion, pose: {x: 0.869, y: 0.656, z: 0.47, yaw: 1.0472}}
+articulated:                  # furniture with moving parts (a door, a tray): not frozen, anchored by its own model
+  washing_machine: {uri: model://washing_machine, pose: {x: 1.375, y: -3.62, z: 0.0, yaw: 1.5708}}
 ```
 
-A world holds the furniture only. The objects a robot handles belong to a task (`config/tasks/<task>.yaml`, a
+A world holds the furniture only: `static` furniture never moves; `articulated` furniture has joints that do (the
+washing machine's door and tray), and its model fixes its body to the world (a fixed joint from `world`), since a
+static model's joints are frozen. A `dynamic:` key is refused: loose things (a basket, a cushion, a bag) are objects,
+in the world's `<world>_objects` task. The objects a robot handles belong to a task (`config/tasks/<task>.yaml`, a
 `uri` and a `pose` per object): a world reset spawns them, and a launch starts with them when it names the task:
 
 ```console

@@ -17,14 +17,10 @@ static:
   couch_right: {uri: "model://aws_robomaker_residential_SofaB_01", pose: {x: -3.35, y: -1.75, z: 0.0, yaw: 0.0}}
   # Bed Room
   bed: {uri: "model://aws_robomaker_residential_Bed_01", pose: {x: -3.91, y: 2.94, z: 0.0, yaw: 1.57}}
-dynamic:
+articulated:
   # Washing machine — replaces the two kachaka shelves.
   # Centred at x=1.375 (midpoint of old shelf positions 1.0 and 1.75).
   # yaw=1.5708 (π/2): model +X → world +Y, so the door faces the room
   # interior (+Y direction) away from the back wall at y≈-3.5.
   # NOTE: "rotate 90 deg over Z" relative to the original world pose.
   washing_machine: {uri: "model://washing_machine", pose: {x: 1.375, y: -3.62, z: 0.0, yaw: 1.5708}}
-  # Laundry basket — placed to the right of (higher X than) the washer,
-  # close enough for the robot to reach both washer and basket from one
-  # navigation waypoint.
-  laundry_basket: {uri: "model://laundry_basket", pose: {x: 2.3, y: -3.2, z: 0.0, yaw: 0.0}}

@@ -346,9 +346,13 @@ doors: {upper: closed}        # 任意：全ドアまたはドアごとにopen /
 args: {guest: none}           # 任意：下のuriの${guest}の既定値（world_args:="guest:=..."で上書き）
 static:                       # 家具：ワールド読込時から存在し，動かない
   bedroom_bed: {uri: model://rcw26_bed, pose: {x: 1.174, y: 0.644, z: 0.0, yaw: 0.0}}
-dynamic:                      # 自由に動く家具（物理で動く）
-  bed_cushion: {uri: model://rcw26_cushion, pose: {x: 0.869, y: 0.656, z: 0.47, yaw: 1.0472}}
+articulated:                  # 可動部（扉，トレイ）のある家具：静的にはせず，モデル自身がワールドに固定する
+  washing_machine: {uri: model://washing_machine, pose: {x: 1.375, y: -3.62, z: 0.0, yaw: 1.5708}}
 ```
+
+Worldが持つのは家具だけである．`static`の家具は動かない．`articulated`の家具は関節が動き（洗濯機の扉とトレイ），モデル自身が
+本体をワールドに固定する（`world`からのfixed joint）．静的モデルは関節も固まるためである．`dynamic:`キーは受け付けない．
+かご・クッション・バッグのような置き物は物体であり，そのWorldの`<world>_objects`タスクに書く．
 
 ワールドは家具だけを持つ．ロボットが扱う物体はタスク（`config/tasks/<task>.yaml`．物体ごとに`uri`と`pose`）に属し，
 ワールドリセットがスポーンする．launchでタスクを指定すると，最初から物体を置いて起動する：

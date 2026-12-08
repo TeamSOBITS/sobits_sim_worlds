@@ -1,0 +1,10 @@
+# Task (ADR 0003): the objects of rcw2026_hri. The world layout holds the furniture and the seated people only; launch
+# the world with task:=rcw2026_hri_objects to start with these objects (world.launch.py; world_task:= in a robot's
+# sim launch).
+world: "rcw2026_hri"
+models:
+  laundry_basket: {uri: "model://laundry_basket", pose: {x: 4.30848, y: -3.65584, z: 0}}
+  # In the basket; fixed, as it was in the world.
+  pile_of_clothes: {uri: "model://pile_of_clothes", pose: {x: 4.31702, y: -3.63669, z: 0.15, yaw: 0}, static: true}
+  # The bag outside the entrance.
+  bag: {uri: "model://fuel_small_dry_bag_handle", pose: {x: -5.40941, y: 2.5021, z: 0.023547, yaw: -1.57}}

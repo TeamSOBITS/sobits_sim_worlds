@@ -1,0 +1,7 @@
+# Task (ADR 0003): the objects of rcjo2026_arena. The world layout holds the furniture only (the washing machine with
+# its door is furniture); launch the world with task:=rcjo2026_arena_objects to start with these objects
+# (world.launch.py; world_task:= in a robot's sim launch).
+world: "rcjo2026_arena"
+models:
+  # Laundry basket: right of the washing machine, close enough to reach both from one waypoint.
+  laundry_basket: {uri: "model://laundry_basket", pose: {x: 2.3, y: -3.2, z: 0.0, yaw: 0.0}}

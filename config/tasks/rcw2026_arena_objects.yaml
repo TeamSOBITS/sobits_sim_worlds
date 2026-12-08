@@ -1,0 +1,8 @@
+# Task (ADR 0003): the objects of rcw2026_arena. The world layout holds the furniture only; launch the world with
+# task:=rcw2026_arena_objects to start with these objects (world.launch.py; world_task:= in a robot's sim launch).
+world: "rcw2026_arena"
+models:
+  # Laundry basket, in the laundry corner next to the washing machine.
+  laundry_basket: {uri: "model://rcw26_laundry_basket", pose: {x: -0.765, y: 4.534, z: 0.000, yaw: 0.0000}}
+  # Cushion on the bed (bed top ~0.47).
+  bed_cushion: {uri: "model://rcw26_cushion", pose: {x: 0.869, y: 0.656, z: 0.470, yaw: 1.0472}}
