@@ -483,7 +483,8 @@ def test_mjcf_gets_the_sky_colour_of_the_world(tmp_path):
     mjcf_postprocess.process(f, sky=(0.1, 0.2, 0.3))
     mjcf_postprocess.process(f, sky=sky.background_of(sdf))
     skies = [t for t in ET.parse(f).getroot().find('asset') if t.get('type') == 'skybox']
-    assert len(skies) == 1 and skies[0].get('rgb1') == skies[0].get('rgb2') == '0.8 0.85 0.9'
+    # drawn as Gazebo draws the background: gamma-encoded (0.8 ** (1 / 2.2) = 0.9035)
+    assert len(skies) == 1 and skies[0].get('rgb1') == skies[0].get('rgb2') == '0.9035 0.9288 0.9532'
 
 
 @pytest.mark.skipif(shutil.which('xacro') is None, reason='needs xacro')

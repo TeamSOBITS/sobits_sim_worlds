@@ -6,7 +6,7 @@ stretch the image once over the face. Materials used by a box or plane geom get 
 face, with the material's texrepeat); mesh geoms use their own texture coordinates and are left alone.
 
 Sky: a world's MJCF gets a flat skybox of the SDF's <scene><background> (export.sky), so the background has the
-colour Gazebo and Isaac Sim show, not MuJoCo's black.
+colour Gazebo shows (gamma-encoded, sky.displayed), not MuJoCo's black.
 """
 import re
 from pathlib import Path
@@ -41,8 +41,10 @@ _SKYBOX = re.compile(r'[ \t]*<texture\b[^>]*\btype="skybox"[^>]*>\n?')
 
 
 def set_sky(text, rgb):
-    """text with one flat skybox of colour rgb (any skybox it had is replaced)."""
-    c = ' '.join('%g' % v for v in rgb)
+    """text with one flat skybox that shows the sky colour rgb (a <scene><background>) as Gazebo shows it
+    (sky.displayed); any skybox it had is replaced."""
+    from sobits_sim_worlds.export.sky import displayed
+    c = ' '.join('%g' % v for v in displayed(rgb))
     sky = ('    <texture name="%s" type="skybox" builtin="flat" rgb1="%s" rgb2="%s" mark="none" width="32" height="192"/>\n'
            % (SKY, c, c))
     text = _SKYBOX.sub('', text)

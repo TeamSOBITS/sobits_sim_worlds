@@ -14,3 +14,13 @@ def background_of(sdf_path):
         return None
     vals = [float(v) for v in text.split()]
     return tuple(vals[:3]) if len(vals) >= 3 else None
+
+
+GAMMA = 2.2
+
+
+def displayed(rgb):
+    """The colour Gazebo shows for a <background> rgb: it takes the value as linear and gamma-encodes the image
+    (measured: 0.8 0.85 0.9 is drawn as 0.906 0.929 0.953). A renderer that draws a colour as written (MuJoCo's
+    skybox) needs this one."""
+    return tuple(round(max(0.0, min(1.0, v)) ** (1.0 / GAMMA), 4) for v in rgb)
