@@ -7,6 +7,5 @@
 
   <world name='empty_infra'>
     <xacro:world_common/>
-    <!-- RANDOM_YCB_OBJECTS -->
   </world>
 </sdf>

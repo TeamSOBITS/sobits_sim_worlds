@@ -1,24 +1,20 @@
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction, RegisterEventHandler, SetEnvironmentVariable
-from launch.event_handlers import OnShutdown
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction, SetEnvironmentVariable
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
+from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 from ament_index_python.packages import get_package_share_directory
 import launch.logging
 
-import json
 import os
-import subprocess
-import sys
 import tempfile
 from pathlib import Path
 
-from sobits_sim_worlds.assets import layout
-from sobits_sim_worlds.worldgen.placement import MARKER, generate_random_object_specs, render_random_includes
+from sobits_sim_worlds.worldgen import layout
+from sobits_sim_worlds.worldgen.placement import generate_random_object_specs, layout_text
 from sobits_sim_worlds.worldgen.humans import generate_human_spawn_poses
-from sobits_sim_worlds.launch_utils import (build_gz_resource_path, cleanup_on_shutdown, gz_world_file, gz_world_name,
-                                            is_true, layout_name)
+from sobits_sim_worlds.launch_utils import (GENERATED_PREFIX, build_gz_resource_path, cleanup_on_shutdown, gz_world_file, gz_world_name,
+                                            is_true)
 
 
 def generate_launch_description():
@@ -37,25 +33,15 @@ def generate_launch_description():
     base_world_arg = DeclareLaunchArgument(
         'base_world',
         default_value='rcjo2025_arena',
-        description='Base world to populate: a world layout of config/worlds (composed to SDF here) or a world file '
-                    f'path; it needs the {MARKER} marker.',
+        description='World layout to add objects to (a name of config/worlds, or a layout file). With '
+                    'launch_gazebo:=false: the world that is running (a layout, or its world file).',
     )
 
     placement_config_arg = DeclareLaunchArgument(
         'placement_config',
         default_value='',
-        description='Where the placement_areas come from: empty = the base world layout\'s own placement_areas; else a '
-                    'world layout name or file, or a YAML file with placement_areas.',
-    )
-
-    models_root_arg = DeclareLaunchArgument(
-        'models_root',
-        default_value=PathJoinSubstitution([
-            get_package_share_directory('sobits_sim_worlds'),
-            'models',
-            'ycb',
-        ]),
-        description='Root directory of YCB models.',
+        description='Where the placement_areas come from: empty = the base world layout\'s own; else another world '
+                    'layout, or a YAML file with a placement_areas key.',
     )
 
     seed_arg = DeclareLaunchArgument(
@@ -67,7 +53,7 @@ def generate_launch_description():
     object_count_arg = DeclareLaunchArgument(
         'object_count', 
         default_value='15', 
-        description='Number of random YCB objects to place.'
+        description='Number of random objects (config/object_catalog.yaml) to place.'
     )
 
     human_count_arg = DeclareLaunchArgument(
@@ -82,28 +68,17 @@ def generate_launch_description():
         description='Human model preset passed to gz_human_sim.',
     )
 
-    task_command_arg = DeclareLaunchArgument(
-        'task_command',
-        default_value='',
-        description='Optional GPSR task command used to add task-specific object/human spawns.',
-    )
-
-    gpsr_groq_model_arg = DeclareLaunchArgument(
-        'gpsr_groq_model',
-        default_value='openai/gpt-oss-120b',
-        description='Groq model name used via groq_ros for task spawn planning.',
-    )
-    
     save_world_arg = DeclareLaunchArgument(
         'save_world',
         default_value='false',
-        description='If true, keep the generated world at output_world_name instead of only using a temporary file.',
+        description='If true, keep the generated world as the world layout config/worlds/<output_world_name>.yaml '
+                    '(it extends base_world; launch it later by name, in any simulator).',
     )
 
     output_world_name_arg = DeclareLaunchArgument(
         'output_world_name',
-        default_value='rcjo2025_version_1',
-        description='Optional output world filename saved under sobits_sim_worlds/worlds.',
+        default_value='',
+        description='Name of the world layout save_world writes.',
     )
 
     return LaunchDescription(
@@ -113,24 +88,20 @@ def generate_launch_description():
                                   description='Gazebo server only, no GUI (world.launch.py headless).'),
             base_world_arg,
             placement_config_arg,
-            models_root_arg,
             seed_arg,
             object_count_arg,
             spawn_on_start_arg,
             human_count_arg,
             human_model_arg,
-            task_command_arg,
-            gpsr_groq_model_arg,
             save_world_arg,
             output_world_name_arg,
             OpaqueFunction(function=_launch_setup),
         ]
     )
 
-def _resolve_worlds_output_dir(package_share):
-    """worlds/ of the source tree (layout.PKG with a symlink install), else of the installed share."""
-    source_worlds_dir = layout.PKG / 'worlds'
-    return str(source_worlds_dir) if source_worlds_dir.is_dir() else os.path.join(package_share, 'worlds')
+def _layouts_output_dir(package_share):
+    """config/worlds of the source tree (layout.LAYOUTS_DIR with a symlink install), else of the installed share."""
+    return layout.LAYOUTS_DIR if layout.LAYOUTS_DIR.is_dir() else Path(package_share) / 'config' / 'worlds'
 
 
 def _include(package, launch_file, arguments):
@@ -151,112 +122,55 @@ def _spawn_human(namespace, model_name, world_name, human_model, x, y, z, yaw, t
     })
 
 
-def _normalize_world_filename(output_world_name):
-    if not output_world_name:
-        return ''
-    if output_world_name.endswith('.world.xacro') or output_world_name.endswith('.world'):
-        return output_world_name
-    return output_world_name + '.world.xacro'
-
-
 def _launch_setup(context, *args, **kwargs):
     package_share = get_package_share_directory('sobits_sim_worlds')
     models_package_root = os.path.join(package_share, 'models')
     launch_gazebo = is_true(LaunchConfiguration('launch_gazebo').perform(context))
     spawn_on_start = is_true(LaunchConfiguration('spawn_on_start').perform(context))
     base_world = LaunchConfiguration('base_world').perform(context)
-    base_world_arg_value = base_world  # a layout name: its placement_areas are the default placement_config
-    composed_base = None
-    if layout_name(base_world):  # a world layout: its composed SDF (shell + includes) is the template
-        base_world = composed_base = gz_world_file(base_world)
-    placement_config = LaunchConfiguration('placement_config').perform(context) or base_world_arg_value
-    models_root = LaunchConfiguration('models_root').perform(context)
+    placement_config = LaunchConfiguration('placement_config').perform(context) or base_world
 
     seed = LaunchConfiguration('seed').perform(context)
     object_count = LaunchConfiguration('object_count').perform(context)
     human_count = int(LaunchConfiguration('human_count').perform(context))
     human_model = LaunchConfiguration('human_model').perform(context)
-    task_command = LaunchConfiguration('task_command').perform(context)
-    gpsr_groq_model = LaunchConfiguration('gpsr_groq_model').perform(context)
-    save_world = LaunchConfiguration('save_world').perform(context)
+    save_world = is_true(LaunchConfiguration('save_world').perform(context))
     output_world_name = LaunchConfiguration('output_world_name').perform(context)
 
-    temp_world_path = None
+    temp_paths = []
     generated_world = ''
     if launch_gazebo:
-        worlds_dir = _resolve_worlds_output_dir(package_share)
-        normalized_output_world_name = _normalize_world_filename(output_world_name)
-
-        if is_true(save_world):
+        # The random world is a world layout that extends base_world (ADR 0006); Gazebo loads its composed SDF.
+        if not layout.exists(base_world):
+            raise RuntimeError(f'base_world {base_world!r} is not a world layout ({", ".join(layout.names())}).')
+        base_name = layout.resolve(base_world).stem
+        specs = generate_random_object_specs(base_world, placement_config, int(object_count),
+                                             seed=int(seed) if seed else None)
+        if save_world:
             if not output_world_name:
                 raise RuntimeError('save_world was enabled, but output_world_name was not provided.')
-            generated_world = os.path.join(worlds_dir, normalized_output_world_name)
-            temp_world_path = None
+            if layout.exists(output_world_name):
+                raise RuntimeError(f'output_world_name {output_world_name!r} is already a world layout.')
+            layout_file = _layouts_output_dir(package_share) / (Path(output_world_name).stem + '.yaml')
         else:
-            fd, generated_world = tempfile.mkstemp(prefix='generated_random_', suffix='.world')
+            fd, temp_layout = tempfile.mkstemp(prefix='%srandom_%s_' % (GENERATED_PREFIX, base_name), suffix='.yaml')
             os.close(fd)
-            temp_world_path = generated_world
+            layout_file = Path(temp_layout)
+            temp_paths.append(temp_layout)
+        layout_file.write_text(layout_text(
+            base_name, specs, 'random_world.launch.py%s.' % (', seed %s' % seed if seed else '')))
+        generated_world = gz_world_file(str(layout_file))
+        temp_paths.append(generated_world)
+    elif save_world:
+        launch.logging.get_logger('launch').warning('save_world is ignored when launch_gazebo:=false.')
 
-        base_text = Path(base_world).read_text()
-        if MARKER not in base_text:
-            raise RuntimeError(f'Marker {MARKER!r} was not found in {base_world}')
-        specs = generate_random_object_specs(
-            base_world, placement_config, models_root, int(object_count), seed=int(seed) if seed else None)
-        Path(generated_world).parent.mkdir(parents=True, exist_ok=True)
-        Path(generated_world).write_text(base_text.replace(MARKER, render_random_includes(specs)))
-    else:
-        if is_true(save_world):
-            launch.logging.get_logger('launch').warning(
-                'save_world is ignored when launch_gazebo:=false.'
-            )
-        if task_command:
-            raise RuntimeError(
-                'task_command is not supported when launch_gazebo:=false because no generated world file is loaded.'
-            )
-
-    task_human_spawn_specs = []
-    if task_command and launch_gazebo:
-        gpsr_spawner = os.path.join(package_share, 'scripts', 'generate_gpsr_task_entities.py')
-        task_human_specs_fd, task_human_specs_path = tempfile.mkstemp(prefix='gpsr_task_humans_', suffix='.json')
-        os.close(task_human_specs_fd)
-        gpsr_command = [
-            sys.executable,
-            gpsr_spawner,
-            '--world',
-            generated_world,
-            '--base-world',
-            base_world,
-            '--placement-config',
-            placement_config,
-            '--models-root',
-            models_root,
-            '--task-command',
-            task_command,
-            '--groq-model-name',
-            gpsr_groq_model,
-            '--seed',
-            seed,
-            '--human-spawns-output',
-            task_human_specs_path,
-        ]
-        subprocess.check_call(gpsr_command)
-        if os.path.exists(task_human_specs_path):
-            with open(task_human_specs_path, 'r', encoding='utf-8') as file_obj:
-                task_human_spawn_specs = json.load(file_obj) or []
-            os.unlink(task_human_specs_path)
-
+    world_reference_path = generated_world if launch_gazebo else gz_world_file(base_world)
+    if not launch_gazebo:
+        temp_paths.append(world_reference_path)
     world_reference_path = generated_world if launch_gazebo else base_world
     world_name = gz_world_name(world_reference_path)
-    reserved_human_poses = []
-    for spec in task_human_spawn_specs:
-        missing = [field for field in ('x', 'y', 'z', 'yaw') if field not in spec]
-        if missing:
-            raise RuntimeError(
-                f'task_human_spawn_spec is missing required field(s) {missing}. Entry: {spec!r}'
-            )
-        reserved_human_poses.append((spec['x'], spec['y'], spec['z'], spec['yaw']))
     human_spawn_poses = generate_human_spawn_poses(
-        world_reference_path, models_package_root, human_count, seed, reserved_human_poses
+        world_reference_path, models_package_root, human_count, seed
     )
 
     if launch_gazebo:
@@ -279,7 +193,6 @@ def _launch_setup(context, *args, **kwargs):
                     'world_name': world_name,
                     'base_world': base_world,
                     'placement_config': placement_config,
-                    'models_root': models_root,
                     'initial_layout_world_path': generated_world if launch_gazebo else '',
                     'seed': seed,
                     'object_count': int(object_count),
@@ -294,38 +207,9 @@ def _launch_setup(context, *args, **kwargs):
     for index, (x, y, z, yaw) in enumerate(human_spawn_poses, start=1):
         actions.append(_spawn_human(f'human_{index}', f'gz_human_{index}', world_name, human_model, x, y, z, yaw))
 
-    for index, spawn_spec in enumerate(task_human_spawn_specs, start=1):
-        actions.append(_spawn_human(
-            f'gpsr_human_{index}', f'gpsr_human_{index}', world_name, human_model,
-            spawn_spec['x'], spawn_spec['y'], spawn_spec['z'], spawn_spec['yaw'],
-            teleop=spawn_spec.get('enable_teleop', False)))
-        launch.logging.get_logger('launch').info(
-            f"Added GPSR task human spawn: {spawn_spec}"
-        )
-
     launch.logging.get_logger('launch').info(
-        f"Total task human spawns added: {len(task_human_spawn_specs)}"
-    )
-    launch.logging.get_logger('launch').info(f"GPSR task command: {task_command}")
-    launch.logging.get_logger('launch').info(
-        f"{'Generated world' if launch_gazebo else 'Attached base world'}: {world_reference_path}"
+        f"{'Generated world' if launch_gazebo else 'Attached base world'}: "
+        f"{layout_file if launch_gazebo else base_world}"
     )
 
-    if temp_world_path:
-        def _cleanup_temp_world(context):
-            try:
-                if os.path.exists(temp_world_path):
-                    os.unlink(temp_world_path)
-            except OSError as exc:
-                launch.logging.get_logger('launch').warning(
-                    f'Failed to remove temporary world file {temp_world_path!r}: {exc}'
-                )
-            return []
-
-        actions.append(RegisterEventHandler(
-            event_handler=OnShutdown(
-                on_shutdown=[OpaqueFunction(function=_cleanup_temp_world)],
-            )
-        ))
-
-    return actions + cleanup_on_shutdown(composed_base)
+    return actions + cleanup_on_shutdown(*temp_paths)

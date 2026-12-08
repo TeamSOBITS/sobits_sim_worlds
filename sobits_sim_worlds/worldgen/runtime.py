@@ -6,7 +6,7 @@ from geometry_msgs.msg import Pose
 
 from sobits_sim_worlds.worldgen.placement import extract_random_object_specs_from_world
 from sobits_sim_worlds.sim_control.gz_cli import quaternion_from_euler
-from sobits_sim_worlds.assets.sdf_models import model_roots, resolve_uri
+from sobits_sim_worlds.assets.sdf_models import resolve_uri
 
 
 def build_pose(x, y, z, yaw):
@@ -17,9 +17,9 @@ def build_pose(x, y, z, yaw):
     return pose
 
 
-def build_spawn_sdf(model_uri, entity_name, models_root, is_static=True):
-    models_root = Path(models_root)
-    model_sdf_path = resolve_uri(model_uri, roots=[models_root, models_root.parent, *model_roots()])
+def build_spawn_sdf(model_uri, entity_name, is_static=False):
+    """The SDF text of a model to spawn under entity_name, static or a free body."""
+    model_sdf_path = resolve_uri(model_uri)
     root = ET.fromstring(Path(model_sdf_path).read_text(encoding='utf-8'))
     model = root.find('model')
     if model is None:

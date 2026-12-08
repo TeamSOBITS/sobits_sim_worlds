@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Random YCB layout on a running Gazebo world: /random_world/regenerate and /random_world/clear (Trigger).
+"""Random objects (config/object_catalog.yaml) on the furniture of a running Gazebo world, as free bodies:
+/random_world/regenerate and /random_world/clear (Trigger).
 Spawn, delete and pause go through simulation_interfaces on ros_gz_sim gzserver (SceneClient 'gz')."""
 
 import sys
@@ -31,7 +32,6 @@ class RandomWorldManager(Node):
         self.declare_parameter('world_name', 'default')
         self.declare_parameter('base_world', '')
         self.declare_parameter('placement_config', '')
-        self.declare_parameter('models_root', '')
         self.declare_parameter('initial_layout_world_path', '')
         self.declare_parameter('seed', '')
         self.declare_parameter('object_count', 15)
@@ -42,7 +42,6 @@ class RandomWorldManager(Node):
         self._world_name = self.get_parameter('world_name').value
         self._base_world = self.get_parameter('base_world').value
         self._placement_config = self.get_parameter('placement_config').value
-        self._models_root = self.get_parameter('models_root').value
         self._initial_layout_world_path = self.get_parameter('initial_layout_world_path').value
         self._object_prefix = self.get_parameter('object_prefix').value
         self._pause_physics = bool(self.get_parameter('pause_physics_during_reconfigure').value)
@@ -174,7 +173,7 @@ class RandomWorldManager(Node):
     def _spawn_layout(self, layout_specs):
         spawned_names = []
         for spec in layout_specs:
-            sdf = build_spawn_sdf(spec['uri'], spec['name'], self._models_root, is_static=spec.get('static', True))
+            sdf = build_spawn_sdf(spec['uri'], spec['name'], is_static=spec.get('static', False))
             x, y, z, yaw = spec['pose']
             if not self._scene.spawn(spec['name'], '', from_pose(build_pose(x, y, z, yaw)), resource_string=sdf):
                 raise RuntimeError(f'Failed to spawn entity {spec["name"]!r}.')
@@ -195,8 +194,7 @@ class RandomWorldManager(Node):
                 self._delete_layout(previous_layout, ignore_missing=True)
                 new_layout = generate_random_object_specs(
                     self._base_world,
-                    self._placement_config,
-                    self._models_root,
+                    self._placement_config or self._base_world,
                     object_count,
                     object_prefix=self._object_prefix,
                     seed=seed,

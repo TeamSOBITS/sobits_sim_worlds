@@ -89,7 +89,10 @@ def world_names(worlds_dir=None):
 
 
 def layout_name(world):
-    """The world layout a world argument names (a bare name or <name>.world.xacro), else None."""
+    """The world layout a world argument names (a bare name or <name>.world.xacro; or a layout file, returned as its
+    path), else None."""
+    if world and world.endswith(('.yaml', '.yml')) and os.path.isfile(world):
+        return world
     if not world or os.path.isabs(world) or world in EXTERNAL_WORLDS:
         return None
     from sobits_sim_worlds.worldgen import layout
@@ -106,7 +109,7 @@ def gz_world_file(world, closed=False, xacro_args=None):
     from sobits_sim_worlds.worldgen import layout
     lay = layout.load(name, args=xacro_args)  # world_args pick the layout's ${name} models too
     text = layout.compose_sdf(lay, layout.variant(lay, closed)[0], xacro_args)
-    return _write_generated(name, text)
+    return _write_generated(os.path.basename(name).split('.')[0], text)
 
 
 def gz_world_name(path):
