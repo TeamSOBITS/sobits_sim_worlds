@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Random objects (config/object_catalog.yaml) on the furniture of a running Gazebo world, as free bodies:
 /random_world/regenerate and /random_world/clear (Trigger).
+The objects are drawn from the random: block of a task (parameter task, <task>[:<preset>]; empty: <base_world>_random
+when it exists, else every default surface of the world, worldgen.placement), on the furniture where Gazebo has it
+now; seed / object_count override the block's (empty / -1: the task's). The manager tracks what it spawned, and the
+objects of initial_task (the task random_world.launch.py started Gazebo with) whose names start with object_prefix_.
 Spawn, delete and pause go through simulation_interfaces on ros_gz_sim gzserver (SceneClient 'gz')."""
 
 import sys
@@ -18,9 +22,11 @@ from rcl_interfaces.msg import SetParametersResult
 from std_srvs.srv import Trigger
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the sobits_sim_worlds package of this source tree
+from sobits_sim_worlds.geometry import in_frame  # noqa: E402
+from sobits_sim_worlds.scene import spec  # noqa: E402
 from sobits_sim_worlds.sim_control.scene_client import SceneClient, from_pose  # noqa: E402
-from sobits_sim_worlds.worldgen.placement import generate_random_object_specs  # noqa: E402
-from sobits_sim_worlds.worldgen.runtime import build_pose, build_spawn_sdf, load_initial_layout_specs  # noqa: E402
+from sobits_sim_worlds.worldgen.placement import DEFAULT_PREFIX  # noqa: E402
+from sobits_sim_worlds.worldgen.runtime import build_pose, build_spawn_sdf  # noqa: E402
 
 
 class RandomWorldManager(Node):
@@ -31,24 +37,23 @@ class RandomWorldManager(Node):
 
         self.declare_parameter('world_name', 'default')
         self.declare_parameter('base_world', '')
-        self.declare_parameter('placement_config', '')
-        self.declare_parameter('initial_layout_world_path', '')
+        self.declare_parameter('task', '')
+        self.declare_parameter('initial_task', '')
         self.declare_parameter('seed', '')
-        self.declare_parameter('object_count', 15)
-        self.declare_parameter('object_prefix', 'random_ycb')
+        self.declare_parameter('object_count', -1)
+        self.declare_parameter('object_prefix', DEFAULT_PREFIX)
         self.declare_parameter('pause_physics_during_reconfigure', True)
         self.declare_parameter('spawn_on_start', False)
 
         self._world_name = self.get_parameter('world_name').value
         self._base_world = self.get_parameter('base_world').value
-        self._placement_config = self.get_parameter('placement_config').value
-        self._initial_layout_world_path = self.get_parameter('initial_layout_world_path').value
+        self._task = self.get_parameter('task').value
         self._object_prefix = self.get_parameter('object_prefix').value
         self._pause_physics = bool(self.get_parameter('pause_physics_during_reconfigure').value)
         self._spawn_on_start = bool(self.get_parameter('spawn_on_start').value)
         self._seed_text = str(self.get_parameter('seed').value or '').strip()
         self._object_count = int(self.get_parameter('object_count').value)
-        self._current_layout = load_initial_layout_specs(self._initial_layout_world_path, self._object_prefix)
+        self._current_layout = self._initial_specs(self.get_parameter('initial_task').value)
         self._reconfigure_lock = threading.Lock()
         self.add_on_set_parameters_callback(self._on_parameter_update)
         self._startup_timer = None
@@ -107,10 +112,10 @@ class RandomWorldManager(Node):
                         successful=False,
                         reason='object_count must be an integer',
                     )
-                if updated_object_count < 0:
+                if updated_object_count < -1:
                     return SetParametersResult(
                         successful=False,
-                        reason='object_count must be >= 0',
+                        reason="object_count must be >= 0 (or -1: the task's count)",
                     )
             elif param.name == 'pause_physics_during_reconfigure':
                 updated_pause = bool(param.value)
@@ -122,6 +127,29 @@ class RandomWorldManager(Node):
         self._pause_physics = updated_pause
         self._spawn_on_start = updated_spawn_on_start
         return SetParametersResult(successful=True)
+
+    def _initial_specs(self, path):
+        """The objects Gazebo was started with: the models of the task file random_world.launch.py wrote whose names
+        start with <object_prefix>_, as spawn specs at their nominal poses."""
+        if not path or not Path(path).is_file():
+            return []
+        scene = spec.load(path)
+        entries = [e for e in scene.presets[scene.preset_name()]['models']
+                   if e['name'].startswith(self._object_prefix + '_') and e.get('uri')]
+        return self._specs(scene, entries, live=False)
+
+    def _specs(self, scene, entries, live=True):
+        """Task model entries as spawn specs {name, uri, pose (x, y, z, yaw) in the world, static}; an on_surface pose
+        is turned into the world where Gazebo has that furniture now (live), else where the layout has it."""
+        out = []
+        for e in entries:
+            pose = e['pose']
+            if e.get('on'):
+                pose = in_frame(scene.frame(e['on'], live=self._scene.get_pose(e['on']['model']) if live else None),
+                                pose)
+            out.append({'name': e['name'], 'uri': e['uri'], 'pose': (pose['x'], pose['y'], pose['z'], pose['yaw']),
+                        'static': bool(e.get('static'))})
+        return out
 
     def _handle_startup_spawn(self):
         if self._startup_timer is not None:
@@ -196,13 +224,11 @@ class RandomWorldManager(Node):
             spawned_new_layout = []
             try:
                 self._delete_layout(previous_layout, ignore_missing=True)
-                new_layout = generate_random_object_specs(
-                    self._base_world,
-                    self._placement_config or self._base_world,
-                    object_count,
-                    object_prefix=self._object_prefix,
-                    seed=seed,
-                )
+                scene, preset = spec.random_task(self._task, self._base_world)
+                entries = scene.random_entries(preset, live_fn=self._scene.get_pose,
+                                               count=None if object_count < 0 else object_count, seed=seed,
+                                               prefix=self._object_prefix)
+                new_layout = self._specs(scene, entries)
                 spawned_new_layout = self._spawn_layout(new_layout)
                 self._current_layout = new_layout
                 self._object_count = object_count
