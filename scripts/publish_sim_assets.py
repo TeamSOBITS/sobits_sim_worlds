@@ -6,7 +6,8 @@ anything else left in export/ stays local):
   layouts  world layouts (ADR 0006) in export/layouts/ and in git, minus layout.PRIVATE_WORLDS and
            UNPUBLISHED_WORLDS: layouts/<world>.yaml, the shells of its variants (sdf, usd + the textures they use,
            mjcf/shells/<shell>/) and the models it places (all must be public); no composed worlds
-  worlds   other worlds (empty): sdf, usd, mjcf/<world>/<world>.xml + assets/
+  worlds   full world files (none in the package since every world is a layout): sdf, usd,
+           mjcf/<world>/<world>.xml + assets/
   models   config/model_assets.yaml entries with visibility public
   robots   those with export/robots/<robot>.json
   usd/materials/, MANIFEST.json, README.md

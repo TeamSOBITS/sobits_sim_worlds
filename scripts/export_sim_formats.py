@@ -406,7 +406,7 @@ def main(argv=None):
             continue
         has_arg = 'name="closed"' in world_file(name).read_text()
         for closed in states[args.closed]:
-            if closed and not has_arg:  # e.g. empty.world: no closed variant
+            if closed and not has_arg:  # a full world file without a closed variant
                 continue
             export_world(name, closed, args, out, paths, env, results)
     placed = compose.model_uris(lay for lay, _ in layouts)

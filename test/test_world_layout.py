@@ -228,7 +228,7 @@ def test_package_layouts_load():
     for name in layout.names():
         lay = layout.load(name)
         assert lay.shell_path().is_file(), lay.shell_path()
-        assert lay.models
+        assert lay.models or name == 'empty', name  # empty: the bare shell
 
 
 def test_mujoco_model_pose_is_replaced(tmp_path):
