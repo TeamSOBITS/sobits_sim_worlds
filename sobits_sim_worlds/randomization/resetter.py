@@ -15,11 +15,11 @@ on the floor cost real-time factor (4 coincident ground planes).
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-import math
 import random
 from typing import Any, Callable, Dict, List, Optional
 
 from sobits_sim_worlds.geometry import POSE_FIELDS, quat_from_rpy
+from sobits_sim_worlds.randomization import clearance
 
 
 
@@ -204,35 +204,20 @@ class WorldResetter:
         if not isinstance(randomize, dict) or radius <= 0.0:
             return self._sample_pose(pose, randomize)
 
-        sampled = self._sample_pose(pose, randomize)
-        for attempt in range(1, self._max_tries + 1):
-            if self._is_clear(sampled, radius, placed):
-                if attempt > 1:
-                    self._warn(
-                        '{!r} placed after {} redraw(s).'.format(name, attempt - 1)
-                    )
-                return sampled
-            sampled = self._sample_pose(pose, randomize)
-        self._warn(
-            '{!r}: no clear placement in {} tries -- accepting an overlap. '
-            'Widen its randomize range or shrink radius.'.format(
-                name, self._max_tries
-            )
+        sampled, tries = clearance.sample_clear(
+            lambda: self._sample_pose(pose, randomize), lambda p: (p['x'], p['y']),
+            radius, placed, self._max_tries,
         )
+        if tries is None:
+            self._warn(
+                '{!r}: no clear placement in {} tries -- accepting an overlap. '
+                'Widen its randomize range or shrink radius.'.format(
+                    name, self._max_tries
+                )
+            )
+        elif tries > 1:
+            self._warn('{!r} placed after {} redraw(s).'.format(name, tries - 1))
         return sampled
-
-    @staticmethod
-    def _is_clear(
-        sampled: Dict[str, float], radius: float, placed: List[tuple]
-    ) -> bool:
-        """Return True when this sample clears every placed model's radius."""
-        for px, py, pradius in placed:
-            if pradius <= 0.0:
-                continue
-            gap = math.hypot(sampled['x'] - px, sampled['y'] - py)
-            if gap < radius + pradius:
-                return False
-        return True
 
     @staticmethod
     def _sample_pose(
