@@ -383,8 +383,6 @@ dynamic:                      # 開始時からある自由物体（物理で動
 
 確認は`ros2 launch sobits_sim_worlds world.launch.py world:=<world>`（Gazebo）．Isaac SimとMuJoCoでは，シェルとモデルを一度
 エクスポートする（`export_sim_formats.py --worlds <world>`）．以後レイアウトを編集しても再エクスポートは不要で，launchが合成し直す．
-`scripts/split_world.py`は完全なワールドxacroをシェルとレイアウトに分け，`compare_world_layout.py`・`compare_world_mjcf.py`・
-`compare_world_usd.py`は合成したワールドを古いエクスポートと比較する．
 
 ### 配置エリアを定義
 

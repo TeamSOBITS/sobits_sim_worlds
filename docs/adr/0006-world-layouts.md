@@ -51,7 +51,9 @@ Runtime objects already come from YAML (`config/scenes/*.yaml`, ADR 0003) and ar
    `model://` includes become layout models; ground planes, doors, includes inside xacro blocks or with xacro
    expressions stay in the shell). The composed worlds are compared with the old exports for every world and both
    `closed` values: `compare_world_layout.py` (SDF elements), `compare_world_mjcf.py` (compiled bodies and
-   geoms), `compare_world_usd.py` (colliders, rigid bodies, visual meshes, joints, lights).
+   geoms), `compare_world_usd.py` (colliders, rigid bodies, visual meshes, joints, lights). The migration is
+   finished and every world is a layout, so these four scripts were removed on 2026-12-08 (they are in the git
+   history, last in commit de9d582).
 
 ## Findings (rcw2026_arena, 2026-12-07)
 

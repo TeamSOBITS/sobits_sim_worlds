@@ -388,8 +388,7 @@ here first, then there (sobits_vla_common keeps the private data-collection layo
 
 Check a layout with `ros2 launch sobits_sim_worlds world.launch.py world:=<world>` (Gazebo). For Isaac Sim and MuJoCo, export
 its shell and models once (`export_sim_formats.py --worlds <world>`); a later layout edit needs no re-export, the launches
-compose again. `scripts/split_world.py` turns a full world xacro into a shell and a layout, and `compare_world_layout.py`,
-`compare_world_mjcf.py`, `compare_world_usd.py` compare a composed world with an old export.
+compose again.
 
 ### Define Placement Areas
 
