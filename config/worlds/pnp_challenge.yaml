@@ -20,7 +20,7 @@ static:
   # Dining Room
   dining#dining_table: {uri: "model://dining_table", pose: {x: -2.4, y: -1.75, z: 0, yaw: 0}}
   dining#trash_box: {uri: "model://trash_box", pose: {x: -1.3, y: -3.88, z: 0, yaw: -1.57}}
-  dining#dishwasher: {uri: "model://dishwasher", pose: {x: -0.54, y: -3.67, z: 0, roll: 1.58, yaw: 3.1}}
+  dining#dishwasher: {uri: "model://dishwasher", pose: {x: -0.54, y: -3.67, z: 0, yaw: 3.1}}
   dining#shelf2: {uri: "model://shelf", pose: {x: -3.85, y: -0.27, z: 0, yaw: 1.58}}
   dining#bookshelf: {uri: "model://book_shelf", pose: {x: -0.29, y: -0.5, z: 0.0, yaw: 0.0}}
   dining#chair1: {uri: "model://chair", pose: {x: -1.65, y: -1.71, z: 0, yaw: -3.14}}
