@@ -438,3 +438,17 @@ def test_mjcf_articulated_furniture_stays_anchored(tmp_path):
     (body,), _, _ = mworld.place_model(str(model), 'washer', pose, False)
     assert body.get('name') == 'washer' and body.find('freejoint') is None
     assert [j.get('name') for j in body.iter('joint')] == ['washer/hinge']
+
+
+def test_mjcf_textures_of_boxes_are_stretched_once(tmp_path):
+    """sdf2mjcf's texuniform="true" repeats a floor texture once per metre: materials of boxes and planes get
+    texuniform="false" (one image per face, as in Gazebo); a mesh's material is left alone."""
+    from sobits_sim_worlds.export import mjcf_postprocess
+    f = write(tmp_path, 'w.xml', '<mujoco><asset><material name="floor" texture="t" texuniform="true"/>'
+              '<material name="can" texture="c" texuniform="true"/></asset><worldbody>'
+              '<geom type="box" size="5 5 0.005" material="floor"/><geom type="mesh" mesh="m" material="can"/>'
+              '</worldbody></mujoco>')
+    assert mjcf_postprocess.process(f) == ['floor']
+    text = f.read_text()
+    assert 'name="floor" texture="t" texuniform="false"' in text and 'name="can" texture="c" texuniform="true"' in text
+    assert mjcf_postprocess.process(f) == []

@@ -441,6 +441,11 @@ def main(argv=None):
     written = [r['dst'] for r in results if r.get('fmt') == 'usd' and r.get('ok') and 'dst' in r]
     if written and not args.dry_run:
         postprocess_usd(written)
+    if not args.dry_run:  # textures of boxes and planes are stretched once, as in Gazebo (export.mjcf_postprocess)
+        from sobits_sim_worlds.export import mjcf_postprocess
+        for r in results:
+            if r.get('fmt') == 'mjcf' and r.get('ok') and 'dst' in r and Path(r['dst']).is_file():
+                mjcf_postprocess.process(r['dst'])
     if layouts and not args.dry_run:
         compose_worlds(layouts, args, out, paths, results)
 
