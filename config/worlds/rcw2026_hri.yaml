@@ -26,6 +26,7 @@ static:
   dining_table: {uri: "model://dining_table", pose: {x: 2.43898, y: 2.03801, z: 0, yaw: 1.58696}}
   # 0.10 m from the front wall, behind the lower entrance gap.
   bed: {uri: "model://aws_robomaker_residential_Bed_01", pose: {x: -3.82, y: -1.12, z: 0, yaw: 1.57}}
-  # Beside the upper entrance gap, not in front of it: the robots start there by default (-6.0, 1.5), and a robot
-  # spawned inside the person makes Isaac Sim's physics invalid (NaN transforms).
-  person_standing_near_door: {uri: "model://owada_standing_2", pose: {x: -5.8, y: 2.7, z: 0, yaw: -0.6}}
+  # In front of the upper entrance gap, 0.2 m from the robots' default start position (-6.0, 1.5): start the robot
+  # elsewhere in this world, because a robot spawned inside the person makes Isaac Sim's physics invalid (NaN
+  # transforms).
+  person_standing_near_door: {uri: "model://owada_standing_2", pose: {x: -5.8, y: 1.5, z: 0, yaw: 0}}
