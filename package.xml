@@ -11,6 +11,12 @@
   <buildtool_depend>ament_cmake</buildtool_depend>
   <buildtool_depend>ament_cmake_python</buildtool_depend>
   <depend>geometry_msgs</depend>
+  <!-- sim_depth_to_mm (C++): simulator depth to the real drivers' 16UC1 mm -->
+  <depend>image_transport</depend>
+  <depend>rclcpp</depend>
+  <depend>rclcpp_components</depend>
+  <depend>sensor_msgs</depend>
+  <exec_depend>compressed_depth_image_transport</exec_depend>
   <exec_depend>ament_index_python</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
@@ -27,9 +33,9 @@
   <exec_depend>sobits_interfaces</exec_depend>
   <exec_depend>simulation_interfaces</exec_depend>
   <exec_depend>builtin_interfaces</exec_depend>
-  <exec_depend>sensor_msgs</exec_depend>
   <exec_depend>trajectory_msgs</exec_depend>
 
+  <test_depend>ament_cmake_gtest</test_depend>
   <test_depend>ament_cmake_pytest</test_depend>
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>ament_lint_common</test_depend>
