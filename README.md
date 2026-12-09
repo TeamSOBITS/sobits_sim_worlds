@@ -800,7 +800,7 @@ Isaac Sim 6.1 runs on the host, not in the ROS container. The container drives i
 
 ### Start the Runner
 
-The runner lives in [urdf2usd_ros](https://github.com/TeamSOBITS/urdf2usd_ros) (`scripts/isaac_sim.sh`, see its README section *Isaac Sim runner*). Start it on the host and leave it running:
+The runner lives in [urdf2usd_ros](https://github.com/TeamSOBITS/urdf2usd_ros) (`scripts/isaac_sim.sh`, see its README section *Isaac Sim runner*): it runs in Isaac Sim's Python on the host, not in the ROS 2 container, and shares urdf2usd_ros' export code, so it lives there rather than in this package. Start it on the host and leave it running:
 
 ```sh
 $ <src>/urdf2usd_ros/scripts/isaac_sim.sh --headless

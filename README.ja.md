@@ -770,7 +770,7 @@ Isaac Sim 6.1はROSコンテナ内ではなくホスト上で動作する．コ�
 
 ### ランナーの起動
 
-ランナーは[urdf2usd_ros](https://github.com/TeamSOBITS/urdf2usd_ros)にある（`scripts/isaac_sim.sh`，READMEの「Isaac Simランナー」の節を参照）．ホストで起動し，そのまま起動したままにする．
+ランナーは[urdf2usd_ros](https://github.com/TeamSOBITS/urdf2usd_ros)にある（`scripts/isaac_sim.sh`，READMEの「Isaac Simランナー」の節を参照）．ROS 2コンテナではなくホストのIsaac SimのPythonで動き，urdf2usd_rosのエクスポート用コードを共有するため，本パッケージではなくそちらに置かれている．ホストで起動し，そのまま起動したままにする．
 
 ```sh
 $ <src>/urdf2usd_ros/scripts/isaac_sim.sh --headless
