@@ -40,7 +40,7 @@ CARD = layout.PKG / 'docs' / 'hf_dataset_card.md'
 IGNORE = ['*_renders/*', '*.log', '*/__pycache__/*', '.cache/*']
 # local backups, generated scenes, the on-demand caches (SimReady, ToxSam: never re-hosted)
 NEVER = list(layout.BACKUPS) + ['mjcf/*/scene_*', layout.SIMREADY + '/*', layout.TOXSAM + '/*', layout.PRIMITIVE + '/*',
-         layout.SPAWN + '/*']
+         layout.SPAWN + '/*', layout.SPAWN_USD + '/*']
 # (absolute paths) + plugins, the SimReady cache (ADR 0004: not ours to re-host)
 
 

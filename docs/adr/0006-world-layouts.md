@@ -168,6 +168,19 @@ Runtime objects already come from YAML (`config/scenes/*.yaml`, ADR 0003) and ar
   user).
 - `export_sim_formats.py` also exports the models the tasks of a world place.
 
+## Amendment: a task's objects are spawned, not composed (user, 2026-12-11)
+
+- MuJoCo (mujoco_sim_server) spawns models at run time like Gazebo and Isaac Sim, so a launch that names a task
+  (`world.launch.py task:=`, `sim_world.launch.py` / the robots' `world_task:=`) no longer writes a world with the
+  task in it (`<world>__<task>` beside the export, a temporary SDF for Gazebo): every simulator loads the furniture-only
+  world and `scripts/world_task.py` spawns the task's objects (`spec.world_task`), after the world is loaded (Isaac:
+  after the bringup's world reload). Task objects are spawned entities in every simulator.
+- A task model named like furniture deletes it first (`SceneClient.delete_world_model`; mujoco_sim_server deletes a
+  fixed top-level body as it did free ones). A spawn is free unless static: MuJoCo and Isaac Sim spawn a copy where
+  the export says otherwise (`<asset root>/mujoco_spawn/<m>_static.xml`, `usd_spawn/<m>_free.usda` /
+  `_static.usda`), Gazebo the model's SDF with `<static>` set.
+- Start-up cost: the spawns, measured 0.1 to 5 s per task (trial rows of 2026-12-10_quest_hand_retarget).
+
 ## Consequences
 
 - A furniture change is a YAML edit; a variant is a few lines with `extends`. The building is written once.
@@ -179,7 +192,7 @@ Runtime objects already come from YAML (`config/scenes/*.yaml`, ADR 0003) and ar
 - A symlink install keeps links to deleted world files; `known_worlds` skips them.
 - Random objects and GPSR objects are tasks (amended 2026-12-08; first written as layouts that `extends` the base
   world): `random_world.launch.py`, `scripts/generate_random_task.py` and `scripts/generate_gpsr_task.py` write a task
-  for the base world, which a launch composes into the world (`task:=`) in every simulator, so no world SDF is
+  for the base world, which a launch spawns into the world (`task:=`, amended 2026-12-11) in every simulator, so no world SDF is
   edited and the world stays furniture only. What can be placed is `config/object_catalog.yaml` (category written by
   hand, radius and bounding box measured); where is `config/model_surfaces.yaml` (the surfaces of a furniture model,
   in the model frame), which a task's `random:` block and `on_surface` name. Objects are free bodies; furniture and

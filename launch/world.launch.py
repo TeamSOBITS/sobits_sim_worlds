@@ -29,6 +29,7 @@ from sobits_sim_worlds.launch_utils import (
     parse_xacro_args,
     world_names,
 )
+from sobits_sim_worlds.sim_launch import world_task
 
 
 def generate_launch_description():
@@ -65,7 +66,7 @@ def generate_launch_description():
             'task',
             default_value='',
             description=(
-                "Task whose objects the world starts with: config/tasks/<task>.yaml, <package>/<task> (that package's config/tasks) or a task file; empty = furniture only (a world reset spawns its task's objects itself)."
+                "Task whose objects are spawned into the world once gzserver runs (world_task.py): config/tasks/<task>.yaml, <package>/<task> (that package's config/tasks) or a task file; empty = furniture only (a world reset spawns its task's objects itself)."
             ),
         ),
         DeclareLaunchArgument(
@@ -101,9 +102,8 @@ def _launch_setup(context, *args, **kwargs):
 
     # A layout is composed (shell + includes); a world file has its xacro expanded so macro-generated models
     # actually spawn (no-op for plain .sdf / .world).
-    world_file = gz_world_file(world, closed == 'true',
-                               parse_xacro_args(LaunchConfiguration('world_args').perform(context)),
-                               task=LaunchConfiguration('task').perform(context))
+    world_args = LaunchConfiguration('world_args').perform(context)
+    world_file = gz_world_file(world, closed == 'true', parse_xacro_args(world_args))
 
     # gzserver has no --headless-rendering: without a display, Ogre2 falls back to headless (EGL) by itself.
     actions = [IncludeLaunchDescription(
@@ -116,4 +116,5 @@ def _launch_setup(context, *args, **kwargs):
     if paused:
         script = os.path.join(get_package_prefix('sobits_sim_worlds'), 'lib', 'sobits_sim_worlds', 'sim_state.py')
         actions.append(ExecuteProcess(cmd=[script, 'pause', '--sim', 'gz'], output='screen'))
+    actions += world_task('gz', world, LaunchConfiguration('task').perform(context), world_args=world_args)
     return actions + cleanup_on_shutdown(world_file)  # the composed / expanded SDF in the temp dir

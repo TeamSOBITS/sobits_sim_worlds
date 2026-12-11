@@ -173,12 +173,14 @@ def place_model(model_path, entity, pose, static, shared=None, own_pose=(0.0,) *
     return bodies, assets, classes
 
 
-def spawnable(model_path, uri, out_dir):
+def spawnable(model_path, uri, out_dir, static=False):
     """MJCF that mujoco_sim_server spawns for an exported model (written to out_dir/<model>.xml when the model is
     newer): its bodies at the model's origin (the export baked in the model's own <pose>, which a spawn pose
     replaces, as a layout include does) and a free joint, unless it has one or its own joints anchor it; asset files
-    absolute. Returns the written path."""
-    out = os.path.join(out_dir, os.path.splitext(os.path.basename(model_path))[0] + '.xml')
+    absolute. static: out_dir/<model>_static.xml without free joints (fixed where it is spawned, as a static model
+    of a world). Returns the written path."""
+    out = os.path.join(out_dir, os.path.splitext(os.path.basename(model_path))[0] + ('_static' if static else '')
+                       + '.xml')
     if os.path.isfile(out) and os.path.getmtime(out) >= os.path.getmtime(model_path):
         return out
     model = ET.parse(model_path).getroot()
@@ -194,9 +196,14 @@ def spawnable(model_path, uri, out_dir):
         quat = [float(v) for v in b.get('quat', '1 0 0 0').split()]
         b.set('pos', _fmt([t + r for t, r in zip(tm, rotate(qm, pos))]))
         b.set('quat', _fmt(quat_mul(qm, quat)))
+    if static:
+        for b in bodies:
+            for parent in list(b.iter()):
+                for e in [e for e in parent if e.tag == 'freejoint' or (e.tag == 'joint' and e.get('type') == 'free')]:
+                    parent.remove(e)
     joints = [e for b in bodies for e in b.iter() if e.tag in ('joint', 'freejoint')]
     free = any(e.tag == 'freejoint' or e.get('type') == 'free' for e in joints)
-    if not free and not joints:
+    if not free and not joints and not static:
         if len(bodies) != 1:
             raise ValueError('%s: a spawned model needs one top-level body, not %d' % (model_path, len(bodies)))
         bodies[0].insert(0, ET.Element('freejoint'))

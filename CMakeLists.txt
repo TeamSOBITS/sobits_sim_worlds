@@ -52,6 +52,7 @@ install(PROGRAMS
   scripts/scene_demo.py
   scripts/sim_entity.py
   scripts/sim_state.py
+  scripts/world_task.py
   scripts/world_reset_node.py
   DESTINATION lib/${PROJECT_NAME}
 )

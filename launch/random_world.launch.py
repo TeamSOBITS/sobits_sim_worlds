@@ -179,17 +179,10 @@ def _launch_setup(context, *args, **kwargs):
             if out.exists():
                 raise RuntimeError(f'output_task_name {output_task_name!r} is already a task ({out}).')
             task_file = str(out)
-        elif gz:
+        else:
             fd, task_file = tempfile.mkstemp(prefix='%srandom_task_%s_' % (GENERATED_PREFIX, Path(base_world).stem),
                                              suffix='.yaml')
             os.close(fd)
-            temp_paths.append(task_file)
-        else:
-            # one name per world: MuJoCo / Isaac Sim compose <world>__<task> beside the export, rewritten per launch;
-            # in a private per-user directory, not the shared temp dir
-            cache = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache') / 'sobits_sim_worlds'
-            cache.mkdir(mode=0o700, parents=True, exist_ok=True)
-            task_file = str(cache / ('%srandom_task_%s.yaml' % (GENERATED_PREFIX, Path(base_world).stem)))
             temp_paths.append(task_file)
         Path(task_file).write_text(placement.task_text(
             scene.world_name() if scene.path.is_file() else base_world, scene.raw_models() + models + people,
@@ -198,14 +191,14 @@ def _launch_setup(context, *args, **kwargs):
         log.warning('save_task is ignored with attach:=true.')
 
     if launch_sim and gz:
-        # world.launch.py composes the base world with the generated task's objects, sets GZ_SIM_RESOURCE_PATH and
-        # runs gzserver (simulation_interfaces under /gzserver). paused: the world starts paused, as before.
+        # world.launch.py runs gzserver on the base world (simulation_interfaces under /gzserver) and spawns the
+        # generated task's objects into it (world_task.py). paused: the world starts paused, as before.
         actions = [_include('sobits_sim_worlds', 'world.launch.py',
                             {'world': base_world, 'task': os.path.abspath(task_file), 'paused': 'true',
                              'headless': arg('headless')})]
     elif launch_sim:
-        # mujoco_sim_server (services under /mujoco_sim_server) or the Isaac Sim runner, on the world composed with
-        # the task: its objects are free bodies the reset node finds by name
+        # mujoco_sim_server (services under /mujoco_sim_server) or the Isaac Sim runner on the base world, the
+        # task's objects spawned into it: free bodies the reset node finds by name
         actions = [_include('sobits_sim_worlds', 'sim_world.launch.py',
                             {'simulator': simulator, 'world': base_world, 'world_task': os.path.abspath(task_file),
                              'asset_root': arg('asset_root'), 'headless': 'true'})]

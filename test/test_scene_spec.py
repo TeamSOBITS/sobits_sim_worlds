@@ -59,16 +59,16 @@ def test_every_task_loads():
 
 class FakeClient:
     def __init__(self):
-        self.calls, self.registered, self.poses, self.sdf = [], {}, {}, {}
+        self.calls, self.registered, self.poses, self.static = [], {}, {}, set()
 
     def register(self, name, uri):
         self.registered[name] = uri
 
-    def spawn(self, name, uri, pose, resource_string=''):
+    def spawn(self, name, uri, pose, resource_string='', static=False):
         self.calls.append(('spawn', name, uri))
         self.poses[name] = (uri, pose)
-        if resource_string:
-            self.sdf[name] = resource_string
+        if static:
+            self.static.add(name)
         return True
 
     def set_pose(self, name, pose):
@@ -286,7 +286,7 @@ def test_a_reset_draws_new_random_objects(tmp_path):
     assert len(drawn) == 4
 
 
-def test_a_static_model_is_spawned_static_in_gazebo(tmp_path):
+def test_a_static_model_is_spawned_static(tmp_path):
     pytest.importorskip('simulation_interfaces')
     pytest.importorskip('geometry_msgs')
     from sobits_sim_worlds.randomization.scene_reset import SceneResetter
@@ -294,11 +294,9 @@ def test_a_static_model_is_spawned_static_in_gazebo(tmp_path):
     f.write_text('models: {person: {uri: "model://person_sitting", static: true, pose: {x: 1, y: 0, z: 0}}}\n')
     scene = spec.load(f)
     assert scene.models[0]['static'] is True
-    client = FakeClient()
-    assert SceneResetter(Node(), 'gz', scene, client=client).reset().success
-    assert '<static>true</static>' in client.sdf['person'].replace(' ', '')
-    other = FakeClient()
-    assert SceneResetter(Node(), 'mujoco', scene, client=other).reset().success and other.sdf == {}
+    for sim in ('gz', 'mujoco', 'isaac'):  # the client makes it static its simulator's way
+        client = FakeClient()
+        assert SceneResetter(Node(), sim, scene, client=client).reset().success and client.static == {'person'}
 
 
 def test_a_task_model_replaces_the_furniture_of_its_name(tmp_path):
@@ -313,3 +311,18 @@ def test_a_task_model_replaces_the_furniture_of_its_name(tmp_path):
     now = [m for m in lay.models if m['name'] == 'kitchen_trashbin']
     assert was['static'] and len(now) == 1 and not now[0]['static'] and now[0]['pose']['x'] == -2.9
     assert len(lay.models) == len(base.models)
+
+
+def test_world_task_names_the_furniture_it_replaces(tmp_path):
+    """world_task: the task's models at their nominal poses, and the furniture a model of the same name replaces."""
+    from sobits_sim_worlds.worldgen import layout
+    lay = layout.load('rcw2026_arena')
+    furniture = lay.models[0]
+    f = tmp_path / 't.yaml'
+    f.write_text('world: rcw2026_arena\nmodels:\n  %s: {uri: "model://trash_box", pose: {x: 1, y: 2, z: 0}}\n'
+                 '  extra_box: {uri: "model://trash_box", static: true, pose: {x: 0, y: 0, z: 0}}\n'
+                 % furniture['name'])
+    models, replaced = spec.world_task(lay, str(f))
+    assert replaced == [furniture['name']]
+    assert {m['name']: m['static'] for m in models} == {furniture['name']: False, 'extra_box': True}
+    assert next(m for m in models if m['name'] == 'extra_box')['pose']['x'] == 0

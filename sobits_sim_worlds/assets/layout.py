@@ -52,6 +52,7 @@ SIMREADY = 'simready'
 TOXSAM = 'toxsam'
 PRIMITIVE = 'primitive'  # <asset root>/primitive/: primitive:// models written on demand, never published
 SPAWN = 'mujoco_spawn'  # <asset root>/mujoco_spawn/: models made spawnable in mujoco_sim_server, never published
+SPAWN_USD = 'usd_spawn'  # <asset root>/usd_spawn/: models made static / free for an Isaac spawn, never published
 
 
 def world_dir(fmt, world):

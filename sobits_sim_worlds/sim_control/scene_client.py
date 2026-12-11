@@ -221,15 +221,22 @@ class SceneClient:
         self.node.get_logger().error('/world/%s/set_pose %r failed' % (self._gz_world, name))
         return False
 
-    def spawn(self, name, uri, pose, resource_string=''):
+    def spawn(self, name, uri, pose, resource_string='', static=False):
         """Spawn the model (from uri, or from resource_string, e.g. an SDF document, when given), or teleport it
-        when the name is already taken (also a parked entity)."""
+        when the name is already taken (also a parked entity). static: fixed where it is spawned (Gazebo: a static
+        SDF of a model:// uri; MuJoCo: no free joint; Isaac: as its USD is)."""
         self.register(name, uri)
+        if static:
+            self._bodies.pop(name, None)  # Isaac: a fixed model is moved by its root
+        if self.profile.name == 'gz' and not resource_string and uri.startswith('model://'):
+            from sobits_sim_worlds.worldgen import runtime
+            if static or runtime.sdf_static(uri):  # Gazebo spawns a model:// uri as its SDF says
+                resource_string = runtime.build_spawn_sdf(uri, name, is_static=static)
         self._find(name)
         if name in self._parked or name in self._in_world:  # parked, or a model the world file placed: it is there
             return self.set_pose(name, pose)
         req = SpawnEntity.Request(name=self._spawn_name(name), allow_renaming=False, resource_string=resource_string,
-                                  uri='' if resource_string else self.profile.resolve_uri(uri, self.asset_root))
+                                  uri='' if resource_string else self.profile.resolve_uri(uri, self.asset_root, static))
         req.initial_pose.header.frame_id = 'world'
         req.initial_pose.pose = to_pose(pose)
         res = self._call(SpawnEntity, 'spawn_entity', req)
@@ -264,6 +271,27 @@ class SceneClient:
             return True
         self._log_failure('delete_entity', name, res)
         return False
+
+    def delete_world_model(self, name):
+        """Delete a model the world file placed (the furniture a task model of that name replaces): gone until the
+        world is reloaded, where remove() may only park it. Deleting a model that is not there fails."""
+        if self.profile.path_names:
+            entity = self.world_models().get(re.sub(r'[^A-Za-z0-9_]', '_', name))
+            if entity is None:
+                self.node.get_logger().error('delete %r: no such model of the world file' % name)
+                return False
+        else:
+            entity = name
+        res = self._call(DeleteEntity, 'delete_entity', DeleteEntity.Request(entity=entity))
+        if res is None:
+            return False
+        if res.result.result != Result.RESULT_OK:
+            self._log_failure('delete_entity', name, res)
+            return False
+        self._alias.pop(name, None)
+        self._in_world.discard(name)
+        self._looked_up.add(name)  # not looked up among the world's models again: a spawn of the name is new
+        return True
 
     def _park(self, name):
         slot = self._parked.get(name, len(self._parked))

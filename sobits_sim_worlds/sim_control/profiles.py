@@ -25,7 +25,7 @@ from sobits_sim_worlds.importers import primitive, simready, toxsam
 # Park slots: off the arena on the floor plane, one per entity.
 PARK_X, PARK_Y, PARK_Z, PARK_STEP = 20.0, 20.0, 0.05, 1.0
 # gz-usd puts PhysicsRigidBodyAPI on the link prim, one level under the model.
-_RIGID_RE = re.compile(r'def Xform "([^"]+)"\s*\(\s*(?:prepend )?apiSchemas = \[[^\]]*"PhysicsRigidBodyAPI"')
+_RIGID_RE = re.compile(r'(?:def Xform|over) "([^"]+)"\s*\(\s*(?:prepend )?apiSchemas = \[[^\]]*"PhysicsRigidBodyAPI"')
 
 
 def default_asset_root():
@@ -88,18 +88,22 @@ class SimProfile:
             return name
         return '/%s/%s' % (name, body) if body else '/' + name
 
-    def resolve_uri(self, uri, asset_root=None):
+    def resolve_uri(self, uri, asset_root=None, static=False):
         """The uri this simulator spawns from. A relative path (no scheme) is a file under the asset root, so scene
-        files carry no machine paths; Isaac turns model://<m> into <asset root>/usd/models/<m>/<m>.usda."""
+        files carry no machine paths; Isaac turns model://<m> into <asset root>/usd/models/<m>/<m>.usda. A spawned model
+        is free unless static; MuJoCo and Isaac spawn a copy where the export says otherwise (<asset root>/mujoco_spawn,
+        usd_spawn)."""
         root = Path(asset_root) if asset_root else default_asset_root()
         importer = on_demand(uri)
         if importer is not None:
             path = str(importer.ensure(uri, self.name, root))
-            return self._spawnable(path, uri, root) if self.name == 'mujoco' else path
+            if self.name == 'isaac':
+                return self._isaac_spawnable(path, uri, root, static)
+            return self._spawnable(path, uri, root, static) if self.name == 'mujoco' else path
         if self.name == 'mujoco' and not is_relative_path(uri):
             from sobits_sim_worlds.worldgen.compose import model_name as exported_model
             model = exported_model(uri)  # model:// and Fuel uris: the exported MJCF, as the world composer uses
-            return self._spawnable(str(root / layout.model_file('mjcf', model)), uri, root) if model else uri
+            return self._spawnable(str(root / layout.model_file('mjcf', model)), uri, root, static) if model else uri
         from sobits_sim_worlds.assets import fuel
         if fuel.is_fuel(uri):  # model://fuel_<name> or fuel://: Gazebo spawns Fuel models by URL
             uri = fuel.url(uri)
@@ -108,12 +112,17 @@ class SimProfile:
         model = model_name(uri)
         if self.name != 'isaac' or model is None:
             return uri
-        return str(root / layout.model_file('usd', model))
+        return self._isaac_spawnable(str(root / layout.model_file('usd', model)), uri, root, static)
 
     @staticmethod
-    def _spawnable(path, uri, root):
+    def _spawnable(path, uri, root, static=False):
         from sobits_sim_worlds.mujoco import world
-        return world.spawnable(path, uri, str(root / layout.SPAWN))
+        return world.spawnable(path, uri, str(root / layout.SPAWN), static)
+
+    @staticmethod
+    def _isaac_spawnable(path, uri, root, static):
+        from sobits_sim_worlds.worldgen import usd_world
+        return usd_world.spawnable(path, uri, static, str(root / layout.SPAWN_USD))
 
     def moved_body(self, uri, asset_root=None):
         """Rigid child prim moved instead of the model root (Isaac), else None."""

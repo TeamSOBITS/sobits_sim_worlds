@@ -373,9 +373,11 @@ $ ros2 launch sobit_home_bringup sim_minimal.launch.py world_model:=rcw2026_aren
 ```
 
 A task (a name of `config/tasks/`, `<package>/<task>` for another package's `config/tasks/`, or a path) adds its
-objects at their poses, in Gazebo, Isaac Sim and MuJoCo. A task model with the name of a piece of the world's
-furniture replaces it, free to move unless `static: true`: this is how a task makes furniture movable (a bin the
-robot pushes) without another world. A task file is one task: its top-level keys are `world`,
+objects at their poses, in Gazebo, Isaac Sim and MuJoCo: the world file stays furniture only, and
+`scripts/world_task.py` spawns the task's objects into it once the simulator runs (spawned entities, which a reset
+moves or removes like any other). A task model with the name of a piece of the world's furniture replaces it (the
+furniture is deleted first), free to move unless `static: true`: this is how a task makes furniture movable (a bin
+the robot pushes) without another world. A task file is one task: its top-level keys are `world`,
 `models`, `pool`, `pool_count`, `random` and `reference`; a file with `presets:` is refused (split it into one file per
 task). `precomp2025_arena_objects`, `rcjo2025_arena_objects` and `doing_laundry_objects`
 are the objects those worlds used to place themselves.

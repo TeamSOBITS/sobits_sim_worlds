@@ -225,6 +225,33 @@ def Xform "bin"
         'convexDecomposition'
 
 
+def test_usd_spawnable_static_and_free(tmp_path, monkeypatch):
+    """An Isaac spawn of a static model made free, and of a free model made static, goes through a small USD
+    referencing the export with the overrides a world layer uses; a model already right is spawned as exported."""
+    from sobits_sim_worlds.sim_control import profiles
+    usd = write(tmp_path / 'usd' / 'models' / 'bin', 'bin.usda', '#usda 1.0\n(\n    defaultPrim = "bin"\n)\n\n'
+                'def Xform "bin"\n{\n    def Xform "link"\n    {\n    }\n}\n')
+    sdf = write(tmp_path, 'model.sdf', '<sdf version="1.10"><model name="bin"><static>true</static><link name="link">'
+                '<inertial><mass>3</mass><inertia><ixx>0.1</ixx><iyy>0.2</iyy><izz>0.3</izz></inertia></inertial>'
+                '</link></model></sdf>')
+    monkeypatch.setattr(usd_world, 'model_sdf', lambda uri, usd: str(sdf))
+    out_dir = tmp_path / 'usd_spawn'
+    assert usd_world.spawnable(str(usd), 'model://bin', True, str(out_dir)) == str(usd)
+    free = usd_world.spawnable(str(usd), 'model://bin', False, str(out_dir))
+    assert free == str(out_dir / 'bin_free.usda')
+    text = Path(free).read_text()
+    assert 'defaultPrim = "bin"' in text and '@../usd/models/bin/bin.usda@' in text and 'physics:mass = 3' in text
+    assert profiles.rigid_body_child(free) == 'link'  # the free copy's body is what a move sets
+    assert profiles.profile('isaac').resolve_uri('model://bin', tmp_path) == free
+    cup = write(tmp_path / 'usd' / 'models' / 'cup', 'cup.usda', '#usda 1.0\n(\n    defaultPrim = "cup"\n)\n\n'
+                'def Xform "cup"\n{\n    def Xform "link" (\n        prepend apiSchemas = ["PhysicsRigidBodyAPI"]\n'
+                '    )\n    {\n    }\n}\n')
+    assert usd_world.spawnable(str(cup), 'model://cup', False, str(out_dir)) == str(cup)
+    static = Path(usd_world.spawnable(str(cup), 'model://cup', True, str(out_dir))).read_text()
+    assert 'delete apiSchemas = ["PhysicsRigidBodyAPI"' in static
+    assert usd_world.spawnable(str(tmp_path / 'nope.usda'), 'model://nope', False, str(out_dir)).endswith('nope.usda')
+
+
 def test_package_layouts_load():
     for name in layout.names():
         lay = layout.load(name)
@@ -288,11 +315,11 @@ def test_gz_world_file_composes_layouts():
     from sobits_sim_worlds import launch_utils
     assert launch_utils.layout_name('rcw2026_arena.world.xacro') == 'rcw2026_arena'
     assert launch_utils.layout_name('/abs/rcw2026_arena.sdf') is None
-    path = launch_utils.gz_world_file('rcw2026_arena', closed=True, task='rcw2026_arena_objects')
+    path = launch_utils.gz_world_file('rcw2026_arena', closed=True)
     try:
         world = ET.parse(path).getroot().find('world')
         names = {i.findtext('name') for i in world.findall('include')}
-        assert {'dining_chair_n', 'bed_cushion'} <= names
+        assert 'dining_chair_n' in names and 'bed_cushion' not in names  # furniture only: a task's objects are spawned
         assert world.find("model[@name='arena_ceiling']") is not None  # closed:=true reached the shell
     finally:
         os.unlink(path)

@@ -10,7 +10,8 @@ The world owns /clock in every simulator, and each serves simulation_interfaces 
   (branch feat/runtime-spawn), not the 0.1.2 release.
 - isaac: the Isaac Sim runner on the host (urdf2usd_ros scripts/isaac_sim.sh) loads the exported USD world and plays.
 
-A spawner then adds the robot, e.g. sobits_teleop's floating rig (sobits_teleop.launch.py robot_name:=yubi_floating).
+world_task:=<task> spawns the task's objects into the running world (world_task.py; the world file holds the
+furniture only). A spawner then adds the robot, e.g. sobits_teleop's floating rig (sobits_teleop.launch.py robot_name:=yubi_floating).
 """
 import os
 
@@ -45,8 +46,9 @@ def launch_setup(context):
     root = sl.asset_root(context, fmt)
     world_path = sl.world_asset(context, root, fmt)
     sl.require_files(world_path, what=f'{simulator} world')
+    task = sl.world_task(simulator, world, sl.arg(context, 'world_task'), root)
     if simulator == 'mujoco':
-        return [Node(
+        return task + [Node(
             package='mujoco_ros2_control',
             executable='mujoco_sim_server',
             output='screen',
@@ -61,7 +63,8 @@ def launch_setup(context):
     wait = sl.isaac_sim_control('wait', '--timeout', timeout)
     load = sl.isaac_sim_control('load-world', world_path, '--timeout', timeout)
     play = sl.isaac_sim_control('state', 'play', '--timeout', timeout)
-    return [wait, sl._then(wait, [load], 'wait'), sl._then(load, [play], 'load-world')]
+    return [wait, sl._then(wait, [load], 'wait'), sl._then(load, [play], 'load-world'),
+            *([sl._then(play, task, 'play')] if task else [])]
 
 
 def generate_launch_description():
@@ -69,7 +72,7 @@ def generate_launch_description():
         ('simulator', 'gz', ' | '.join(SIMULATORS)),
         ('world', 'rcw2026_arena', 'world layout (config/worlds), e.g. rcw2026_arena'),
         ('world_closed', 'false', 'closed variant (walls + ceiling)'),
-        ('world_task', '', 'task whose objects the world starts with'),
+        ('world_task', '', 'task whose objects are spawned into the world once it runs (world_task.py)'),
         ('headless', 'true', 'gz: no GUI'),
         ('asset_root', '', 'mujoco / isaac: directory holding mjcf/ and usd/ (empty: export/)'),
         ('integrator', 'implicitfast', 'mujoco: integrator of the scene'),

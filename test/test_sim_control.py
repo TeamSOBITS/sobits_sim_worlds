@@ -63,6 +63,13 @@ def test_mujoco_spawns_a_free_copy_of_the_exported_model(tmp_path):
     door.write_text('<mujoco><worldbody><body name="frame"><body name="leaf"><joint name="hinge"/>'
                     '<geom type="box" size="0.4 0.02 1"/></body></body></worldbody></mujoco>')
     assert '<freejoint' not in Path(mj.resolve_uri('model://door', tmp_path)).read_text()
+    fixed = mj.resolve_uri('model://cup', tmp_path, static=True)  # a static spawn: no free joint, a copy of its own
+    assert fixed == str(tmp_path / 'mujoco_spawn/cup_static.xml') and '<freejoint' not in Path(fixed).read_text()
+    box = tmp_path / 'mjcf/models/box/box.xml'
+    box.parent.mkdir(parents=True)
+    box.write_text('<mujoco><worldbody><body name="b"><freejoint name="j"/><geom type="box" size="0.1 0.1 0.1"/>'
+                   '</body></worldbody></mujoco>')
+    assert '<freejoint' not in Path(mj.resolve_uri('model://box', tmp_path, static=True)).read_text()
 
 
 # ---------------------------------------------------------------- SceneClient against a fake simulator
@@ -86,6 +93,7 @@ class FakeSim:
                 code = m.Result.RESULT_OPERATION_FAILED if self.sim == 'gz' else m.SpawnResult.NAME_NOT_UNIQUE
                 return m.SpawnEntity.Response(result=m.Result(result=code))
             self.entities[entity] = req.initial_pose.pose
+            self.spawned = req
             return m.SpawnEntity.Response(result=m.Result(result=m.Result.RESULT_OK), entity_name=entity)
         if name in ('set_entity_state', '/isaac_sim/set_robot_state'):
             self.moved = req.entity
@@ -263,6 +271,34 @@ def test_alias_spawn_name(sim, msgs, monkeypatch):
     assert client.exists('obj')  # mujoco lists 'can' for the alias '/can'
     if sim == 'gz':  # gz moves address the model name
         assert client.spawn('obj', 'model://can', (2, 0, 0)) and fake.calls[-1] == 'gz_set_pose'
+
+
+@pytest.mark.parametrize('sim', ['gz', 'isaac', 'mujoco'])
+def test_a_task_model_replaces_world_furniture(sim, msgs, monkeypatch):
+    """delete_world_model deletes the furniture by its simulator id (Isaac: /<world>/<name>); a spawn of the name is
+    then a new entity, not a move of the furniture."""
+    from geometry_msgs.msg import Pose
+    client, fake = client_for(sim, msgs, monkeypatch)
+    bin_id = '/arena/kitchen_trashbin' if sim == 'isaac' else 'kitchen_trashbin'
+    fake.entities.update({'/arena': Pose(), bin_id: Pose()} if sim == 'isaac' else {bin_id: Pose()})
+    assert client.delete_world_model('kitchen_trashbin') and bin_id not in fake.entities
+    assert client.spawn('kitchen_trashbin', '/abs/bin.xml', (1, 0, 0)) and fake.calls[-1] == 'spawn_entity'
+    assert fake.spawned.name == 'kitchen_trashbin'
+    assert not client.delete_world_model('nothing')
+
+
+def test_gazebo_spawns_static_through_its_sdf(msgs, monkeypatch, tmp_path):
+    """static: Gazebo gets the model's SDF with <static>true</static> as resource_string (a model:// uri)."""
+    from sobits_sim_worlds.worldgen import runtime
+    sdf = tmp_path / 'model.sdf'
+    sdf.write_text('<sdf version="1.10"><model name="chair"><link name="l"/></model></sdf>')
+    monkeypatch.setattr(runtime, 'resolve_uri', lambda uri: sdf)
+    client, fake = client_for('gz', msgs, monkeypatch)
+    assert client.spawn('c', 'model://chair', (1, 0, 0), static=True)
+    assert '<static>true</static>' in fake.spawned.resource_string and fake.spawned.uri == ''
+    assert client.spawn('d', 'model://chair', (1, 0, 0)) and fake.spawned.uri == 'model://chair'  # as its SDF says
+    sdf.write_text('<sdf version="1.10"><model name="chair"><static>true</static><link name="l"/></model></sdf>')
+    assert client.spawn('e', 'model://chair', (1, 0, 0)) and '<static>false</static>' in fake.spawned.resource_string
 
 
 def test_isaac_finds_the_models_of_the_world_file(msgs, monkeypatch):

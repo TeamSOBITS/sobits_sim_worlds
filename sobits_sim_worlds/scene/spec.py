@@ -24,8 +24,8 @@ poses, another world) is another file. No ROS imports.
 
 A file with the old presets: / active_preset: keys is refused (load raises ValueError): split it into one file per
 task. A world layout (config/worlds) holds the furniture only; the objects are a task's, random ones included. A
-model with a uri is spawned by the first reset, or is there from the start when the world is launched with
-task:=<task> (add_to_world). random_models() draws the random: block as task models standing on a surface
+model with a uri is spawned by the first reset, or right after the world starts when it is launched with
+world_task:=<task> (world_task(), world_task.py). random_models() draws the random: block as task models standing on a surface
 (on_surface); random_task() finds the task whose random: block a random world uses.
 
 A model without x / y / z is skipped (warned), as world_reset_node did with the old parameter files.
@@ -162,14 +162,23 @@ class Scene:
                 for e in entries if '://' in e.get('uri', '')]
 
 
+def world_task(lay, task):
+    """(models, replaced) of a task in a world layout: its models at their nominal poses (layout model dicts, a
+    random: block drawn once) and the names of the world's furniture they replace. A world holds the furniture and a
+    task the objects; a launch with world_task:= spawns them into the running world (world_task.py; a reset then
+    moves them). A task model with the name of a piece of the world's furniture replaces it: this is how a task makes
+    furniture movable (the bin a robot pushes) or puts it elsewhere, without another world."""
+    added = load(task).layout_models(lay)
+    furniture = {m['name'] for m in lay.models}
+    return added, sorted(m['name'] for m in added if m['name'] in furniture)
+
+
 def add_to_world(lay, task):
-    """Add the objects of a task to a world layout (in memory): task is a task as load() takes it. A world holds the
-    furniture and a task the objects; a launch with task:= starts with both, the objects at their nominal poses (a
-    reset then moves them). A task model with the name of a piece of the world's furniture replaces it: this is how a
-    task makes furniture movable (the bin a robot pushes) or puts it elsewhere, without another world."""
+    """Add the objects of a task to a world layout (in memory): the world as world_task() makes it in a simulator.
+    task is a task as load() takes it."""
     if not task:
         return lay
-    added = load(task).layout_models(lay)
+    added, _ = world_task(lay, task)
     mine = {m['name'] for m in added}
     lay.models = [m for m in lay.models if m['name'] not in mine] + added
     return lay

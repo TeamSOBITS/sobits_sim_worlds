@@ -370,7 +370,9 @@ $ ros2 launch sobit_home_bringup sim_minimal.launch.py world_model:=rcw2026_aren
 家具を可動にするためのワールドを別に作る必要はない．
 
 タスク（`config/tasks/`の名前，他パッケージの`config/tasks/`なら`<package>/<task>`，またはパス）は，その物体を
-その姿勢で追加する（Gazebo・Isaac Sim・MuJoCo共通）．タスクファイルは一つのタスクで，トップレベルのキーは`world`・
+その姿勢で追加する（Gazebo・Isaac Sim・MuJoCo共通）．ワールドファイルは家具だけのままで，シミュレータの起動後に
+`scripts/world_task.py`がタスクの物体をスポーンする（スポーンされたエンティティなので，リセットで他と同様に移動・削除される）．
+同名の家具は先に削除してから置き換える．タスクファイルは一つのタスクで，トップレベルのキーは`world`・
 `models`・`pool`・`pool_count`・`random`・`reference`である．`presets:`を持つファイルはエラーになる（タスクごとに
 一つのファイルに分ける）．`precomp2025_arena_objects`・`rcjo2025_arena_objects`・`doing_laundry_objects`は，
 これらのワールドが以前自分で置いていた物体である．

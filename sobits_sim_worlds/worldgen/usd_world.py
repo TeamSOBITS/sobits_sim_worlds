@@ -184,6 +184,39 @@ def dynamic_overrides(inertials, top, triangle):
     return out
 
 
+def spawnable(usd_path, uri, static, out_dir):
+    """USD that Isaac Sim spawns for a model: usd_path itself when it is already static (static) or a rigid body
+    (free), else out_dir/<model>_static.usda / _free.usda referencing it with the overrides a world layer would place
+    it with (written when the model is newer). A model that cannot be made free (no SDF inertial) stays as
+    exported, and so does a missing file (the simulator reports it)."""
+    if not os.path.isfile(usd_path):
+        return usd_path
+    rigid, convex, triangle, top = physics_prims(usd_path)
+    if bool(rigid) != bool(static):
+        return usd_path
+    if static:
+        overrides = static_overrides(rigid, convex)
+    else:
+        try:
+            overrides = dynamic_overrides(link_inertials(model_sdf(uri, usd_path)), top, triangle)
+        except (ValueError, OSError, RuntimeError, ET.ParseError):
+            return usd_path
+    stem = os.path.splitext(os.path.basename(usd_path))[0]
+    out = os.path.join(out_dir, '%s_%s.usda' % (stem, 'static' if static else 'free'))
+    if os.path.isfile(out) and os.path.getmtime(out) >= os.path.getmtime(usd_path):
+        return out
+    prim = default_prim(usd_path)
+    lines = ['#usda 1.0', '(', '    defaultPrim = "%s"' % prim, '    metersPerUnit = 1', '    upAxis = "Z"', ')', '',
+             'def Xform "%s" (' % prim, '    prepend references = @%s@' % os.path.relpath(usd_path, out_dir), ')',
+             '{'] + _over_tree(overrides, '    ') + ['}']
+    os.makedirs(out_dir, exist_ok=True)
+    tmp = out + '.tmp'
+    with open(tmp, 'w') as f:
+        f.write('\n'.join(lines) + '\n')
+    os.replace(tmp, out)
+    return out
+
+
 def model_prim(m, ref, overrides):
     """USD lines of one layout model."""
     p = m['pose']

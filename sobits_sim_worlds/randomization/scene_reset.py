@@ -118,10 +118,7 @@ class SceneResetter:
         return self.client.set_pose(name, pose)
 
     def _spawn(self, name, uri, pose):
-        if name in self._static and self.sim == 'gz' and uri.startswith('model://'):
-            from sobits_sim_worlds.worldgen.runtime import build_spawn_sdf
-            return self.client.spawn(name, uri, pose, resource_string=build_spawn_sdf(uri, name, is_static=True))
-        return self.client.spawn(name, uri, pose)
+        return self.client.spawn(name, uri, pose, static=name in self._static)
 
     def _remove(self, name):
         self._spawned.discard(name)
