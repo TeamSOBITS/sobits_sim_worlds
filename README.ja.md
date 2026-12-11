@@ -229,8 +229,8 @@ $ ros2 launch sobits_sim_worlds random_world.launch.py
 | `human_count` | 空いた床に置く人の数．Gazeboはgz_human_sim，MuJoCoとIsaac Simは起動タスクの静的モデル（起動中のシミュレータに接続するときは置かない） |
 | `human_model` | Gazebo：gz_human_simのプリセット（既定`person_standing`）．MuJoCo / Isaac Sim：エクスポート済みモデル（既定`owada_standing`） |
 | `save_task` | 起動時に引いた物体をタスクとして保存するかどうか |
-| `launch_simulator` | `false`なら起動中のシミュレータ（`simulator`）に対してワールドリセットノードだけを起動する |
-| `spawn_on_start` | `launch_simulator:=false`のとき，起動時に一度リセットしてランダム物体を置く |
+| `attach` | `true`ならシミュレータを起動せず，起動中のもの（`simulator`，例：ロボットのbringupのワールド）に対してワールドリセットノードだけを起動する |
+| `spawn_on_start` | `attach:=true`のとき，起動時に一度リセットしてランダム物体を置く |
 | `headless` | Gazebo：GUIなし |
 | `asset_root` | MuJoCo / Isaac Sim：`mjcf/`と`usd/`を含むディレクトリ（空なら`export/`） |
 | `output_task_name` | 保存するタスク名：`config/tasks/<name>.yaml` |
@@ -322,10 +322,10 @@ $ ros2 service call /world_reset_node/reset_simulation simulation_interfaces/srv
 設定する）である．
 
 > [!IMPORTANT]
-> ロボットのbringup（`ros2 launch sobit_home_bringup sim_minimal.launch.py simulator:=gz|mujoco|isaac`）も`ros2 launch sobits_sim_worlds random_world.launch.py`もワールドを起動するため，同じシミュレーションに対して両方を起動しないこと．bringupのワールドにランダム物体を加えるには`launch_simulator:=false`を使う（下記）．
+> ロボットのbringup（`ros2 launch sobit_home_bringup sim_minimal.launch.py simulator:=gz|mujoco|isaac`）も`ros2 launch sobits_sim_worlds random_world.launch.py`もワールドを起動するため，同じシミュレーションに対して両方を起動しないこと．bringupのワールドにランダム物体を加えるには`attach:=true`を使う（下記）．
 
 > [!NOTE]
-> ロボットのbringupのワールドは，リセットノードの使うsimulation_interfacesのサービスを既に提供している（Gazeboの`gzserver`，MuJoCoの`mujoco_sim_server`，Isaac Simのランナー）．そこでは`random_world.launch.py simulator:=<gz|mujoco|isaac> launch_simulator:=false spawn_on_start:=true`で，起動中のワールドにリセットノード（とそのランダム物体）だけを追加できる．
+> ロボットのbringupのワールドは，リセットノードの使うsimulation_interfacesのサービスを既に提供している（Gazeboの`gzserver`，MuJoCoの`mujoco_sim_server`，Isaac Simのランナー）．そこでは`random_world.launch.py simulator:=<gz|mujoco|isaac> attach:=true spawn_on_start:=true`で，起動中のワールドにリセットノード（とそのランダム物体）だけを追加できる．
 
 <p align="right">(<a href="#readme-top">上に戻る</a>)</p>
 
