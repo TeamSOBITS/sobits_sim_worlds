@@ -56,7 +56,7 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'base_world', default_value='',
             description='World layout to add objects to (a name of config/worlds, or a layout file); default: the '
-                        f'world of task, else {DEFAULT_WORLD}. With launch_simulator:=false: the world that is running.'),
+                        f'world of task, else {DEFAULT_WORLD}. With launch_simulator:=false: the running world.'),
         DeclareLaunchArgument(
             'task', default_value='',
             description='Task whose random: block places the objects (config/tasks/<task>.yaml, '
