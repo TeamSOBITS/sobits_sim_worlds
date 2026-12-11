@@ -11,8 +11,8 @@ A robot describes itself in <robot>_bringup/launch/include/robot_arguments.py:
 
 and its launch files are one call each:
 
-  sim_minimal.launch.py             sim_minimal(robot)        simulator:=<sim> includes the one below
-  include/gz_minimal.launch.py      gz_minimal(robot)         world.launch.py + robot.launch.py
+  sim_minimal.launch.py             sim_minimal(robot)        simulator:=gz runs world.launch.py + robot.launch.py
+                                                              itself; another simulator includes the one below
   include/isaac_minimal.launch.py   isaac_minimal(robot, graphs_off[, robot_usd])
   include/mujoco_minimal.launch.py  mujoco_minimal(robot)     sim_world.launch.py (mujoco_sim_server) +
                                                               robot.launch.py (spawns the robot: mujoco_robot)
@@ -210,15 +210,16 @@ def viewer(context, robot, sim):
 # ---------------------------------------------------------------- sim_minimal / real_minimal
 
 def sim_minimal(robot, simulators=None):
-    """LaunchDescription of a robot's sim_minimal.launch.py: simulator:=<sim> includes its
-    include/<sim>_minimal.launch.py. simulators defaults to the ones the bringup has a launcher for.
+    """LaunchDescription of a robot's sim_minimal.launch.py: simulator:=gz runs Gazebo here (_gz_setup), another
+    simulator includes its include/<sim>_minimal.launch.py. simulators defaults to gz and the ones the bringup has a
+    launcher for.
 
     The arguments are the union of those launchers'; each gets the ones it declares. A value left empty
     becomes that launcher's default (shown as the default here when all launchers agree).
     """
     include_dir = os.path.join(get_package_share_directory(_package(robot)), 'launch', 'include')
     simulators = simulators or [s for s in SIMULATORS
-                                if os.path.isfile(os.path.join(include_dir, f'{s}_minimal.launch.py'))]
+                                if s == 'gz' or os.path.isfile(os.path.join(include_dir, f'{s}_minimal.launch.py'))]
     declared = {sim: {a.name: a for a in _arguments(sim, robot)} for sim in simulators}
 
     def default(a):
@@ -243,6 +244,9 @@ def sim_minimal(robot, simulators=None):
     def launch_setup(context, *args, **kwargs):
         simulator = arg(context, 'simulator').strip().lower()
         forwarded = [(name, arg(context, name) or default(a)) for name, a in declared[simulator].items()]
+        if simulator == 'gz':  # no include: the gz defaults of the arguments left empty, then Gazebo
+            context.launch_configurations.update(forwarded)
+            return _gz_setup(robot)(context)
         return [IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(include_dir, f'{simulator}_minimal.launch.py')),
             launch_arguments=forwarded)]
@@ -403,9 +407,10 @@ def frozen_description(full_urdf, robot_description):
     return ET.tostring(full, encoding='unicode')
 
 
-def gz_minimal(robot):
-    """Gazebo: the world through world.launch.py (world resolution, xacro expansion, GZ_SIM_RESOURCE_PATH, ros_gz_sim
-    gzserver serving simulation_interfaces under /gzserver), the /clock and /tf bridge, then robot.launch.py."""
+def _gz_setup(robot):
+    """Gazebo of sim_minimal: the world through world.launch.py (world resolution, xacro expansion,
+    GZ_SIM_RESOURCE_PATH, ros_gz_sim gzserver serving simulation_interfaces under /gzserver), the /clock and /tf
+    bridge, then robot.launch.py."""
     def setup(context):
         world = arg(context, 'world_model')
         if world == 'empty' and hasattr(robot, 'EMPTY_WORLD'):
@@ -427,7 +432,7 @@ def gz_minimal(robot):
             robot_launch(context, robot, 'gz'),
             *viewer(context, robot, 'gz'),
         ]
-    return _launch('gz', robot, setup)
+    return setup
 
 
 # ---------------------------------------------------------------- exported assets (Isaac, MuJoCo)

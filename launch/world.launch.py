@@ -6,7 +6,7 @@ gz-transport services (/world/<name>/create, remove, set_pose, control) stay ava
 bridged to ROS.
 
 Other packages should include this rather than re-deriving world paths
-(see sobit_home_bringup/launch/include/gz_minimal.launch.py, the Gazebo backend of sim_minimal.launch.py).
+(see sobits_sim_worlds.sim_launch, the Gazebo backend of the robots' sim_minimal.launch.py).
 """
 
 from launch import LaunchDescription
