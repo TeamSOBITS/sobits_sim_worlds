@@ -97,8 +97,10 @@ def write_mtl(path, material, png):
 
 
 def write_obj(path, mesh):
+    # vertex normals: gz's dartsim drops a submesh without them (an empty collision crashes gzserver)
     lines = ['v %.7f %.7f %.7f' % tuple(v) for v in mesh.vertices]
-    lines += ['f %d %d %d' % tuple(f + 1) for f in mesh.faces]
+    lines += ['vn %.6f %.6f %.6f' % tuple(n) for n in mesh.vertex_normals]
+    lines += ['f %d//%d %d//%d %d//%d' % tuple(np.repeat(f + 1, 2)) for f in mesh.faces]
     Path(path).write_text('\n'.join(lines) + '\n')
 
 

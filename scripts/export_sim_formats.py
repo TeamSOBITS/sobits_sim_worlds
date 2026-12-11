@@ -9,12 +9,13 @@ subprocesses (binaries from env SDF2USD_BIN / SDF2MJCF_BIN). If env
 USD_PATH is set, $USD_PATH/lib is prepended to LD_LIBRARY_PATH for sdf2usd
 (e.g. USD_PATH=/opt/openusd-25.05). sdf2mjcf gets --use-quat,
 --plane-as-box and --convex-decomposition (CoACD) unless disabled, and
---max-hull-vertices 64 (export.MJCF_MAX_HULL_VERTICES).
+--max-hull-vertices 64 (export.MJCF_MAX_HULL_VERTICES). The USD postprocess (floor collider, sky, articulation
+sleep) needs pxr: without it here, env USD_PYTHON names a python that has it (e.g. ~/venvs/simready/bin/python).
 
 Usage:
   USD_PATH=/opt/openusd-25.05 \\
   SDF2USD_BIN=<colcon_ws>/src/gz-usd/build-2505/bin/sdf2usd \\
-  SDF2MJCF_BIN=~/venvs/sdf2mjcf/bin/sdf2mjcf \\
+  SDF2MJCF_BIN=~/venvs/sdf2mjcf/bin/sdf2mjcf USD_PYTHON=~/venvs/simready/bin/python \\
   python3 scripts/export_sim_formats.py --closed both --models --out export
 
 Selection examples:
@@ -308,13 +309,16 @@ def export_models(args, out, paths, env, results, extra=(), fuel_models=None):
 
 
 def postprocess_usd(files):
-    """PhysX-only settings (postprocess_usd.py) on the USDs this run wrote; needs a pxr python, else tell the
-    user to run it."""
+    """PhysX-only settings (postprocess_usd.py) on the USDs this run wrote, in this python or env USD_PYTHON's; an
+    export without them has solid floor slabs a robot spawns inside, so a missing pxr is an error."""
     try:
         from sobits_sim_worlds.export import usd_postprocess as postprocess_usd
     except ImportError:
-        print('note: pxr not importable; run  python3 scripts/postprocess_usd.py %s  '
-              'with the IsaacLab venv before validating or publishing' % ' '.join(map(str, files)))
+        if not os.environ.get('USD_PYTHON'):
+            sys.exit('error: pxr not importable; set USD_PYTHON to a python with pxr (postprocess_usd.py %s)'
+                     % ' '.join(map(str, files)))
+        script = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'postprocess_usd.py')
+        subprocess.run([os.path.expanduser(os.environ['USD_PYTHON']), script] + [str(f) for f in files], check=True)
         return
     n = 0
     for f in files:

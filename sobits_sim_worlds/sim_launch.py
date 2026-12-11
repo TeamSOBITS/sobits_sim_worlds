@@ -2,7 +2,7 @@
 
 A robot describes itself in <robot>_bringup/launch/include/robot_arguments.py:
 
-  ROBOT_NAME              e.g. 'sobit_home'; the bringup package is <ROBOT_NAME>_bringup
+  ROBOT_NAME              e.g. 'sobit_home'; the bringup package is <ROBOT_NAME>_bringup (or BRINGUP_PACKAGE)
   ENABLE_TF_PREFIX        default of enable_tf_prefix ('true' / 'false')
   module_arguments(sim)   its module / sensor DeclareLaunchArguments for sim in gz | isaac | mujoco | real
   optional:
@@ -10,6 +10,8 @@ A robot describes itself in <robot>_bringup/launch/include/robot_arguments.py:
   EMPTY_WORLD             (package, path) of its own world for world_model:=empty in Gazebo
   isaac_graphs_off(context)      Isaac: the robot USD's sensor graphs to switch off for its disabled flags
   isaac_robot_usd(context, root) Isaac: the robot USD when robot_usd is empty (else the exported robot)
+  mujoco_robot_mjcf(context, root) MuJoCo: the robot MJCF when robot_mjcf is empty (else the exported robot)
+  BRINGUP_PACKAGE         the package holding launch/robot.launch.py when it is not <ROBOT_NAME>_bringup
 
 and its launch files are one call each:
 
@@ -100,7 +102,7 @@ def sibling(launch_file, filename):
 
 
 def _package(robot):
-    return f'{robot.ROBOT_NAME}_bringup'
+    return getattr(robot, 'BRINGUP_PACKAGE', f'{robot.ROBOT_NAME}_bringup')
 
 
 # ---------------------------------------------------------------- arguments
@@ -563,7 +565,8 @@ def _mujoco_setup(robot):
     <robot_name> into it (mujoco_robot) with ros2_control through MujocoRemoteSystem."""
     def setup(context):
         root = asset_root(context, 'mjcf')
-        robot_xml = arg(context, 'robot_mjcf') or robot_asset(context, root, 'mjcf')
+        robot_mjcf = getattr(robot, 'mujoco_robot_mjcf', lambda c, r: robot_asset(c, r, 'mjcf'))
+        robot_xml = arg(context, 'robot_mjcf') or robot_mjcf(context, root)
         require_files(robot_xml, what='MuJoCo robot')
         return [
             include('sobits_sim_worlds', 'sim_world.launch.py', {

@@ -14,7 +14,7 @@ from sobits_sim_worlds.importers.cache import PKG, SIMS, Importer  # noqa: F401 
 
 SCHEME = 'real2sim://'
 SCRIPT = PKG / 'scripts' / 'import_real2sim.py'
-BUILDER = 1
+BUILDER = 2  # 2: collision OBJs with normals (gz)
 MODELS = {
     'cup': {'kind': 'object', 'source': 'cup.xml'},
     'plate': {'kind': 'object', 'source': 'plate.xml'},
