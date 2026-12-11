@@ -72,7 +72,7 @@ same camera pose.
 | --- | --- | --- |
 | Gazebo Harmonic | SDF | shell xacro expanded + layout models included at launch (`world.launch.py`) |
 | Isaac Sim 6.1 | USD | `export/usd/shells/` + `export/usd/models/`, composed at launch (`export_sim_formats.py` + `postprocess_usd.py`) |
-| MuJoCo 3.8 | MJCF | `export/mjcf/shells/` + `export/mjcf/models/`, composed at launch and merged with the robot (`mujoco_scene.py`) |
+| MuJoCo 3.12 | MJCF | `export/mjcf/shells/` + `export/mjcf/models/`, composed at launch and run by `mujoco_sim_server` (mujoco_ros2_control fork, branch `feat/runtime-spawn`); robots are spawned into it |
 
 The robot bringups (sobit_home, sobit_light, sobit_pro) share one launch layer, [sobits_sim_worlds.sim_launch](sobits_sim_worlds/sim_launch.py),
 so switching simulators is one argument; world, spawn pose and sensor flags keep their names:
@@ -205,7 +205,7 @@ The SOBITS robots (sobit_home, sobit_light, sobit_pro) build their `sim_minimal`
 | `world_closed` | `false` | Closed arena variant |
 | `world_args` | (empty) | Gazebo only: more xacro args for the world (`name:=value ...`) |
 | `robot_coords_x/y/z/Y` | `-6.0` / `1.5` / robot / `0.0` | Spawn pose |
-| `headless` | `false` | Gazebo / MuJoCo without GUI |
+| `headless` | `false` | Gazebo without GUI (MuJoCo has none) |
 | `paused` | `false` | Gazebo only: pause once gzserver is up |
 | `asset_root`, `robot_usd`, `spawn_only`, `wait_timeout` | | Isaac / MuJoCo assets and runner |
 | `enable_viz` | (empty) | `rerun`, `rviz` or `foxglove` |
@@ -705,11 +705,11 @@ The export tools are not needed to run the worlds and use three Python environme
 
 | Environment | Scripts | Needs |
 | ------------- | ------------- | ------------- |
-| ROS python | `export_sim_formats.py`, `mujoco_scene.py`, `download_sim_assets.py`, `publish_sim_assets.py` | ROS Jazzy + `xacro`; `huggingface_hub` for download/publish |
+| ROS python | `export_sim_formats.py`, `download_sim_assets.py`, `publish_sim_assets.py` | ROS Jazzy + `xacro`; `huggingface_hub` for download/publish |
 | IsaacLab venv | `postprocess_usd.py`, `validate_usd.py`, `import_robot_assets.py` (and the urdf2usd_ros Isaac runner) | `pxr` (Isaac Sim 6.1); optional `newton`, `warp-lang` |
 | any venv with MuJoCo | `validate_mjcf.py` | `mujoco`, `numpy`, `imageio` |
 | converters | `export_sim_formats.py` | `sdf2usd` (gz-usd, `SDF2USD_BIN`), `sdf2mjcf` (gz-mujoco with CoACD, `SDF2MJCF_BIN`) |
-| SimReady venv | `import_simready.py` (also run by `SceneClient` / `mujoco.scene` on first use), `import_toxsam.py` (also run on first use of a `toxsam://` uri; needs `trimesh`, `coacd`; `SOBITS_TOXSAM_PYTHON`, converters `sdf2usd` / `sdf2mjcf`) | `usd-core`, `numpy`, `scipy`, `mujoco`, `huggingface_hub`; `SOBITS_SIMREADY_PYTHON` (default `~/venvs/simready/bin/python`); converters `usd2sdf` (gz-usd, `USD2SDF_BIN`, `USD_PATH`) and `sdf2mjcf` (`SDF2MJCF_BIN`) |
+| SimReady venv | `import_simready.py` (also run by `SceneClient` / the MuJoCo world composer on first use), `import_toxsam.py` (also run on first use of a `toxsam://` uri; needs `trimesh`, `coacd`; `SOBITS_TOXSAM_PYTHON`, converters `sdf2usd` / `sdf2mjcf`) | `usd-core`, `numpy`, `scipy`, `mujoco`, `huggingface_hub`; `SOBITS_SIMREADY_PYTHON` (default `~/venvs/simready/bin/python`); converters `usd2sdf` (gz-usd, `USD2SDF_BIN`, `USD_PATH`) and `sdf2mjcf` (`SDF2MJCF_BIN`) |
 
 ## NVIDIA SimReady Assets
 
@@ -723,7 +723,7 @@ another dataset revision) wherever a scene or a `SceneClient.spawn` takes a uri
 | ------------- | ------------- | ------------- |
 | Isaac Sim | `<asset>/<asset>.usda` | references the package with its PhysX variant enabled |
 | Gazebo | `<asset>/model.sdf` | one link, converted by gz-usd `usd2sdf`; spawned from the file |
-| MuJoCo | `<asset>/<asset>.xml` | one free body, converted from `model.sdf` by `sdf2mjcf`; pooled with `scene_objects:="mug=simready://dishware_mug_a01"` |
+| MuJoCo | `<asset>/<asset>.xml` | one free body, converted from `model.sdf` by `sdf2mjcf`; spawned through `mujoco_sim_server` (`SceneClient`) |
 
 An asset's pose is its rigid body frame in every simulator (SimReady puts that body a few cm above the asset's
 bottom for some assets: see `body_offset` in `<asset>/simready.json`). Mass and friction come from the package.
@@ -736,7 +736,7 @@ gets CoACD hulls from `sdf2mjcf --convex-decomposition`. `usd2sdf` needs gz-usd 
 ```sh
 # one-time importer venv (in the ROS container)
 $ python3 -m venv ~/venvs/simready && ~/venvs/simready/bin/pip install usd-core numpy scipy mujoco huggingface_hub
-# converters (also needed when SceneClient / mujoco.scene import an asset on first use)
+# converters (also needed when SceneClient or the MuJoCo world composer import an asset on first use)
 $ export USD_PATH=/opt/openusd-25.05 USD2SDF_BIN=<colcon_ws>/src/gz-usd/build-2505/bin/usd2sdf \
          SDF2MJCF_BIN=~/venvs/sdf2mjcf/bin/sdf2mjcf
 # pre-fetch (optional; offline machines)
@@ -760,7 +760,7 @@ attribution). On first use [scripts/import_toxsam.py](scripts/import_toxsam.py) 
 |---|---|---|
 | Gazebo | `model.sdf` (+ `meshes/`) | the importer: the GLB unchanged with a scale, origin at the bottom centre, CoACD convex collision parts (at most 16, 64 vertices each, with normals), inertia from them |
 | Isaac Sim | `<name>.usda` | `sdf2usd` (`SDF2USD_BIN`, `USD_PATH`) from `model.sdf` |
-| MuJoCo | `<name>.xml` | `sdf2mjcf` (`SDF2MJCF_BIN`) from `model.sdf`; pooled with `scene_objects:="mug=toxsam://toxsam_coffee_mug"` |
+| MuJoCo | `<name>.xml` | `sdf2mjcf` (`SDF2MJCF_BIN`) from `model.sdf`; spawned through `mujoco_sim_server` (`SceneClient`) |
 
 `toxsam.json` records the recipe and the status per simulator; the model is rebuilt when its recipe changes.
 
@@ -770,7 +770,7 @@ $ ~/venvs/simready/bin/python scripts/import_toxsam.py --list avatar-show
 # add a recipe (checks the size against the asset's type; confirmed: false until reviewed)
 $ ~/venvs/simready/bin/python scripts/import_toxsam.py --add avatar-show CoffeeMug --name toxsam_coffee_mug \
       --height 0.095 --mass 0.3
-# pre-build (optional; SceneClient and mujoco.scene build on first use)
+# pre-build (optional; SceneClient and the MuJoCo world composer build on first use)
 $ ~/venvs/simready/bin/python scripts/import_toxsam.py toxsam_coffee_mug
 ```
 

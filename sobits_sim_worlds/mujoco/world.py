@@ -5,7 +5,7 @@
 A static model keeps its bodies fixed (no free joint, like sdf2mjcf exports a static <include>), a dynamic model
 keeps its free joint, or gets one when the model itself is static (its exported inertial is kept); a model with
 joints and no free joint is anchored by its own SDF (articulated furniture) and gets none. A model's names
-are prefixed "<entity>/" (its free joint becomes <entity>_joint, as for the pool objects of mujoco.scene) and its
+are prefixed "<entity>/" (its free joint becomes <entity>_joint) and its
 asset files are written relative to the output's meshdir / texturedir, so the composed file can move with the export.
 Only the standard library is needed.
 """
@@ -14,11 +14,57 @@ import xml.etree.ElementTree as ET
 
 from sobits_sim_worlds import geometry
 from sobits_sim_worlds.assets import fuel
-from sobits_sim_worlds.mujoco import scene as mscene
+from sobits_sim_worlds.importers import primitive, simready, toxsam
 from sobits_sim_worlds.worldgen.compose import model_name as exported_model
 
 
 # MuJoCo writes quaternions (w, x, y, z); the maths is geometry's (x, y, z, w)
+
+def absolutize_files(model, model_path):
+    """Asset files of an MJCF relative to its own meshdir / texturedir made absolute (absolute paths ignore the
+    dirs of the file they end up in)."""
+    rdir = os.path.dirname(os.path.abspath(model_path))
+    comp = model.find('compiler')
+    get = (lambda k: comp.get(k)) if comp is not None else (lambda k: None)
+    asset = get('assetdir') or ''
+    dirs = {'mesh': get('meshdir') or asset, 'hfield': get('meshdir') or asset,
+            'skin': get('meshdir') or asset, 'texture': get('texturedir') or asset}
+    for e in model.iter():
+        f = e.get('file')
+        if f and not os.path.isabs(f):
+            e.set('file', os.path.normpath(os.path.join(rdir, dirs.get(e.tag, ''), f)))
+
+
+def _prefix(e, attrs, prefix):
+    for a in attrs:
+        if e.get(a):
+            e.set(a, prefix + e.get(a))
+
+
+def _section(root, tag, before=('worldbody',)):
+    """root's <tag>, created in front of the first of `before` present when missing."""
+    dst = root.find(tag)
+    if dst is None:
+        anchor = next(root.find(t) for t in before if root.find(t) is not None)
+        dst = ET.Element(tag)
+        root.insert(list(root).index(anchor), dst)
+    return dst
+
+
+def models_dir_of(shell_path):
+    """<asset root>/mjcf/models next to <asset root>/mjcf/<dir>/<shell>.xml."""
+    return os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(shell_path))), 'models')
+
+
+def model_file(model, models_dir):
+    """MJCF of a layout model: <models_dir>/<m>/<m>.xml, or a simready://<asset> (ADR 0004), toxsam://<name>
+    (ADR 0005) or primitive uri, fetched and converted on first use into the asset root that holds models_dir."""
+    for importer, match in ((simready, simready.is_simready), (toxsam, toxsam.is_toxsam),
+                            (primitive, primitive.is_primitive)):
+        if match(model):
+            return str(importer.ensure(model, 'mujoco', os.path.dirname(os.path.dirname(os.path.abspath(models_dir)))))
+    return os.path.join(models_dir, model, model + '.xml')
+
 
 def quat_rpy(roll, pitch, yaw):
     return geometry.to_wxyz(geometry.quat_from_rpy(roll, pitch, yaw))
@@ -67,7 +113,7 @@ def place_model(model_path, entity, pose, static, shared=None, own_pose=(0.0,) *
     shared (a set) holds the models already added, whose assets and classes are then not returned again.
     own_pose: the model's own <pose> (model_pose), which the export baked in and the layout pose replaces."""
     model = ET.parse(model_path).getroot()
-    mscene.absolutize_robot_files(model, model_path)
+    absolutize_files(model, model_path)
     bodies = [b for b in model.find('worldbody') if b.tag == 'body']
     if not bodies:
         raise ValueError('%s has no body' % model_path)
@@ -92,8 +138,8 @@ def place_model(model_path, entity, pose, static, shared=None, own_pose=(0.0,) *
                 else:
                     e.set('name', entity + '_joint')
             else:
-                mscene._prefix(e, ('name',), p)
-            mscene._prefix(e, ('material', 'mesh', 'class', 'childclass', 'hfield'), mp)
+                _prefix(e, ('name',), p)
+            _prefix(e, ('material', 'mesh', 'class', 'childclass', 'hfield'), mp)
         pos = [float(v) for v in b.get('pos', '0 0 0').split()]
         quat = [float(v) for v in b.get('quat', '1 0 0 0').split()]
         local = [t + r for t, r in zip(tm, rotate(qm, pos))]
@@ -116,13 +162,13 @@ def place_model(model_path, entity, pose, static, shared=None, own_pose=(0.0,) *
             return bodies, [], []
         shared.add(mp)
     for a in assets:
-        mscene._prefix(a, ('name', 'texture', 'class'), mp)
+        _prefix(a, ('name', 'texture', 'class'), mp)
     classes = []
     mdef = model.find('default')
     for cls in (mdef if mdef is not None else []):
         if cls.tag == 'default':
             for d in cls.iter('default'):
-                mscene._prefix(d, ('class',), mp)
+                _prefix(d, ('class',), mp)
             classes.append(cls)
     return bodies, assets, classes
 
@@ -136,7 +182,7 @@ def spawnable(model_path, uri, out_dir):
     if os.path.isfile(out) and os.path.getmtime(out) >= os.path.getmtime(model_path):
         return out
     model = ET.parse(model_path).getroot()
-    mscene.absolutize_robot_files(model, model_path)
+    absolutize_files(model, model_path)
     bodies = [b for b in model.find('worldbody') if b.tag == 'body']
     if not bodies:
         raise ValueError('%s has no body' % model_path)
@@ -180,9 +226,9 @@ def compose(lay, shell_path, out_path, models_dir=None):
     """Write the world MJCF of layout `lay` to out_path: shell_path (the shell's exported MJCF) plus its models
     (<models_dir>/<m>/<m>.xml, or simready:// / toxsam:// uris built on first use). Returns out_path."""
     world = ET.parse(shell_path).getroot()
-    mscene.absolutize_robot_files(world, shell_path)
+    absolutize_files(world, shell_path)
     world.set('model', lay.name)
-    models_dir = models_dir or mscene.pool_models_dir(shell_path)
+    models_dir = models_dir or models_dir_of(shell_path)
     wb = world.find('worldbody')
     taken = {b.get('name') for b in world.iter('body')}
     shared = set()
@@ -191,12 +237,12 @@ def compose(lay, shell_path, out_path, models_dir=None):
         model = exported_model(uri) or uri  # model:// and Fuel: exported; simready / toxsam: built
         if m['name'] in taken:
             raise ValueError('layout model %r is already a body of the shell' % m['name'])
-        path = mscene.model_file(model, models_dir)
+        path = model_file(model, models_dir)
         bodies, assets, classes = place_model(path, m['name'], m['pose'], m['static'], shared, model_pose(path, uri))
         if classes:
-            mscene._section(world, 'default', ('asset', 'worldbody')).extend(classes)
+            _section(world, 'default', ('asset', 'worldbody')).extend(classes)
         if assets:
-            mscene._section(world, 'asset').extend(assets)
+            _section(world, 'asset').extend(assets)
         wb.extend(bodies)
     relativize(world, out_path)
     ET.indent(world, space='  ')

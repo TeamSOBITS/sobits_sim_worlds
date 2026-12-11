@@ -50,18 +50,6 @@ def on_demand(uri):
     return None
 
 
-def pool_model(uri):
-    """Model a MuJoCo pool object is made from: model://<m> -> m, simready://<asset>[@rev] -> asset,
-    toxsam://<name> -> name, else None."""
-    if simready.is_simready(uri):
-        return simready.parse_uri(uri)[0]
-    if toxsam.is_toxsam(uri):
-        return toxsam.parse_uri(uri)
-    if primitive.is_primitive(uri):
-        return primitive.parse_uri(uri)
-    return model_name(uri)
-
-
 def is_relative_path(uri):
     """'_staging_cup_plate/cup.usda' -> True; model://, file://, /abs and '' -> False."""
     return bool(uri) and '://' not in uri and not os.path.isabs(os.path.expanduser(uri))

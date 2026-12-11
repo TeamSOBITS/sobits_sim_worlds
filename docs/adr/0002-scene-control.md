@@ -41,7 +41,7 @@ same requests differently:
    Gazebo moves go through Gazebo's own `/world/<world>/set_pose` (`sim_control.gz_native`, gz-transport, no ROS
    bridge): gzserver's `set_entity_state` leaves a persistent velocity command on the model, so a teleported object
    stops falling and a robot's wheels slip.
-4. MuJoCo gets a tracked, generic server, `sobits_sim_worlds.mujoco.sim_server` (from `sim_shim.py`). Entities are
+4. (Superseded 2026-12-11, see the amendment below.) MuJoCo gets a tracked, generic server, `sobits_sim_worlds.mujoco.sim_server` (from `sim_shim.py`). Entities are
    the free-joint bodies of the scene MJCF, read from the file at start; nothing is hard-coded. Objects that can be
    spawned are a pool compiled into the scene by `mujoco.scene` (`objects={entity: model}`): each is a free body named
    after the entity, parked off the arena in the `home` keyframe and listed in a `<custom><text name="sobits_pool">`
@@ -60,7 +60,7 @@ same requests differently:
   re-export (not in M2).
 - `scripts/scene_demo.py` runs spawn / move / replace / remove / reset on any of the three; M2 is done when it passes
   on rcw2026_arena in all three.
-- MuJoCo needs the objects up front: `mujoco_minimal ... sim_server:=true scene_objects:="<entity>=<model> ..."`
+- (Superseded 2026-12-11.) MuJoCo needs the objects up front: `mujoco_minimal ... sim_server:=true scene_objects:="<entity>=<model> ..."`
   compiles the pool, adds a free_joints publisher for the scene's free bodies to the robot's plugins YAML and starts
   the server.
 
@@ -78,3 +78,23 @@ sobits_vla_tools to this package (`world_reset_node.py`, ADR 0003 amendment of 2
 `simulation_interfaces/srv/ResetSimulation` too, at `~/reset_simulation`: `SCOPE_STATE` (or `SCOPE_DEFAULT` /
 `SCOPE_ALL`) resets the robot and the task through this client, `SCOPE_SPAWNED` removes the task's objects. It does
 not call the simulator's `reset_simulation`.
+
+## Amendment (2026-12-11): MuJoCo through mujoco_sim_server, world first
+
+Decision 4 and the pool are replaced. MuJoCo runs as Gazebo does: `sim_world.launch.py simulator:=mujoco` starts
+`mujoco_sim_server` from the mujoco_ros2_control fork (branch `feat/runtime-spawn`) on the composed world MJCF, and
+robots and objects are spawned into it at runtime (the scene is rebuilt with `mjSpec`, the running state carried).
+The server implements spawn / delete / get / set state, `reset_simulation` (state, time, spawned) and lists the
+world's own free bodies as entities; robots get ros2_control through `MujocoRemoteSystem`, ground truth on
+`<ns>/mujoco/ground_truth`, cameras and lidars from the server. The profile resolves `model://`, Fuel and the
+on-demand uris to an MJCF made spawnable (`mujoco.world.spawnable`, cached under `<asset root>/mujoco_spawn`).
+
+Removed: `mujoco.sim_server` and its script, the pool (`mujoco.scene --object`, `profiles.pool_model`), the
+free_joints publisher (`mujoco.plugins`), `mujoco.entities`, and the world + robot merge (`mujoco.scene`,
+`mujoco_scene.py`) with the 0.1.2 bringups that used it (SOBIT HOME / LIGHT / PRO now spawn through
+`sim_launch.mujoco_robot`). The YUBI eval extras of the old server (identity odometry, the reset watchdog, accepting
+unknown names) are not carried over: the eval configs in sobits_vla_tools decide what replaces them. Free-body poses
+come from `get_entity_state` instead of the free_joints topic.
+
+`scene_demo.py --sim mujoco --at 1.1 -1.0` passes 16 / 16 on rcw2026_arena against the new server; (-5, 1.5) moves
+the box into a wall there.

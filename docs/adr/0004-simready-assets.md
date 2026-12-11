@@ -44,7 +44,7 @@ the MuJoCo variant with its convex hull. Packages come in two packaging generati
    All three need pxr (the body transform and the mesh live in binary crate layers for some packages), so
    `scripts/import_simready.py` builds them in a Python with `usd-core` (`$SOBITS_SIMREADY_PYTHON`, default
    `~/venvs/simready`: usd-core, numpy, mujoco, huggingface_hub) and the converters (`$USD2SDF_BIN`,
-   `$SDF2MJCF_BIN`), and `SceneClient` / `mujoco.scene` run it when a file is missing. The ROS side stays standard
+   `$SDF2MJCF_BIN`), and `SceneClient` / `mujoco.scene` (now `mujoco.world`) run it when a file is missing. The ROS side stays standard
    library (`importers.simready`).
 3. **One frame.** An asset's pose is its rigid body prim's frame in every simulator: Isaac moves that prim, so the
    wrapper shifts the referenced root by the inverse body transform (the body sits 0.037 m above the mug's root,

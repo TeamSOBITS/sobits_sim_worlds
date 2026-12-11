@@ -23,7 +23,7 @@ Parameters (none needs sobits_vla_*):
 
   world_reset.task             str     task name (sobits_sim_worlds config/tasks/<name>.yaml), <package>/<name>, or path
   world_reset.backend          str     simulator: 'gz' (default; needs ros_gz_sim gzserver), 'isaac' (urdf2usd_ros
-                                       runner) or 'mujoco' (sim_minimal sim_server:=true)
+                                       runner) or 'mujoco' (mujoco_sim_server, sim_world.launch.py)
   world_reset.asset_root       str     isaac: dir holding usd/ ('' = SOBITS_SIM_ASSET_ROOT or sobits_sim_worlds export/)
   world_reset.settle_s         float   wait after a reset
   world_reset.max_placement_tries int  redraws of a randomized pose that lands inside another model's radius

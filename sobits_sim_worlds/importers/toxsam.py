@@ -10,7 +10,7 @@ use. The cache (<asset root>/toxsam/, or $SOBITS_TOXSAM_ROOT; never published) h
                                     (meshes/collision/), relative uris
   <name>/<name>.usda                Isaac: gz-usd sdf2usd of model.sdf
   <name>/<name>.xml                 MuJoCo: one free body (gz-mujoco sdf2mjcf of model.sdf, files under assets/;
-                                    mujoco.scene pools it like mjcf/models/<m>/<m>.xml)
+                                    spawned or composed like mjcf/models/<m>/<m>.xml)
   <name>/toxsam.json                recipe, provenance and per-simulator status
 
 Building needs numpy, scipy, trimesh, coacd (and mujoco for the check), so ensure() runs scripts/import_toxsam.py in

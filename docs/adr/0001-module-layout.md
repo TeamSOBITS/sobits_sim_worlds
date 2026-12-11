@@ -42,7 +42,7 @@ sobits_sim_worlds/
   sim_control/             runtime scene control
     gz_cli.py              <- gz_models.py      gz CLI pose / spawn / remove (kept until M2 replaces its users)
   mujoco/
-    scene.py               <- mujoco_scene.py   MJCF world + robot merge
+    scene.py               <- mujoco_scene.py   MJCF world + robot merge (removed 2026-12-11, ADR 0002 amendment)
   export/
     usd_postprocess.py     <- postprocess_usd.py
 ```

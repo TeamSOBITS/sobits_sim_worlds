@@ -8,7 +8,7 @@ An asset is fetched from nvidia/simready-assets at a pinned revision when first 
                                     entity frame
   <asset>/model.sdf, model.config   Gazebo: one link (gz-usd usd2sdf; meshes and textures under <asset>/gz/)
   <asset>/<asset>.xml               MuJoCo: one free body (gz-mujoco sdf2mjcf from model.sdf; files under
-                                    <asset>/assets/; mujoco.scene pools it like mjcf/models/<m>/<m>.xml)
+                                    <asset>/assets/; spawned or composed like mjcf/models/<m>/<m>.xml)
   <asset>/simready.json             provenance and per-simulator status
 
 Building the files needs pxr and the converters, so ensure() runs scripts/import_simready.py in

@@ -28,9 +28,6 @@ PURE_MODULES = [
     'worldgen.humans',
     'worldgen.layout',
     'worldgen.usd_world',
-    'mujoco.scene',
-    'mujoco.entities',
-    'mujoco.plugins',
     'mujoco.world',
     'sim_control.profiles',
     'scene.spec',
@@ -53,7 +50,6 @@ def test_module_imports(name):
     ('sim_control.gz_cli', 'geometry_msgs'),
     ('sim_control.scene_client', 'simulation_interfaces'),
     ('randomization.scene_reset', 'simulation_interfaces'),
-    ('mujoco.sim_server', 'mujoco_ros2_control_msgs'),
     ('worldgen.runtime', 'geometry_msgs'),
     ('export.usd_postprocess', 'pxr'),
 ])

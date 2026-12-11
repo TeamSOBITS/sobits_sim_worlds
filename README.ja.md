@@ -71,7 +71,7 @@ SOBITSロボット用のシミュレーションワールドと家具モデル�
 | --- | --- | --- |
 | Gazebo Harmonic | SDF | 起動時にシェルのxacroを展開し，レイアウトのモデルをinclude（`world.launch.py`） |
 | Isaac Sim 6.1 | USD | `export/usd/shells/`＋`export/usd/models/`を起動時に合成（`export_sim_formats.py`＋`postprocess_usd.py`） |
-| MuJoCo 3.8 | MJCF | `export/mjcf/shells/`＋`export/mjcf/models/`を起動時に合成し，ロボットと結合（`mujoco_scene.py`） |
+| MuJoCo 3.12 | MJCF | `export/mjcf/shells/`＋`export/mjcf/models/`を起動時に合成し，`mujoco_sim_server`（mujoco_ros2_controlのフォーク，ブランチ`feat/runtime-spawn`）が実行．ロボットはそこへ出現させる |
 
 ロボットのbringup（sobit_home，sobit_light，sobit_pro）は共通のlaunch層[sobits_sim_worlds.sim_launch](sobits_sim_worlds/sim_launch.py)を
 使うため，シミュレータの切り替えは引数1つで済み，ワールド・スポーン姿勢・センサフラグの名前は変わらない：
@@ -201,7 +201,7 @@ SOBITSのロボット（sobit_home，sobit_light，sobit_pro）の`sim_minimal`�
 | `world_closed` | `false` | 閉じたアリーナ |
 | `world_args` | （空） | Gazeboのみ：Worldへの追加xacro引数（`name:=value ...`） |
 | `robot_coords_x/y/z/Y` | `-6.0` / `1.5` / ロボット毎 / `0.0` | 出現位置 |
-| `headless` | `false` | Gazebo / MuJoCoをGUIなしで起動 |
+| `headless` | `false` | GazeboをGUIなしで起動（MuJoCoにはGUIがない） |
 | `paused` | `false` | Gazeboのみ：gzserver起動後に一時停止 |
 | `asset_root`，`robot_usd`，`spawn_only`，`wait_timeout` | | Isaac / MuJoCoのアセットとランナー |
 | `enable_viz` | （空） | `rerun`，`rviz`，`foxglove` |
@@ -677,11 +677,11 @@ python3 scripts/download_sim_assets.py --formats usd,mjcf --robots sobit_home
 
 | 環境 | スクリプト | 必要なもの |
 | ------------- | ------------- | ------------- |
-| ROSのpython | `export_sim_formats.py`，`mujoco_scene.py`，`download_sim_assets.py`，`publish_sim_assets.py` | ROS Jazzy + `xacro`．download/publishには`huggingface_hub` |
+| ROSのpython | `export_sim_formats.py`，`download_sim_assets.py`，`publish_sim_assets.py` | ROS Jazzy + `xacro`．download/publishには`huggingface_hub` |
 | IsaacLab venv | `postprocess_usd.py`，`validate_usd.py`，`import_robot_assets.py`（およびurdf2usd_rosのIsaacランナー） | `pxr`（Isaac Sim 6.1）．任意で`newton`，`warp-lang` |
 | MuJoCoを入れた任意のvenv | `validate_mjcf.py` | `mujoco`，`numpy`，`imageio` |
 | 変換器 | `export_sim_formats.py` | `sdf2usd`（gz-usd，`SDF2USD_BIN`），`sdf2mjcf`（CoACD付きgz-mujoco，`SDF2MJCF_BIN`） |
-| SimReady venv | `import_simready.py`（初回使用時に`SceneClient` / `mujoco.scene`からも実行），`import_toxsam.py`（`toxsam://`の初回使用時にも実行．`trimesh`，`coacd`も必要．`SOBITS_TOXSAM_PYTHON`，変換器`sdf2usd` / `sdf2mjcf`） | `usd-core`，`numpy`，`scipy`，`mujoco`，`huggingface_hub`．`SOBITS_SIMREADY_PYTHON`（既定`~/venvs/simready/bin/python`）．変換器`usd2sdf`（gz-usd，`USD2SDF_BIN`，`USD_PATH`）と`sdf2mjcf`（`SDF2MJCF_BIN`） |
+| SimReady venv | `import_simready.py`（初回使用時に`SceneClient` / MuJoCoのワールド合成からも実行），`import_toxsam.py`（`toxsam://`の初回使用時にも実行．`trimesh`，`coacd`も必要．`SOBITS_TOXSAM_PYTHON`，変換器`sdf2usd` / `sdf2mjcf`） | `usd-core`，`numpy`，`scipy`，`mujoco`，`huggingface_hub`．`SOBITS_SIMREADY_PYTHON`（既定`~/venvs/simready/bin/python`）．変換器`usd2sdf`（gz-usd，`USD2SDF_BIN`，`USD_PATH`）と`sdf2mjcf`（`SDF2MJCF_BIN`） |
 
 ## NVIDIA SimReadyアセット
 
@@ -694,7 +694,7 @@ python3 scripts/download_sim_assets.py --formats usd,mjcf --robots sobit_home
 | ------------- | ------------- | ------------- |
 | Isaac Sim | `<asset>/<asset>.usda` | PhysXバリアントを有効にしてパッケージを参照 |
 | Gazebo | `<asset>/model.sdf` | リンク1つ．gz-usdの`usd2sdf`で変換し，ファイルからスポーン |
-| MuJoCo | `<asset>/<asset>.xml` | 自由剛体1つ．`model.sdf`から`sdf2mjcf`で変換．`scene_objects:="mug=simready://dishware_mug_a01"`でプールに追加 |
+| MuJoCo | `<asset>/<asset>.xml` | 自由剛体1つ．`model.sdf`から`sdf2mjcf`で変換．`mujoco_sim_server`で出現させる（`SceneClient`） |
 
 アセットの姿勢はどのシミュレータでも剛体フレーム（アセットによっては底面から数cm上：`<asset>/simready.json`の
 `body_offset`）．質量と摩擦はパッケージの値．重心と慣性は衝突形状から求めた値と照合し，`config/simready_assets.yaml`
@@ -707,7 +707,7 @@ python3 scripts/download_sim_assets.py --formats usd,mjcf --robots sobit_home
 ```sh
 # 変換用venv（ROSコンテナ内で1回）
 $ python3 -m venv ~/venvs/simready && ~/venvs/simready/bin/pip install usd-core numpy scipy mujoco huggingface_hub
-# 変換器（SceneClient / mujoco.sceneが初回使用時に変換する場合も必要）
+# 変換器（SceneClient / MuJoCoのワールド合成が初回使用時に変換する場合も必要）
 $ export USD_PATH=/opt/openusd-25.05 USD2SDF_BIN=<colcon_ws>/src/gz-usd/build-2505/bin/usd2sdf \
          SDF2MJCF_BIN=~/venvs/sdf2mjcf/bin/sdf2mjcf
 # 事前取得（任意．オフライン環境向け）
@@ -730,7 +730,7 @@ Mind）の索引です．SimReadyアセットと同じく使用時に取得し�
 |---|---|---|
 | Gazebo | `model.sdf`（+ `meshes/`） | インポーター：GLBはそのまま（拡大縮小のみ），原点は底面中央，CoACDの凸衝突パーツ（最大16個，各64頂点まで，法線付き），慣性はそのパーツから |
 | Isaac Sim | `<name>.usda` | `model.sdf`から`sdf2usd`（`SDF2USD_BIN`，`USD_PATH`） |
-| MuJoCo | `<name>.xml` | `model.sdf`から`sdf2mjcf`（`SDF2MJCF_BIN`）．`scene_objects:="mug=toxsam://toxsam_coffee_mug"`でプールに入れる |
+| MuJoCo | `<name>.xml` | `model.sdf`から`sdf2mjcf`（`SDF2MJCF_BIN`）．`mujoco_sim_server`で出現させる（`SceneClient`） |
 
 `toxsam.json`にレシピとシミュレータごとの状態を記録します．レシピが変わると作り直します．
 
@@ -740,7 +740,7 @@ $ ~/venvs/simready/bin/python scripts/import_toxsam.py --list avatar-show
 # レシピを追加（アセットの種類に対して大きさを確認．確認するまでconfirmed: false）
 $ ~/venvs/simready/bin/python scripts/import_toxsam.py --add avatar-show CoffeeMug --name toxsam_coffee_mug \
       --height 0.095 --mass 0.3
-# 事前に作る（任意．SceneClientとmujoco.sceneは初回使用時に作る）
+# 事前に作る（任意．SceneClientとMuJoCoのワールド合成は初回使用時に作る）
 $ ~/venvs/simready/bin/python scripts/import_toxsam.py toxsam_coffee_mug
 ```
 

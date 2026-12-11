@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from sobits_sim_worlds.importers import simready as S  # noqa: E402
-from sobits_sim_worlds.mujoco import scene  # noqa: E402
+from sobits_sim_worlds.mujoco import world as mworld  # noqa: E402
 from sobits_sim_worlds.sim_control import profiles  # noqa: E402
 
 REV = 'a' * 40
@@ -108,14 +108,10 @@ def test_profiles_resolve_simready(tmp_path, monkeypatch):
     assert profiles.profile('gz').moved_body(uri, tmp_path) is None
     assert got == [(uri, 'isaac', tmp_path), (uri, 'gz', tmp_path), (uri, 'mujoco', tmp_path),
                    (uri, 'isaac', tmp_path)]
-    assert profiles.pool_model(uri) == 'mug' and profiles.pool_model('model://cup') == 'cup'
-    assert profiles.pool_model('/abs/x.usda') is None
 
 
-def test_mujoco_pool_simready(tmp_path, monkeypatch):
+def test_mujoco_model_file_simready(tmp_path, monkeypatch):
     models = tmp_path / 'mjcf' / 'models'
     monkeypatch.setattr(S, 'ensure', lambda uri, sim, root: Path(root) / 'simready' / sim / uri[len(S.SCHEME):])
-    assert scene.model_file('simready://mug', str(models)) == str(tmp_path / 'simready' / 'mujoco' / 'mug')
-    assert scene.model_file('cup', str(models)) == str(models / 'cup' / 'cup.xml')
-    assert scene.parse_objects(['simready://mug a=simready://tray@' + REV, 'b=cup']) == {
-        'mug': 'simready://mug', 'a': 'simready://tray@' + REV, 'b': 'cup'}
+    assert mworld.model_file('simready://mug', str(models)) == str(tmp_path / 'simready' / 'mujoco' / 'mug')
+    assert mworld.model_file('cup', str(models)) == str(models / 'cup' / 'cup.xml')

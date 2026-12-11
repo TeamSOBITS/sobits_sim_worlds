@@ -102,12 +102,12 @@ def test_ensure_reports_a_failed_build(tmp_path, monkeypatch):
         toxsam.ensure('toxsam://mug', 'gz', tmp_path, run=run, manifest=manifest)
 
 
-def test_profiles_and_mujoco_pool(tmp_path, monkeypatch):
-    from sobits_sim_worlds.mujoco import scene
+def test_profiles_and_mujoco_model_file(tmp_path, monkeypatch):
+    from sobits_sim_worlds.mujoco import world as mworld
     from sobits_sim_worlds.sim_control import profiles
     monkeypatch.setattr(toxsam, 'ensure', lambda uri, sim, root: tmp_path / sim / toxsam.parse_uri(uri))
     uri = 'toxsam://mug'
-    assert profiles.pool_model(uri) == 'mug' and profiles.on_demand(uri) is toxsam
+    assert profiles.on_demand(uri) is toxsam
     assert profiles.profile('gz').resolve_uri(uri, tmp_path) == str(tmp_path / 'gz' / 'mug')
     assert profiles.profile('isaac').resolve_uri(uri, tmp_path) == str(tmp_path / 'isaac' / 'mug')
     (tmp_path / 'mug.xml').write_text('<mujoco><worldbody><body name="link"><geom type="box" size="0.1 0.1 0.1"/></body></worldbody></mujoco>')
@@ -116,9 +116,7 @@ def test_profiles_and_mujoco_pool(tmp_path, monkeypatch):
     assert spawned == str(tmp_path / 'mujoco_spawn' / 'mug.xml') and '<freejoint' in open(spawned).read()
     models = tmp_path / 'mjcf' / 'models'
     monkeypatch.setattr(toxsam, 'ensure', lambda uri, sim, root: f'{root}/toxsam/{sim}')
-    assert scene.model_file(uri, str(models)) == f'{tmp_path}/toxsam/mujoco'
-    assert scene.parse_objects(['toxsam://mug a=toxsam://jar', 'b=cup']) == {
-        'mug': 'toxsam://mug', 'a': 'toxsam://jar', 'b': 'cup'}
+    assert mworld.model_file(uri, str(models)) == f'{tmp_path}/toxsam/mujoco'
 
 
 def test_registry_toxsam_problems():

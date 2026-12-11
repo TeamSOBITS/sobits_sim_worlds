@@ -11,7 +11,7 @@ gz-mujoco sdf2mjcf ($SDF2MJCF_BIN), e.g.
   ~/venvs/simready/bin/python scripts/import_simready.py dishware_mug_a01 kitchenware_tray_a01
   ~/venvs/simready/bin/python scripts/import_simready.py food_can_tomatoSoup_a01 --formats isaac mujoco
 
-SceneClient and mujoco.scene run it themselves for a simready://<asset> uri whose files are missing
+SceneClient and the MuJoCo world composer run it themselves for a simready://<asset> uri whose files are missing
 (SOBITS_SIMREADY_PYTHON selects the interpreter). Results: <asset root>/simready/<asset>/simready.json.
 """
 import argparse

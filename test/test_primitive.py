@@ -36,7 +36,7 @@ def test_files_per_simulator(tmp_path, monkeypatch):
     geom = ET.parse(xml).getroot().find('worldbody/body/geom')
     assert geom.get('type') == 'box' and geom.get('size') == '0.0375 0.0375 0.0375' and geom.get('friction')[:3] == '1.5'
     assert ET.parse(sdf).getroot().find('model/link/collision/surface/friction/ode/mu').text == '1.5'
-    assert profiles.on_demand(uri) is primitive and profiles.pool_model(uri) == 'box_to_pick'
+    assert profiles.on_demand(uri) is primitive
 
 
 def test_world_embeds_the_model(monkeypatch):

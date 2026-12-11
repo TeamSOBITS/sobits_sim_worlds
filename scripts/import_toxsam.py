@@ -4,8 +4,8 @@
 A scene or SceneClient.spawn uses toxsam://<name>; <name> is an entry of config/toxsam_assets.yaml (the ToxSam
 collection and asset, the real size, the mass, the attribution). On first use the model is built from the pinned
 ToxSam GLB into <asset root>/toxsam/<name>/ (Gazebo model.sdf, Isaac <name>.usda, MuJoCo <name>.xml) and never
-uploaded to our Hugging Face datasets. SceneClient and mujoco.scene run this script themselves when the files are
-missing or the recipe changed ($SOBITS_TOXSAM_PYTHON selects the interpreter). Needs numpy, scipy, trimesh, PyYAML,
+uploaded to our Hugging Face datasets. SceneClient and the MuJoCo world composer run this script themselves when the
+files are missing or the recipe changed ($SOBITS_TOXSAM_PYTHON selects the interpreter). Needs numpy, scipy, trimesh, PyYAML,
 coacd and mujoco (e.g. ~/venvs/simready), and $SDF2USD_BIN, $USD_PATH, $SDF2MJCF_BIN for the converters.
 
   python3 scripts/import_toxsam.py --list                       # the collections
