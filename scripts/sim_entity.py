@@ -48,8 +48,11 @@ def set_params(node, server, assignments, timeout):
         name, sep, value = a.partition(':=')
         if not sep:
             raise RuntimeError(f"--param '{a}': expected name:=value")
-        params.append(Parameter(name=name, value=ParameterValue(type=ParameterType.PARAMETER_STRING,
-                                                                string_value=value)))
+        if value in ('true', 'false'):  # plugin switches (lidars' enabled) are declared bool
+            pv = ParameterValue(type=ParameterType.PARAMETER_BOOL, bool_value=value == 'true')
+        else:
+            pv = ParameterValue(type=ParameterType.PARAMETER_STRING, string_value=value)
+        params.append(Parameter(name=name, value=pv))
     if not params:
         return
     res = call(node, SetParameters, f'{server}/set_parameters', SetParameters.Request(parameters=params), timeout)
@@ -99,7 +102,8 @@ def main():
     p.add_argument('--uri', default='', help='mujoco: robot MJCF to spawn (empty: delete on exit only)')
     p.add_argument('--pose', nargs=4, type=float, default=[0.0] * 4, metavar=('X', 'Y', 'Z', 'YAW'))
     p.add_argument('--namespace', default='', help='entity namespace (mujoco: camera topics; default /<name>)')
-    p.add_argument('--param', action='append', default=[], help='mujoco: server parameter name:=value (string)')
+    p.add_argument('--param', action='append', default=[],
+                   help='mujoco: server parameter name:=value (string; true / false: bool)')
     p.add_argument('--timeout', type=float, default=60.0)
     p.add_argument('--no-delete', action='store_true', help='leave the entity in the sim on exit')
     a = p.parse_args(remove_ros_args(sys.argv)[1:])

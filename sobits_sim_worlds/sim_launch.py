@@ -585,13 +585,16 @@ def _mujoco_setup(robot):
 SETUPS = {'gz': _gz_setup, 'isaac': _isaac_setup, 'mujoco': _mujoco_setup}
 
 
-def mujoco_robot(robot_name, robot_xml, pose, plugins_yaml, cameras_on, frame_prefix, depth_topic, timeout='60'):
+def mujoco_robot(robot_name, robot_xml, pose, plugins_yaml, cameras_on, frame_prefix, depth_topic, lidars_on=True,
+                 timeout='60'):
     """Node spawning robot_xml as robot_name into the running mujoco_sim_server (sim_entity.py; deleted again on
     exit), for a robot.launch.py with simulator:=mujoco. The cameras and lidars of plugins_yaml (the robot's
     mujoco_plugins.yaml: mujoco_plugins.<cameras|lidars>.<sensor>.<key>) are set on the server first as
     mujoco_plugins.<cameras|lidars>.<robot_name>/<sensor>.<key>: frames get frame_prefix, relative topics go under
-    /<robot_name>/, depth_topic(raw) names the float depth topic, cameras_on {camera: bool} streams or polls.
-    pose = (x, y, z, yaw) strings. The server publishes every lidar of the robot (enable_lidar has no effect)."""
+    /<robot_name>/, depth_topic(raw) names the float depth topic. cameras_on {camera: (color, depth)}: a stream that
+    is off gets an empty topic (the server neither reads it back nor publishes it), a camera with neither is
+    disabled, as in Gazebo and Isaac; lidars_on False keeps every lidar off ROS (enabled: false). pose = (x, y, z,
+    yaw) strings."""
     with open(plugins_yaml) as f:
         plugins = yaml.safe_load(f)['/**']['ros__parameters']['mujoco_plugins']
     params = []
@@ -600,13 +603,17 @@ def mujoco_robot(robot_name, robot_xml, pose, plugins_yaml, cameras_on, frame_pr
             if not isinstance(cfg, dict):
                 continue  # type, camera_publish_rate: the server's own
             cfg = dict(cfg)
-            if label == 'cameras':
-                cfg['policy'] = 'streaming' if cameras_on.get(sensor, True) else 'polled'
-            cfg['frame_name'] = frame_prefix + cfg['frame_name']
             if 'depth_topic' in cfg:
                 cfg['depth_topic'] = depth_topic(cfg['depth_topic'])
+            if label == 'cameras':
+                color, depth = cameras_on.get(sensor, (True, True))
+                cfg['policy'] = 'streaming' if color or depth else 'disabled'
+                cfg.update({k: '' for k, on in (('image_topic', color), ('depth_topic', depth)) if not on})
+            else:
+                cfg['enabled'] = 'true' if lidars_on else 'false'
+            cfg['frame_name'] = frame_prefix + cfg['frame_name']
             for key, value in cfg.items():
-                if key.endswith('topic') and not str(value).startswith('/'):
+                if key.endswith('topic') and value and not str(value).startswith('/'):
                     value = f'/{robot_name}/{value}'
                 params += ['--param', f'mujoco_plugins.{label}.{robot_name}/{sensor}.{key}:={value}']
     return Node(
