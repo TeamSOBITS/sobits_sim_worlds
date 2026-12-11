@@ -185,9 +185,11 @@ def _launch_setup(context, *args, **kwargs):
             os.close(fd)
             temp_paths.append(task_file)
         else:
-            # one name per world: MuJoCo / Isaac Sim compose <world>__<task> beside the export, rewritten per launch
-            task_file = os.path.join(tempfile.gettempdir(), '%srandom_task_%s.yaml'
-                                     % (GENERATED_PREFIX, Path(base_world).stem))
+            # one name per world: MuJoCo / Isaac Sim compose <world>__<task> beside the export, rewritten per launch;
+            # in a private per-user directory, not the shared temp dir
+            cache = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache') / 'sobits_sim_worlds'
+            cache.mkdir(mode=0o700, parents=True, exist_ok=True)
+            task_file = str(cache / ('%srandom_task_%s.yaml' % (GENERATED_PREFIX, Path(base_world).stem)))
             temp_paths.append(task_file)
         Path(task_file).write_text(placement.task_text(
             scene.world_name() if scene.path.is_file() else base_world, scene.raw_models() + models + people,
