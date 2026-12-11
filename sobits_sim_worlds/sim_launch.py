@@ -8,15 +8,13 @@ A robot describes itself in <robot>_bringup/launch/include/robot_arguments.py:
   optional:
   ROBOT_COORDS_Z          spawn height default (else DEFAULT_POSE)
   EMPTY_WORLD             (package, path) of its own world for world_model:=empty in Gazebo
+  isaac_graphs_off(context)      Isaac: the robot USD's sensor graphs to switch off for its disabled flags
+  isaac_robot_usd(context, root) Isaac: the robot USD when robot_usd is empty (else the exported robot)
 
 and its launch files are one call each:
 
-  sim_minimal.launch.py             sim_minimal(robot)        simulator:=gz runs world.launch.py + robot.launch.py
-                                                              itself; another simulator includes the one below
-  include/isaac_minimal.launch.py   isaac_minimal(robot, graphs_off[, robot_usd])
-  include/mujoco_minimal.launch.py  mujoco_minimal(robot)     sim_world.launch.py (mujoco_sim_server) +
-                                                              robot.launch.py (spawns the robot: mujoco_robot)
-  real_minimal.launch.py            real_minimal(robot)       robot.launch.py simulator:=none
+  sim_minimal.launch.py   sim_minimal(robot)    simulator:=gz | isaac | mujoco (_gz_setup, _isaac_setup, _mujoco_setup)
+  real_minimal.launch.py  real_minimal(robot)   robot.launch.py simulator:=none
 
 where robot = sibling(__file__, 'robot_arguments.py').
 """
@@ -110,7 +108,7 @@ def _package(robot):
 # ---------------------------------------------------------------- arguments
 
 def common_arguments(sim, robot):
-    """DeclareLaunchArguments every robot's <sim>_minimal (sim in SIMULATORS) or real_minimal ('real') has."""
+    """DeclareLaunchArguments every robot's sim_minimal (for sim in SIMULATORS) or real_minimal ('real') has."""
     args = [
         DeclareLaunchArgument('robot_name', default_value=robot.ROBOT_NAME,
                               description='Robot model (and namespace when robot_id is 0)'),
@@ -210,16 +208,13 @@ def viewer(context, robot, sim):
 # ---------------------------------------------------------------- sim_minimal / real_minimal
 
 def sim_minimal(robot, simulators=None):
-    """LaunchDescription of a robot's sim_minimal.launch.py: simulator:=gz runs Gazebo here (_gz_setup), another
-    simulator includes its include/<sim>_minimal.launch.py. simulators defaults to gz and the ones the bringup has a
-    launcher for.
+    """Build a robot's sim_minimal.launch.py: simulator:=<sim> runs that simulator and the robot
+    (SETUPS). simulators defaults to every one of SIMULATORS.
 
-    The arguments are the union of those launchers'; each gets the ones it declares. A value left empty
-    becomes that launcher's default (shown as the default here when all launchers agree).
+    The arguments are the union of the simulators'; a value left empty becomes the chosen simulator's default
+    (shown as the default here when all simulators agree).
     """
-    include_dir = os.path.join(get_package_share_directory(_package(robot)), 'launch', 'include')
-    simulators = simulators or [s for s in SIMULATORS
-                                if s == 'gz' or os.path.isfile(os.path.join(include_dir, f'{s}_minimal.launch.py'))]
+    simulators = simulators or list(SIMULATORS)
     declared = {sim: {a.name: a for a in _arguments(sim, robot)} for sim in simulators}
 
     def default(a):
@@ -243,13 +238,10 @@ def sim_minimal(robot, simulators=None):
 
     def launch_setup(context, *args, **kwargs):
         simulator = arg(context, 'simulator').strip().lower()
-        forwarded = [(name, arg(context, name) or default(a)) for name, a in declared[simulator].items()]
-        if simulator == 'gz':  # no include: the gz defaults of the arguments left empty, then Gazebo
-            context.launch_configurations.update(forwarded)
-            return _gz_setup(robot)(context)
-        return [IncludeLaunchDescription(
-            PythonLaunchDescriptionSource(os.path.join(include_dir, f'{simulator}_minimal.launch.py')),
-            launch_arguments=forwarded)]
+        # the chosen simulator's defaults for the arguments left empty
+        context.launch_configurations.update(
+            (name, arg(context, name) or default(a)) for name, a in declared[simulator].items())
+        return SETUPS[simulator](robot)(context)
 
     return LaunchDescription([
         DeclareLaunchArgument('simulator', default_value='gz', choices=list(simulators),
@@ -505,7 +497,7 @@ def _then(target, next_actions, step):
         if event.returncode == 0:
             return next_actions
         return [
-            LogInfo(msg=f'[isaac_minimal] {step} failed (exit {event.returncode}); '
+            LogInfo(msg=f'[sim_minimal isaac] {step} failed (exit {event.returncode}); '
                         'is Isaac Sim running with simulation_interfaces? Stopping.'),
             EmitEvent(event=Shutdown(reason=f'isaac_sim_control {step} failed')),
         ]
@@ -525,16 +517,19 @@ def camera_graphs(context, camera, color_arg, depth_arg):
     return []
 
 
-def isaac_minimal(robot, graphs_off, robot_usd=None):
-    """Isaac Sim (running on the host with simulation_interfaces): isaac_sim_control.py bringup (wait ->
-    load-world -> graphs-off -> spawn -> play, in one process), then robot.launch.py on its clean exit.
+def _isaac_setup(robot):
+    """Isaac Sim of sim_minimal (running on the host with simulation_interfaces): isaac_sim_control.py bringup
+    (wait -> load-world -> graphs-off -> spawn -> play, in one process), then robot.launch.py on its clean exit.
 
     The world is always reloaded: a deleted robot leaves its sensor writers and controller_manager behind in
-    Isaac, so a fresh stage is the only clean way to respawn (spawn_only skips it). graphs_off(context): the
-    robot USD's sensor graphs to deactivate for its disabled flags, so they are neither rendered nor
-    published, like Gazebo without the sensor. robot_usd(context, root): the robot USD when robot_usd is
-    empty (default: the exported robot).
+    Isaac, so a fresh stage is the only clean way to respawn (spawn_only skips it). robot.isaac_graphs_off(context):
+    the robot USD's sensor graphs to deactivate for its disabled flags, so they are neither rendered nor
+    published, like Gazebo without the sensor. robot.isaac_robot_usd(context, root): the robot USD when robot_usd
+    is empty (default: the exported robot).
     """
+    graphs_off = getattr(robot, 'isaac_graphs_off', lambda context: [])
+    robot_usd = getattr(robot, 'isaac_robot_usd', None)
+
     def setup(context):
         root = asset_root(context, 'usd')
         world_path = world_asset(context, root, 'usd')
@@ -548,13 +543,13 @@ def isaac_minimal(robot, graphs_off, robot_usd=None):
             *([] if spawn_only else ['--world', world_path]), '--graphs-off', *graphs_off(context))
         ros_side = [robot_launch(context, robot, 'isaac'), *viewer(context, robot, 'isaac')]
         return [bringup, _then(bringup, ros_side, 'bringup')]
-    return _launch('isaac', robot, setup)
+    return setup
 
 
 # ---------------------------------------------------------------- MuJoCo
 
-def mujoco_minimal(robot):
-    """MuJoCo, world first and robot later: sim_world.launch.py runs mujoco_sim_server on the world MJCF
+def _mujoco_setup(robot):
+    """For sim_minimal: MuJoCo, world first and robot later: sim_world.launch.py runs mujoco_sim_server on the world MJCF
     (simulation_interfaces under /mujoco_sim_server, /clock), and robot.launch.py spawns <asset_root>/mjcf/robots/
     <robot_name> into it (mujoco_robot) with ros2_control through MujocoRemoteSystem."""
     def setup(context):
@@ -572,7 +567,10 @@ def mujoco_minimal(robot):
             robot_launch(context, robot, 'mujoco', extra={'mujoco_robot': robot_xml}),
             *viewer(context, robot, 'mujoco'),
         ]
-    return _launch('mujoco', robot, setup)
+    return setup
+
+
+SETUPS = {'gz': _gz_setup, 'isaac': _isaac_setup, 'mujoco': _mujoco_setup}
 
 
 def mujoco_robot(robot_name, robot_xml, pose, plugins_yaml, cameras_on, frame_prefix, depth_topic, timeout='60'):

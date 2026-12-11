@@ -791,12 +791,12 @@ $ <src>/urdf2usd_ros/scripts/isaac_sim.sh --headless
 | `load-world URI [--if-different]` | USD worldを読み込む（先にシミュレーションを停止する）．`--if-different`は同じworldが既に読み込まれていればスキップする． |
 | `spawn NAME URI [--pose X Y Z YAW] [--namespace NS] [--allow-renaming] [--replace]` | USDエンティティを`/NAME`のprimとして生成する．`--replace`は既存の`NAME`を先に削除する． |
 | `delete NAME [--ignore-missing]` | `/NAME`のエンティティを削除する． |
-| `graphs-off [PATTERN ...]` | 以後生成するロボットで無効化するセンサグラフ（`ROS2_Lidar_lidar_back`）またはヘルパノード（`ROS2_Camera_head_camera/HelperDepth`）．引数なしで全て有効に戻す．`isaac_minimal.launch.py`は`enable_*`から決める． |
-| `bringup NAME URI [--pose X Y Z YAW] [--world URI] [--graphs-off PATTERN ...] [--wait-timeout S]` | ロボットの起動を1プロセスで行う：`wait`，`load-world`（`--world`なしは`state stop`），`graphs-off`，`spawn`，`state play`．エラー時は失敗した手順を示す．`isaac_minimal.launch.py`はこれを実行し，手順ごとに1回呼ぶ場合よりプロセスとDDSの起動時間を約4秒節約する． |
+| `graphs-off [PATTERN ...]` | 以後生成するロボットで無効化するセンサグラフ（`ROS2_Lidar_lidar_back`）またはヘルパノード（`ROS2_Camera_head_camera/HelperDepth`）．引数なしで全て有効に戻す．`sim_minimal.launch.py simulator:=isaac`は`enable_*`から決める． |
+| `bringup NAME URI [--pose X Y Z YAW] [--world URI] [--graphs-off PATTERN ...] [--wait-timeout S]` | ロボットの起動を1プロセスで行う：`wait`，`load-world`（`--world`なしは`state stop`），`graphs-off`，`spawn`，`state play`．エラー時は失敗した手順を示す．`sim_minimal.launch.py simulator:=isaac`はこれを実行し，手順ごとに1回呼ぶ場合よりプロセスとDDSの起動時間を約4秒節約する． |
 | `reset` | サービスで生成したエンティティのみ削除する． |
 | `entities [--filter REGEX]` | エンティティのprimパスを一覧表示する．`--filter`はprimパスに対する正規表現． |
 
-`delete`と`reset`ではロボットを完全には片付けられない．センサのwriterとプロセス内のcontroller_managerがprimより長生きしてprimを書き戻すため，同名での再生成は失敗する．代わりにワールドを読み直す（`isaac_minimal.launch.py`はそうしている）．
+`delete`と`reset`ではロボットを完全には片付けられない．センサのwriterとプロセス内のcontroller_managerがprimより長生きしてprimを書き戻すため，同名での再生成は失敗する．代わりにワールドを読み直す（`sim_minimal.launch.py simulator:=isaac`はそうしている）．
 
 ロボットの起動コマンドは，sobit_homeのREADMEの[Run on Isaac Sim](../sobit_home/README.md#run-on-isaac-sim)を参照すること．
 

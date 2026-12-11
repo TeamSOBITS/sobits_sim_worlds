@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Thin CLI client for the simulation_interfaces services of Isaac Sim.
 
-Exit codes: 0 ok, 1 service error, 2 service unavailable. The robot bringup (sim_launch.isaac_minimal) is
+Exit codes: 0 ok, 1 service error, 2 service unavailable. The robot bringup (sim_launch.sim_minimal simulator:=isaac) is
 one call, so the steps share one node and its service clients instead of a process each:
   bringup sobit_home <asset_root>/usd/robots/sobit_home/sobit_home.usd --pose -6 1.5 0 0
           --world <asset_root>/usd/rcw2026_arena.usda --graphs-off ROS2_Lidar_lidar_back
