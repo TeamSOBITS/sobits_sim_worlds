@@ -22,8 +22,8 @@ executor; one reset at a time.
 Parameters (none needs sobits_vla_*):
 
   world_reset.task             str     task name (sobits_sim_worlds config/tasks/<name>.yaml), <package>/<name>, or path
-  world_reset.backend          str     simulator: 'gz' (default; needs ros_gz_sim gzserver), 'isaac' (urdf2usd_ros
-                                       runner) or 'mujoco' (mujoco_sim_server, sim_world.launch.py)
+  world_reset.backend          str     simulator: 'auto' (default: the one whose services are up), or 'gz', 'isaac',
+                                       'mujoco' to insist on one
   world_reset.asset_root       str     isaac: dir holding usd/ ('' = SOBITS_SIM_ASSET_ROOT or sobits_sim_worlds export/)
   world_reset.settle_s         float   wait after a reset
   world_reset.max_placement_tries int  redraws of a randomized pose that lands inside another model's radius
@@ -82,7 +82,7 @@ _SCHEMA = {
     'world_reset': {
         # Task file: a name in sobits_sim_worlds config/tasks/, <package>/<name> (e.g. sobits_vla_common/...) or a path.
         'task': P(''),
-        'backend': P('gz'),
+        'backend': P('auto'),
         'asset_root': P(''),
         'settle_s': P(0.5),
         # Redraw budget when a randomized pose lands inside another model's
@@ -204,8 +204,8 @@ def make_node(resetter_cls=None, **node_kwargs):
                 )
             self._scene = scene_spec.load(str(params.task))
             self._backend = str(params.backend)
-            if self._backend not in sim_profiles.PROFILES:
-                raise RuntimeError('world_reset.backend must be one of {}, got {!r}'.format(
+            if self._backend != sim_profiles.AUTO and self._backend not in sim_profiles.PROFILES:
+                raise RuntimeError('world_reset.backend must be auto or one of {}, got {!r}'.format(
                     sorted(sim_profiles.PROFILES), self._backend))
 
             # rclpy declares use_sim_time on every node; the launcher sets it.

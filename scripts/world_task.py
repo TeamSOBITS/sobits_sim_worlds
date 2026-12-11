@@ -34,7 +34,7 @@ def pose_of(p):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('--sim', required=True, choices=sorted(profiles.PROFILES))
+    ap.add_argument('--sim', default=profiles.AUTO, choices=[profiles.AUTO] + sorted(profiles.PROFILES))
     ap.add_argument('--world', required=True, help='world layout (config/worlds)')
     ap.add_argument('--task', required=True, help='config/tasks/<task>, <package>/<task> or a task file')
     ap.add_argument('--asset-root', default='', help='mujoco / isaac: directory holding mjcf/ and usd/')
@@ -50,8 +50,12 @@ def main():
     threading.Thread(target=executor.spin, daemon=True).start()
     log = node.get_logger()
     client = SceneClient(node, a.sim, asset_root=a.asset_root or None, callback_group=ReentrantCallbackGroup(),
-                         timeout_s=60.0)
-    service = client.profile.service('spawn_entity')
+                         timeout_s=60.0, detect_timeout_s=a.timeout)
+    try:
+        service = client.profile.service('spawn_entity')
+    except RuntimeError as e:
+        log.error(str(e))
+        return 1
     if not node.create_client(SpawnEntity, service).wait_for_service(timeout_sec=a.timeout):
         log.error('%s not available after %.0f s: is the simulator running?' % (service, a.timeout))
         return 1

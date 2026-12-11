@@ -6,7 +6,7 @@
   isaac   isaacsim.ros2.sim_control at the root; entities are prim paths "/<name>", moved through the model's rigid
           child prim; model://<m> becomes <asset_root>/usd/models/<m>/<m>.usda; remove parks (deleting a physics prim
           while playing breaks ros2_control and sensor views); robots move through /isaac_sim/set_robot_state.
-          simready://<asset> (ADR 0004) and toxsam://<name> (ADR 0005) are fetched and converted on first use:
+          on-demand uris (simready://, toxsam://, primitive://, real2sim://; importers) are built on first use:
           Isaac and gz spawn the cached USD / model.sdf, MuJoCo the cached MJCF.
   mujoco  mujoco_ros2_control's mujoco_sim_server under /mujoco_sim_server (sim_world.launch.py); entities are
           spawned names and the world's free bodies; model:// and the on-demand uris become an MJCF made spawnable
@@ -20,7 +20,8 @@ from pathlib import Path
 from typing import Optional
 
 from sobits_sim_worlds.assets import layout
-from sobits_sim_worlds.importers import primitive, simready, toxsam
+from sobits_sim_worlds import importers
+from sobits_sim_worlds.importers import simready
 
 # Park slots: off the arena on the floor plane, one per entity.
 PARK_X, PARK_Y, PARK_Z, PARK_STEP = 20.0, 20.0, 0.05, 1.0
@@ -39,15 +40,7 @@ def model_name(uri):
     return uri[len('model://'):].strip('/') or None if uri.startswith('model://') else None
 
 
-def on_demand(uri):
-    """The importer module (simready, toxsam, primitive) that builds this uri on first use, else None."""
-    if simready.is_simready(uri):
-        return simready
-    if toxsam.is_toxsam(uri):
-        return toxsam
-    if primitive.is_primitive(uri):
-        return primitive
-    return None
+on_demand = importers.on_demand  # the importer that builds a scheme uri on first use, else None
 
 
 def is_relative_path(uri):
@@ -78,6 +71,8 @@ class SimProfile:
     taken_by_failure: bool        # a taken name answers RESULT_OPERATION_FAILED (check get_entities)
     robot_state_service: Optional[str] = None   # robots teleport through this SetEntityState service
     native_set_pose: bool = False   # gz: moves through /world/<world>/set_pose (gz_native), not set_entity_state
+    ground_truth: Optional[str] = None  # robot pose topic under its namespace (Odometry); None: get_entity_state
+    pause_teleport: bool = False  # pause around robot teleports (Isaac: the only one that keeps the articulation)
 
     def service(self, name):
         return '%s/%s' % (self.prefix.rstrip('/'), name.lstrip('/'))
@@ -136,10 +131,22 @@ PROFILES = {
     'gz': SimProfile('gz', '/gzserver', path_names=False, park_on_remove=False, taken_by_failure=True,
                      native_set_pose=True),
     'isaac': SimProfile('isaac', '', path_names=True, park_on_remove=True, taken_by_failure=False,
-                        robot_state_service='/isaac_sim/set_robot_state'),
+                        robot_state_service='/isaac_sim/set_robot_state', ground_truth='isaac/ground_truth',
+                        pause_teleport=True),
     'mujoco': SimProfile('mujoco', '/mujoco_sim_server', path_names=False, park_on_remove=False,
-                         taken_by_failure=False),
+                         taken_by_failure=False, ground_truth='mujoco/ground_truth'),
 }
+
+
+AUTO = 'auto'
+
+
+def detect(service_names):
+    """The simulator answering get_entity_state among service_names ('gz', 'isaac' or 'mujoco'), None if none or
+    more than one does (then name it)."""
+    names = set(service_names)
+    found = [n for n, p in PROFILES.items() if p.service('get_entity_state') in names]
+    return found[0] if len(found) == 1 else None
 
 
 def profile(sim, prefix=None):

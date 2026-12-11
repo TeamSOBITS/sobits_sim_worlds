@@ -14,7 +14,7 @@ import xml.etree.ElementTree as ET
 
 from sobits_sim_worlds import geometry
 from sobits_sim_worlds.assets import fuel
-from sobits_sim_worlds.importers import primitive, simready, toxsam
+from sobits_sim_worlds import importers
 from sobits_sim_worlds.worldgen.compose import model_name as exported_model
 
 
@@ -57,12 +57,10 @@ def models_dir_of(shell_path):
 
 
 def model_file(model, models_dir):
-    """MJCF of a layout model: <models_dir>/<m>/<m>.xml, or a simready://<asset> (ADR 0004), toxsam://<name>
-    (ADR 0005) or primitive uri, fetched and converted on first use into the asset root that holds models_dir."""
-    for importer, match in ((simready, simready.is_simready), (toxsam, toxsam.is_toxsam),
-                            (primitive, primitive.is_primitive)):
-        if match(model):
-            return str(importer.ensure(model, 'mujoco', os.path.dirname(os.path.dirname(os.path.abspath(models_dir)))))
+    """MJCF of a layout model: <models_dir>/<m>/<m>.xml, or an on-demand uri (importers) built on first use into
+    the asset root that holds models_dir."""
+    if importers.on_demand(model):
+        return str(importers.ensure(model, 'mujoco', os.path.dirname(os.path.dirname(os.path.abspath(models_dir)))))
     return os.path.join(models_dir, model, model + '.xml')
 
 

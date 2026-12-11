@@ -40,7 +40,7 @@ def gone(client, name, tol):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--sim', required=True, choices=sorted(profiles.PROFILES))
+    ap.add_argument('--sim', default=profiles.AUTO, choices=[profiles.AUTO] + sorted(profiles.PROFILES))
     ap.add_argument('--prefix', help='service namespace (default: the profile\'s)')
     ap.add_argument('--asset-root', help='export/ root (Isaac: USD models)')
     ap.add_argument('--at', nargs=2, type=float, default=(0.0, 0.0), metavar=('X', 'Y'),
@@ -105,7 +105,7 @@ def main(argv=None):
         check('entities after reset', after is not None, 'A listed: %s' % (a in (after or [])))
     finally:
         failed = [r for r in rows if not r[1]]
-        print('%d/%d passed (%s)' % (len(rows) - len(failed), len(rows), args.sim))
+        print('%d/%d passed (%s)' % (len(rows) - len(failed), len(rows), client.sim))
         executor.shutdown()
         node.destroy_node()
         rclpy.try_shutdown()

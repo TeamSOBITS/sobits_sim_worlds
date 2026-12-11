@@ -1,0 +1,6 @@
+# World layout (ADR 0006): real2sim's SOBIT HOME cup -> plate room (pi05_cup run_01), robot base at the origin.
+# The room (real2sim://room) is visual only and brings its lights; the shell has none and carries the run's MuJoCo
+# solver settings. The cup and the plate are the task's (sobits_vla_common tasks/sobit_home_yubi_cup_floor.yaml).
+shell: real2sim_infra
+static:
+  room: {uri: real2sim://room, pose: {}}

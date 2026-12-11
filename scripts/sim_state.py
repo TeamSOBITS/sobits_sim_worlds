@@ -23,7 +23,7 @@ from sobits_sim_worlds.sim_control.scene_client import SceneClient  # noqa: E402
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('state', choices=('pause', 'play'))
-    ap.add_argument('--sim', default='gz', choices=sorted(profiles.PROFILES))
+    ap.add_argument('--sim', default=profiles.AUTO, choices=[profiles.AUTO] + sorted(profiles.PROFILES))
     ap.add_argument('--prefix', help="service namespace (default: the profile's)")
     ap.add_argument('--wait', type=float, default=60.0, help='seconds to wait for the simulator')
     args, ros_args = ap.parse_known_args(argv)

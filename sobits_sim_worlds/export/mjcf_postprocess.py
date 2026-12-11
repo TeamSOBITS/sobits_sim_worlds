@@ -53,13 +53,47 @@ def set_sky(text, rgb):
     return text.replace('<worldbody>', '<asset>\n%s  </asset>\n  <worldbody>' % sky, 1)
 
 
-def process(path, sky=None):
-    """Rewrite one MJCF in place; the materials changed. sky: the world's sky colour (r, g, b), None for a model."""
+MUJOCO_NS = 'https://github.com/TeamSOBITS/sobits_sim_worlds/mujoco'  # xmlns:sobits of a shell's <sobits:mujoco>
+
+
+def mujoco_of(sdf_path):
+    """[(tag, XML text)] of the MJCF <option> / <visual> a world SDF sets in <sobits:mujoco> (sdf2mjcf exports only
+    gravity: a shell whose physics were tuned in MuJoCo, real2sim_infra, carries its solver and render settings)."""
+    import xml.etree.ElementTree as ET
+    try:
+        node = ET.parse(sdf_path).getroot().find('.//{%s}mujoco' % MUJOCO_NS)
+    except (OSError, ET.ParseError):
+        return []
+    if node is None:
+        return []
+    out = []
+    for child in node:
+        for e in child.iter():
+            e.tag = e.tag.split('}')[-1]
+        ET.indent(child, space='  ', level=1)
+        child.tail = None
+        out.append((child.tag, ET.tostring(child, encoding='unicode')))
+    return out
+
+
+def set_mujoco(text, elements):
+    """text with each (tag, xml) of elements replacing the MJCF's own <tag> (or added after <compiler>)."""
+    for tag, xml in elements:
+        text = re.sub(r'[ \t]*<%s\b[^>]*/>\n?|[ \t]*<%s\b[^>]*>.*?</%s>\n?' % (tag, tag, tag), '', text, count=1,
+                      flags=re.S)
+        text = re.sub(r'(<compiler\b[^>]*>\n)', lambda m: m.group(1) + '  ' + xml + '\n', text, count=1)
+    return text
+
+
+def process(path, sky=None, mujoco=()):
+    """Rewrite one MJCF in place; the materials changed. sky: the world's sky colour (r, g, b), None for a model;
+    mujoco: the world's <option> / <visual> (mujoco_of)."""
     path = Path(path)
     before = path.read_text()
     text, changed = stretch_primitive_textures(before)
     if sky is not None:
         text = set_sky(text, sky)
+    text = set_mujoco(text, mujoco)
     if text != before:
         path.write_text(text)
     return changed

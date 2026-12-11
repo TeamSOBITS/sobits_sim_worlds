@@ -1,0 +1,23 @@
+<?xml version="1.0" ?>
+<!-- AIRoA yubi-real2sim's SOBIT HOME cup -> plate setup (pi05_cup run_01): an open floor without walls, doors or
+     lights (the layout's real2sim://room brings the lights its look was tuned under) and, for MuJoCo, the solver and
+     render settings the run used (<sobits:mujoco>, applied by export.mjcf_postprocess; sdf2mjcf exports gravity only).
+     Infra shell (ADR 0006); a composed world takes its layout's name (config/worlds/cup_floor.yaml). -->
+<sdf version="1.10" xmlns:xacro="http://www.ros.org/wiki/xacro"
+     xmlns:sobits="https://github.com/TeamSOBITS/sobits_sim_worlds/mujoco">
+  <xacro:include filename="$(find sobits_sim_worlds)/worlds/include/world_common.xacro"/>
+
+  <world name='real2sim_infra'>
+    <xacro:world_common/>
+    <sobits:mujoco>
+      <option gravity="0 0 -9.81" integrator="implicitfast" timestep="0.002" impratio="20.0" cone="elliptic"
+              iterations="100" tolerance="1e-08" ls_iterations="50" solver="Newton" density="1.2" viscosity="2e-05"/>
+      <visual>
+        <headlight ambient="0 0 0" diffuse="0 0 0" specular="0 0 0" active="0"/>
+        <map znear="0.0002" zfar="10"/>
+        <quality shadowsize="0"/>
+        <global offwidth="1024" offheight="1024"/>
+      </visual>
+    </sobits:mujoco>
+  </world>
+</sdf>

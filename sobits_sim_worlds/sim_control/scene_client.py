@@ -4,7 +4,7 @@ simulation_interfaces (ADR 0002). The per-simulator differences come from sim_co
 Calls block the calling thread until the service answers, so the node must be spun by an executor in another thread
 (a MultiThreadedExecutor, as world_reset_node does). A pose is (x, y, z, qx, qy, qz, qw) in the world frame.
 
-  client = SceneClient(node, 'gz')
+  client = SceneClient(node, 'gz')       # or 'auto': the simulator whose services are up, found on the first call
   client.spawn('box', 'model://trash_box', (1, 0, 0, 0, 0, 0, 1))   # spawns, or teleports a box already there
   client.set_pose('box', (2, 0, 0, 0, 0, 0, 1)); client.get_pose('box'); client.remove('box'); client.reset()
   client.set_paused(True)                                            # SetSimulationState paused / playing
@@ -12,6 +12,7 @@ Calls block the calling thread until the service answers, so the node must be sp
   client.get_twist('box'); client.get_bounds('box'); client.exists('box')
 """
 import re
+import time
 from threading import Event
 
 from geometry_msgs.msg import Pose
@@ -37,9 +38,11 @@ def from_pose(msg):
 
 
 class SceneClient:
-    def __init__(self, node, sim, asset_root=None, prefix=None, callback_group=None, timeout_s=15.0):
+    def __init__(self, node, sim=profiles.AUTO, asset_root=None, prefix=None, callback_group=None, timeout_s=15.0,
+                 detect_timeout_s=120.0):
         self.node = node
-        self.profile = profiles.profile(sim, prefix)
+        self._sim, self._prefix, self._detect_timeout_s = sim, prefix, detect_timeout_s
+        self._profile = None if sim == profiles.AUTO else profiles.profile(sim, prefix)
         self.asset_root = asset_root
         self.timeout_s = timeout_s
         self._clients = {}
@@ -53,6 +56,27 @@ class SceneClient:
         self._in_world = set()   # names found there: they exist, a spawn moves them
 
     # ------------------------------------------------------------------ plumbing
+    @property
+    def profile(self):
+        """The simulator's profile; 'auto' waits for one simulator's services (RuntimeError if none comes up)."""
+        if self._profile is None:
+            end = time.monotonic() + self._detect_timeout_s
+            while True:
+                sim = profiles.detect(n for n, _ in self.node.get_service_names_and_types())
+                if sim or time.monotonic() > end:
+                    break
+                time.sleep(0.5)
+            if sim is None:
+                raise RuntimeError('no simulator found (get_entity_state of gz, isaac or mujoco) after %.0f s'
+                                   % self._detect_timeout_s)
+            self._profile = profiles.profile(sim, self._prefix)
+            self.node.get_logger().info('Simulator: %s' % sim)
+        return self._profile
+
+    @property
+    def sim(self):
+        return self.profile.name
+
     def _client(self, srv_type, name):
         key = (srv_type, name)
         if key not in self._clients:

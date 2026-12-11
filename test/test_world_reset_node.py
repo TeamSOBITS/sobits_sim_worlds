@@ -37,7 +37,7 @@ def test_schema_has_no_presets():
     """The parameters of the old node minus active_preset, scene renamed task (no alias)."""
     keys = set(wrn._SCHEMA['world_reset'])
     assert 'task' in keys and not keys & {'scene', 'active_preset', 'presets'}
-    assert wrn._SCHEMA['world_reset']['backend'].default == 'gz'
+    assert wrn._SCHEMA['world_reset']['backend'].default == 'auto'
 
 
 class FakeResetter:
@@ -91,7 +91,7 @@ def call(node, scope):
 def test_each_scope(node_factory):
     from simulation_interfaces.msg import Result
     node, fake = node_factory()
-    assert node.get_name() == 'world_reset_node' and fake.sim == 'gz' and fake.scene.name == 'demo_task'
+    assert node.get_name() == 'world_reset_node' and fake.sim == 'auto' and fake.scene.name == 'demo_task'
     for scope in (2, 0, 255):  # STATE, DEFAULT, ALL: the full reset
         fake.calls.clear()
         res = call(node, scope)

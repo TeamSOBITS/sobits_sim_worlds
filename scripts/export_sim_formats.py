@@ -446,7 +446,9 @@ def main(argv=None):
         from sobits_sim_worlds.export.sky import background_of
         for r in results:
             if r.get('fmt') == 'mjcf' and r.get('ok') and 'dst' in r and Path(r['dst']).is_file():
-                mjcf_postprocess.process(r['dst'], sky=None if r['model'] else background_of(r['src']))
+                world = not r['model']
+                mjcf_postprocess.process(r['dst'], sky=background_of(r['src']) if world else None,
+                                         mujoco=mjcf_postprocess.mujoco_of(r['src']) if world else ())
     if layouts and not args.dry_run:
         compose_worlds(layouts, args, out, paths, results)
 

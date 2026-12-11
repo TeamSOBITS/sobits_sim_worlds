@@ -142,6 +142,11 @@ def common_arguments(sim, robot):
             'asset_root', default_value='',
             description='Directory holding usd/ and mjcf/. Empty = $SOBITS_SIM_ASSET_ROOT, else the '
                         'sobits_sim_worlds source export/ directory'))
+    if sim == 'mujoco':
+        args.append(DeclareLaunchArgument(
+            'robot_mjcf', default_value='',
+            description='Robot MJCF (a tuned variant, e.g. export/mujoco_yubi). Empty = <asset_root>/mjcf/robots/'
+                        '<robot_name>/<robot_name>.xml'))
     if sim == 'isaac':
         args += [
             DeclareLaunchArgument('robot_usd', default_value='',
@@ -558,7 +563,7 @@ def _mujoco_setup(robot):
     <robot_name> into it (mujoco_robot) with ros2_control through MujocoRemoteSystem."""
     def setup(context):
         root = asset_root(context, 'mjcf')
-        robot_xml = robot_asset(context, root, 'mjcf')
+        robot_xml = arg(context, 'robot_mjcf') or robot_asset(context, root, 'mjcf')
         require_files(robot_xml, what='MuJoCo robot')
         return [
             include('sobits_sim_worlds', 'sim_world.launch.py', {

@@ -3,6 +3,7 @@ fake simulator (no ROS graph; the client's _call is replaced).
 
   python3 -m pytest test/test_sim_control.py
 """
+import math
 import sys
 from pathlib import Path
 
@@ -27,6 +28,32 @@ def test_profiles():
     assert profiles.profile('gz', prefix='/sim').native_set_pose
     with pytest.raises(ValueError, match='unknown simulator'):
         profiles.profile('webots')
+
+
+def test_detect_names_the_one_running_simulator():
+    assert profiles.detect(['/gzserver/get_entity_state', '/rosout/get_parameters']) == 'gz'
+    assert profiles.detect(['/get_entity_state', '/isaac_sim/set_robot_state']) == 'isaac'
+    assert profiles.detect(['/mujoco_sim_server/get_entity_state']) == 'mujoco'
+    assert profiles.detect([]) is None
+    assert profiles.detect(['/gzserver/get_entity_state', '/mujoco_sim_server/get_entity_state']) is None
+
+
+def test_auto_client_finds_the_simulator_on_first_use(msgs):
+    from sobits_sim_worlds.sim_control import scene_client
+
+    class GraphNode(Node):
+        def get_service_names_and_types(self):
+            return [('/mujoco_sim_server/get_entity_state', ['simulation_interfaces/srv/GetEntityState'])]
+
+    client = scene_client.SceneClient(GraphNode())
+    assert client.sim == 'mujoco' and client.profile.service('spawn_entity') == '/mujoco_sim_server/spawn_entity'
+    class EmptyGraph(Node):
+        def get_service_names_and_types(self):
+            return []
+
+    nothing = scene_client.SceneClient(EmptyGraph(), detect_timeout_s=0.0)
+    with pytest.raises(RuntimeError, match='no simulator found'):
+        nothing.profile
 
 
 def test_uris(tmp_path):
@@ -135,6 +162,8 @@ class FakeSim:
 class Logger:
     def error(self, msg):
         self.last = msg
+
+    info = error
 
 
 class Node:
@@ -317,3 +346,47 @@ def test_isaac_finds_the_models_of_the_world_file(msgs, monkeypatch):
     assert len(fake.entities) == n and fake.moved.startswith('/arena/random_ycb_013_apple_1')
     assert client.spawn('new_one', 'model://ycb_013_apple', (1, 0, 0)) and '/new_one' in fake.entities
     assert client_for('gz', msgs, monkeypatch)[0].world_models() == {}
+
+
+class FakePoseClient:
+    def __init__(self, sim):
+        self.profile = profiles.profile(sim)
+        self.registered, self.read = {}, []
+
+    def register(self, name, uri):
+        self.registered[name] = uri
+
+    def get_pose(self, name):
+        self.read.append(name)
+        return (1.0, 2.0, 3.0, 0.0, 0.0, 0.7071068, 0.7071068) if name != 'gone' else None
+
+
+class SubNode(Node):
+    def __init__(self):
+        self.topics = []
+
+    def create_subscription(self, msg_type, topic, cb, depth, callback_group=None):
+        self.topics.append((topic, cb))
+        return topic
+
+
+@pytest.mark.parametrize('sim', ['gz', 'isaac', 'mujoco'])
+def test_scene_poses_read_models_and_robots_the_same_way(sim):
+    pytest.importorskip('nav_msgs')
+    from types import SimpleNamespace
+
+    from sobits_sim_worlds.sim_control.scene_poses import ScenePoses
+    node, client = SubNode(), FakePoseClient(sim)
+    poses = ScenePoses(node, uris={'cup': 'model://cup'}, robots=('sobit_home',), client=client)
+    cup = poses('cup')
+    assert client.registered == {'cup': 'model://cup'} and poses('gone') is None
+    assert cup['x'] == 1.0 and abs(cup['yaw'] - math.pi / 2) < 1e-6 and abs(cup['roll']) < 1e-9
+    if sim == 'gz':  # no ground-truth topic: the robot is an entity like any other
+        assert node.topics == [] and poses('sobit_home')['z'] == 3.0
+        return
+    topic, cb = node.topics[0]
+    assert topic == '/sobit_home/%s/ground_truth' % sim and poses('sobit_home') is None
+    p = SimpleNamespace(x=4.0, y=5.0, z=0.0)
+    o = SimpleNamespace(x=0.0, y=0.0, z=0.0, w=1.0)
+    cb(SimpleNamespace(pose=SimpleNamespace(pose=SimpleNamespace(position=p, orientation=o))))
+    assert poses('sobit_home')['x'] == 4.0 and 'sobit_home' not in client.read

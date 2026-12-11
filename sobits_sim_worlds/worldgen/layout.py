@@ -299,13 +299,17 @@ def _num(v):
 
 
 def include_xml(model, indent='    '):
-    """The <include> of one layout model (a primitive:// model is written inline: it has no model folder)."""
+    """The <include> of one layout model (a primitive:// model is written inline: it has no model folder; other
+    on-demand uris include their built model folder)."""
+    from sobits_sim_worlds import importers
     if model['uri'].startswith('primitive://'):
         from sobits_sim_worlds.importers import primitive
         return primitive.world_model_sdf(model, indent)
     p = model['pose']
     i = indent + '  '
     uri = model['uri']
+    if importers.on_demand(uri):
+        uri = 'file://' + str(importers.ensure(uri, 'gz').parent)
     from sobits_sim_worlds.assets import fuel
     if fuel.is_fuel(uri):  # model://fuel_<name> or fuel://: Gazebo takes the Fuel URL
         uri = fuel.url(uri)

@@ -4,8 +4,8 @@
 
 The layer sublayers the shell (walls, floor, doors, lights, physics scene; a shared shell, whose prim is named after
 it, is referenced under the layout name instead) and adds one Xform per layout model that
-references the model's exported USD (<models_dir>/<m>/<m>.usda, or a simready:// / toxsam:// uri built on first
-use) at the layout pose, written the way gz-usd sdf2usd writes an <include> (translate + rotateXYZ in degrees, the
+references the model's exported USD (<models_dir>/<m>/<m>.usda, or an on-demand uri, importers, built on
+first use) at the layout pose, written the way gz-usd sdf2usd writes an <include> (translate + rotateXYZ in degrees, the
 SDF name in customData). A static model placed from a dynamic model's USD gets its RigidBodyAPI / MassAPI deleted
 and its mesh colliders made triangle meshes, as sdf2usd exports a static include; a dynamic placement of a static
 model gets them added (mass properties from the model's SDF) and its mesh colliders made convex decompositions.
@@ -18,7 +18,7 @@ import xml.etree.ElementTree as ET
 
 from sobits_sim_worlds.assets import fuel
 from sobits_sim_worlds.geometry import parse_pose, quat_from_rpy, to_wxyz
-from sobits_sim_worlds.importers import primitive, simready, toxsam
+from sobits_sim_worlds import importers
 from sobits_sim_worlds.worldgen import layout
 
 STATIC_DELETES = ('PhysicsRigidBodyAPI', 'PhysicsMassAPI', 'PhysxRigidBodyAPI')
@@ -32,11 +32,8 @@ def prim_name(name):
 
 def model_usd(uri, models_dir):
     """Absolute path of the USD a layout uri places."""
-    if primitive.is_primitive(uri):  # <asset root>/primitive/, the root holding usd/models
-        return str(primitive.ensure(uri, 'isaac', os.path.dirname(os.path.dirname(os.path.abspath(models_dir)))))
-    for importer, match in ((simready, simready.is_simready), (toxsam, toxsam.is_toxsam)):
-        if match(uri):
-            return str(importer.ensure(uri, 'isaac', os.path.dirname(os.path.abspath(models_dir))))
+    if importers.on_demand(uri):  # built into the asset root that holds usd/models
+        return str(importers.ensure(uri, 'isaac', os.path.dirname(os.path.dirname(os.path.abspath(models_dir)))))
     from sobits_sim_worlds.worldgen.compose import model_name
     m = model_name(uri)  # model:// or a Fuel URL (exported as fuel_<name>)
     if m is None:

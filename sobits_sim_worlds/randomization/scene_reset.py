@@ -28,7 +28,6 @@ class SceneResetter:
     def __init__(self, node, sim, scene, asset_root=None, callback_group=None, max_placement_tries=100,
                  client=None):
         self.scene = scene
-        self.sim = sim
         self.client = client or SceneClient(node, sim, asset_root=asset_root, callback_group=callback_group)
         self._logger = node.get_logger()
         self._uris = scene.uris()

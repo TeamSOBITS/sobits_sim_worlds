@@ -60,7 +60,7 @@ def world(fmt, lay, closed=False, root=None, xacro_args=None, out=None, sdf_expo
 
 def model_name(uri):
     """Name of the exported model (<fmt>/models/<name>/) a layout uri places: model://<name>, or fuel_<name> for a
-    Fuel URL (fuel.model_name); None for simready:// and toxsam:// (built on demand)."""
+    Fuel URL (fuel.model_name); None for on-demand uris (importers)."""
     if uri.startswith('model://'):
         return uri[len('model://'):].strip('/').split('/')[0]
     if fuel.is_fuel(uri):
@@ -69,8 +69,8 @@ def model_name(uri):
 
 
 def model_uris(lays):
-    """Names of the exported models the layouts place (model:// and Fuel; simready:// and toxsam:// are built on
-    demand)."""
+    """Names of the exported models the layouts place (model:// and Fuel; on-demand uris are built on first
+    use)."""
     return sorted({n for lay in lays for n in (model_name(m['uri']) for m in lay.models) if n})
 
 
