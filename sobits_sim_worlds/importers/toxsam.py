@@ -17,8 +17,6 @@ Building needs numpy, scipy, trimesh, coacd (and mujoco for the check), so ensur
 $SOBITS_TOXSAM_PYTHON (default ~/venvs/simready/bin/python, else this Python) with $SDF2USD_BIN / $SDF2MJCF_BIN /
 $USD_PATH from the environment. A model is rebuilt when its recipe in config/toxsam_assets.yaml or BUILDER changes.
 """
-from pathlib import Path
-
 from sobits_sim_worlds.importers.cache import PKG, SIMS, Importer  # noqa: F401  (SIMS: re-exported)
 
 SCHEME = 'toxsam://'

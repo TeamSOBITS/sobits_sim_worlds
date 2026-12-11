@@ -151,7 +151,9 @@ def read_object(xml_path):
         raise RuntimeError('%s: expected one visual geom and collision parts sharing one contact' % xml_path)
     model = mujoco.MjModel.from_xml_path(str(xml_path))
     b = int(np.argmax(model.body_mass))
-    num = lambda v: [float(x) for x in v.split()]
+
+    def num(v):
+        return [float(x) for x in v.split()]
     c = dict(contacts.pop())
     return dict(visual=base / visual.get('file'), texture=base / texture.get('file'), parts=parts,
                 scale=num(visual.get('scale', '1 1 1')), condim=int(c['condim']), friction=num(c['friction']),
@@ -230,11 +232,13 @@ def object_sdf(name, e, n_parts):
         f'      </collision>\n' for k in range(n_parts))
     return (f'<?xml version="1.0"?>\n<!-- real2sim://{name} (importers/real2sim_build.py) -->\n'
             f'<sdf version="1.9">\n  <model name="{name}">\n    <link name="body">\n'
-            f'      <inertial>\n        <pose>{_f(e["inertial_pos"])} {_f(quat_rpy(e["inertial_quat"]))}</pose>\n'
+            f'      <inertial>\n'
+            f'        <pose>{_f(e["inertial_pos"])} {_f(quat_rpy(e["inertial_quat"]))}</pose>\n'
             f'        <mass>{e["mass"]:.9g}</mass>\n'
             f'        <inertia><ixx>{i[0]:.9g}</ixx><ixy>0</ixy><ixz>0</ixz><iyy>{i[1]:.9g}</iyy><iyz>0</iyz>'
             f'<izz>{i[2]:.9g}</izz></inertia>\n      </inertial>\n'
-            f'      <visual name="visual">\n        <geometry><mesh><uri>meshes/{name}_vis.obj</uri></mesh></geometry>\n'
+            f'      <visual name="visual">\n'
+            f'        <geometry><mesh><uri>meshes/{name}_vis.obj</uri></mesh></geometry>\n'
             f'      </visual>\n{coll}    </link>\n  </model>\n</sdf>\n')
 
 
@@ -396,7 +400,8 @@ def room_usda(name, quads):
                   '                uniform token info:id = "UsdPreviewSurface"\n'
                   '                color3f inputs:diffuseColor = (0, 0, 0)\n'
                   f'                color3f inputs:emissiveColor.connect = </{name}/Looks/{q}/tex.outputs:rgb>\n'
-                  '                float inputs:roughness = 1\n                color3f inputs:specularColor = (0, 0, 0)\n'
+                  '                float inputs:roughness = 1\n'
+                  '                color3f inputs:specularColor = (0, 0, 0)\n'
                   '                int inputs:useSpecularWorkflow = 1\n                token outputs:surface\n'
                   '            }\n'
                   f'            def Shader "tex"\n            {{\n'
@@ -416,7 +421,8 @@ def room_usda(name, quads):
 
 
 def room_sdf(name, quads):
-    vis = ''.join(f'      <visual name="{q}">\n        <geometry><mesh><uri>meshes/{q}.obj</uri></mesh></geometry>\n'
+    vis = ''.join(f'      <visual name="{q}">\n'
+                  f'        <geometry><mesh><uri>meshes/{q}.obj</uri></mesh></geometry>\n'
                   f'        <cast_shadows>false</cast_shadows>\n      </visual>\n' for q, *_ in quads if q != 'ceiling')
     return (f'<?xml version="1.0"?>\n<!-- real2sim://{name} (importers/real2sim_build.py): visual only -->\n'
             f'<sdf version="1.9">\n  <model name="{name}">\n    <static>true</static>\n    <link name="link">\n'
