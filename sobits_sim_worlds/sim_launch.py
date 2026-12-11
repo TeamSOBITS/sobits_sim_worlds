@@ -14,8 +14,8 @@ and its launch files are one call each:
   sim_minimal.launch.py             sim_minimal(robot)        simulator:=<sim> includes the one below
   include/gz_minimal.launch.py      gz_minimal(robot)         world.launch.py + robot.launch.py
   include/isaac_minimal.launch.py   isaac_minimal(robot, graphs_off[, robot_usd])
-  include/mujoco_minimal.launch.py  mujoco_minimal(robot)     mujoco_scene.py + robot.launch.py
-                                                              [+ mujoco_sim_server.py]
+  include/mujoco_minimal.launch.py  mujoco_minimal(robot)     sim_world.launch.py (mujoco_sim_server) +
+                                                              robot.launch.py (spawns the robot: mujoco_robot)
   real_minimal.launch.py            real_minimal(robot)       robot.launch.py simulator:=none
 
 where robot = sibling(__file__, 'robot_arguments.py').
@@ -35,9 +35,8 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
-from sobits_sim_worlds.mujoco import entities as _mujoco_entities
-from sobits_sim_worlds.mujoco import plugins as _mujoco_plugins
-from sobits_sim_worlds.mujoco import scene as _mujoco_scene
+import yaml
+
 from sobits_sim_worlds.launch_utils import is_true  # noqa: F401  (bringups use sim_launch.is_true)
 from sobits_sim_worlds.assets import layout
 from sobits_sim_worlds.worldgen import compose
@@ -130,11 +129,8 @@ def common_arguments(sim, robot):
             *[DeclareLaunchArgument(name, default_value=default, description=f'Spawn {axis}')
               for name, default, axis in zip(POSE_ARGS, defaults, ('x [m]', 'y [m]', 'z [m]', 'yaw [rad]'))],
         ]
-    if sim in ('gz', 'mujoco'):
-        args.append(DeclareLaunchArgument(
-            'headless', default_value='false',
-            description='No GUI (gz: headless rendering, mujoco: no Simulate window)'))
     if sim == 'gz':
+        args.append(DeclareLaunchArgument('headless', default_value='false', description='No GUI'))
         args.append(DeclareLaunchArgument(
             'paused', default_value='false',
             description='Pause the simulation once gzserver answers (simulation_interfaces; '
@@ -150,16 +146,6 @@ def common_arguments(sim, robot):
             'asset_root', default_value='',
             description='Directory holding usd/ and mjcf/. Empty = $SOBITS_SIM_ASSET_ROOT, else the '
                         'sobits_sim_worlds source export/ directory'))
-    if sim == 'mujoco':
-        args += [
-            DeclareLaunchArgument('scene_objects', default_value='',
-                                  description='Pool objects compiled into the scene, "ENTITY=MODEL ..." (MODEL from '
-                                              '<asset_root>/mjcf/models): parked until spawned (ADR 0002)'),
-            DeclareLaunchArgument('sim_server', default_value='false',
-                                  description='true: run mujoco_sim_server.py, simulation_interfaces (spawn / '
-                                              'delete / move / reset) for the scene\'s free bodies and pool objects; '
-                                              'yubi: the same with the YUBI eval extras (--yubi)'),
-        ]
     if sim == 'isaac':
         args += [
             DeclareLaunchArgument('robot_usd', default_value='',
@@ -563,36 +549,56 @@ def isaac_minimal(robot, graphs_off, robot_usd=None):
 # ---------------------------------------------------------------- MuJoCo
 
 def mujoco_minimal(robot):
-    """MuJoCo: the world_model MJCF and the robot MJCF (plus the scene_objects pool) merged at the spawn pose into
-    scene_<namespace>.xml next to the world, run by robot.launch.py's mujoco_ros2_control. With free bodies in the
-    scene or sim_server:=true, the robot's plugins YAML gets a free_joints publisher for them
-    (scene_<namespace>_plugins.yaml); sim_server:=true (or yubi, with --yubi) also runs mujoco_sim_server.py."""
+    """MuJoCo, world first and robot later: sim_world.launch.py runs mujoco_sim_server on the world MJCF
+    (simulation_interfaces under /mujoco_sim_server, /clock), and robot.launch.py spawns <asset_root>/mjcf/robots/
+    <robot_name> into it (mujoco_robot) with ros2_control through MujocoRemoteSystem."""
     def setup(context):
         root = asset_root(context, 'mjcf')
-        world_path, robot_xml = world_asset(context, root, 'mjcf'), robot_asset(context, root, 'mjcf')
-        require_files(world_path, robot_xml, what='MuJoCo asset')
-        ns = namespace(context)
-        objects = _mujoco_scene.parse_objects([arg(context, 'scene_objects')])
-        try:
-            scene = _mujoco_scene.write(world_path, robot_xml, pose(context), name=ns, objects=objects,
-                                        models_dir=os.path.join(root, 'mjcf', 'models'))
-        except (Exception, SystemExit) as e:  # malformed MJCF: report which files, not a bare traceback
-            raise RuntimeError(f'[mujoco_minimal] scene build failed for {world_path} + {robot_xml}: {e}')
-        extra = {'mujoco_model': scene, 'mujoco_headless': arg_bool(context, 'headless')}
-        server_mode = arg(context, 'sim_server').strip().lower()
-        yubi = server_mode == 'yubi'
-        server = yubi or is_true(server_mode)
-        bodies = list(_mujoco_entities.read(scene).entities)
-        if bodies or server:
-            base = (context.launch_configurations.get('mujoco_plugins_config')
-                    or os.path.join(get_package_share_directory(_package(robot)), 'config', 'mujoco_plugins.yaml'))
-            extra['mujoco_plugins_config'] = _mujoco_plugins.write(
-                base, bodies, os.path.splitext(scene)[0] + '_plugins.yaml')
-        actions = [robot_launch(context, robot, 'mujoco', extra=extra), *viewer(context, robot, 'mujoco')]
-        if server:
-            script = os.path.join(get_package_prefix('sobits_sim_worlds'), 'lib', 'sobits_sim_worlds',
-                                  'mujoco_sim_server.py')
-            actions.append(ExecuteProcess(cmd=[script, '--scene', scene, '--ns', ns, *(['--yubi'] if yubi else [])],
-                                          output='screen'))
-        return actions
+        robot_xml = robot_asset(context, root, 'mjcf')
+        require_files(robot_xml, what='MuJoCo robot')
+        return [
+            include('sobits_sim_worlds', 'sim_world.launch.py', {
+                'simulator': 'mujoco',
+                'world': arg(context, 'world_model'),
+                'world_closed': arg(context, 'world_closed'),
+                'world_task': arg(context, 'world_task'),
+                'asset_root': root,
+            }),
+            robot_launch(context, robot, 'mujoco', extra={'mujoco_robot': robot_xml}),
+            *viewer(context, robot, 'mujoco'),
+        ]
     return _launch('mujoco', robot, setup)
+
+
+def mujoco_robot(robot_name, robot_xml, pose, plugins_yaml, cameras_on, frame_prefix, depth_topic, timeout='60'):
+    """Node spawning robot_xml as robot_name into the running mujoco_sim_server (sim_entity.py; deleted again on
+    exit), for a robot.launch.py with simulator:=mujoco. The cameras and lidars of plugins_yaml (the robot's
+    mujoco_plugins.yaml: mujoco_plugins.<cameras|lidars>.<sensor>.<key>) are set on the server first as
+    mujoco_plugins.<cameras|lidars>.<robot_name>/<sensor>.<key>: frames get frame_prefix, relative topics go under
+    /<robot_name>/, depth_topic(raw) names the float depth topic, cameras_on {camera: bool} streams or polls.
+    pose = (x, y, z, yaw) strings. The server publishes every lidar of the robot (enable_lidar has no effect)."""
+    with open(plugins_yaml) as f:
+        plugins = yaml.safe_load(f)['/**']['ros__parameters']['mujoco_plugins']
+    params = []
+    for label in ('cameras', 'lidars'):
+        for sensor, cfg in (plugins.get(label) or {}).items():
+            if not isinstance(cfg, dict):
+                continue  # type, camera_publish_rate: the server's own
+            cfg = dict(cfg)
+            if label == 'cameras':
+                cfg['policy'] = 'streaming' if cameras_on.get(sensor, True) else 'polled'
+            cfg['frame_name'] = frame_prefix + cfg['frame_name']
+            if 'depth_topic' in cfg:
+                cfg['depth_topic'] = depth_topic(cfg['depth_topic'])
+            for key, value in cfg.items():
+                if key.endswith('topic') and not str(value).startswith('/'):
+                    value = f'/{robot_name}/{value}'
+                params += ['--param', f'mujoco_plugins.{label}.{robot_name}/{sensor}.{key}:={value}']
+    return Node(
+        package='sobits_sim_worlds',
+        executable='sim_entity.py',
+        name=f'sim_entity_{robot_name}',
+        output='screen',
+        arguments=['--sim', 'mujoco', '--name', robot_name, '--uri', robot_xml, '--pose', *pose,
+                   '--namespace', f'/{robot_name}', '--timeout', timeout, *params],
+    )
