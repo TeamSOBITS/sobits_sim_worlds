@@ -215,7 +215,7 @@ Module and sensor flags follow the same naming on every robot: `enable_mobile_ba
 
 ### Launch a Random World
 
-Using [random_world.launch.py](launch/random_world.launch.py), you can launch a world with objects and people placed at random on its fixed furniture. The objects come from [config/object_catalog.yaml](config/object_catalog.yaml), stand on the furniture surfaces of [config/model_surfaces.yaml](config/model_surfaces.yaml), and are free bodies (they can be pushed and picked up; only furniture is static). Where they go is the `random:` block of a task (see [Place Random Objects](#place-random-objects)); the launch draws it once, writes the objects as a task and starts Gazebo with `world.launch.py world:=<base_world> task:=<that task>`.
+Using [random_world.launch.py](launch/random_world.launch.py), you can launch a world with objects and people placed at random on its fixed furniture. The objects come from [config/object_catalog.yaml](config/object_catalog.yaml), stand on the furniture surfaces of [config/model_surfaces.yaml](config/model_surfaces.yaml), and are free bodies (they can be pushed and picked up; only furniture is static). Where they go is the `random:` block of a task (see [Place Random Objects](#place-random-objects)); the launch draws it once, writes the objects as a task and starts the world with it, in Gazebo (`world.launch.py world:=<base_world> task:=<that task>`), MuJoCo or Isaac Sim (`sim_world.launch.py simulator:=<simulator> world:=<base_world> world_task:=<that task>`).
 
 ```sh
 $ ros2 launch sobits_sim_worlds random_world.launch.py
@@ -225,15 +225,18 @@ The main arguments are as follows.
 
 | Argument | Description |
 | --- | --- |
+| `simulator` | `gz` (default), `mujoco` (mujoco_sim_server) or `isaac` (the Isaac Sim runner, started on the host first) |
 | `base_world` | World layout to add objects to (a name of `config/worlds`); default: the task's world, else `rcjo2025_arena` |
 | `task` | Task whose `random:` block places the objects (a name, `<package>/<task>` or a path); default: `<base_world>_random` when it exists, else every surface of the world's furniture |
 | `seed` | Random seed (the same seed gives the same objects, at launch and at every reset); empty = the task's |
 | `object_count` | Number of objects to place randomly, at launch and at every reset; empty = the task's `count` |
-| `human_count` | Number of human models to spawn |
-| `human_model` | Human model name, e.g. `person_standing` |
+| `human_count` | Number of people on free floor: gz_human_sim in Gazebo; static models of the launch task in MuJoCo and Isaac Sim (not when attaching there) |
+| `human_model` | Gazebo: gz_human_sim preset (default `person_standing`); MuJoCo / Isaac Sim: an exported model (default `owada_standing`) |
 | `save_task` | Keep the objects drawn at launch as a task |
-| `launch_gazebo` | `false`: start only the world reset node, against a running Gazebo |
-| `spawn_on_start` | With `launch_gazebo:=false`: reset once at startup, so the random objects are there |
+| `launch_simulator` | `false`: start only the world reset node, against a running simulator (`simulator`) |
+| `spawn_on_start` | With `launch_simulator:=false`: reset once at startup, so the random objects are there |
+| `headless` | Gazebo: no GUI |
+| `asset_root` | MuJoCo / Isaac Sim: directory holding `mjcf/` and `usd/` (empty: `export/`) |
 | `output_task_name` | Name of the saved task: `config/tasks/<name>.yaml` |
 
 Example:
@@ -297,7 +300,7 @@ Isaac Sim and MuJoCo). For a follow-type task, spawn a person you can drive with
 `random_world.launch.py` starts the world reset node, `world_reset_node.py`
 ([randomization/world_reset_node.py](sobits_sim_worlds/randomization/world_reset_node.py)), for the random task. It
 serves `/world_reset_node/reset_simulation` (`simulation_interfaces/srv/ResetSimulation`), so the random layout can
-change without restarting Gazebo or the robot:
+change without restarting the simulator or the robot:
 
 | `scope` | What the reset node does |
 | --- | --- |
@@ -325,10 +328,10 @@ The same node resets any task, in Gazebo, Isaac Sim and MuJoCo: `ros2 run sobits
 sobits_vla_common's `config/world_reset_<robot>.yaml` set them for the VLA stages).
 
 > [!IMPORTANT]
-> `ros2 launch sobit_home_bringup gz_minimal.launch.py` and `ros2 launch sobits_sim_worlds random_world.launch.py` both start Gazebo, so do not use them on the same simulation at the same time.
+> `ros2 launch sobit_home_bringup gz_minimal.launch.py` and `ros2 launch sobits_sim_worlds random_world.launch.py` both start Gazebo (likewise `sim_world.launch.py` and `random_world.launch.py simulator:=mujoco` both start mujoco_sim_server), so do not use them on the same simulation at the same time.
 
 > [!NOTE]
-> The robot bringups load their world through `world.launch.py`, whose `gzserver` already serves the simulation_interfaces services the reset node uses; there, `random_world.launch.py launch_gazebo:=false spawn_on_start:=true` adds only the reset node (and its random objects) to the running Gazebo.
+> The robot bringups load their world through `world.launch.py`, whose `gzserver` already serves the simulation_interfaces services the reset node uses; there, `random_world.launch.py launch_simulator:=false spawn_on_start:=true` adds only the reset node (and its random objects) to the running Gazebo; with `simulator:=mujoco` or `isaac`, to a running MuJoCo or Isaac Sim world.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 

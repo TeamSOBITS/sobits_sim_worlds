@@ -211,7 +211,7 @@ SOBITSのロボット（sobit_home，sobit_light，sobit_pro）の`sim_minimal`�
 
 ### ランダムWorldを起動
 
-[random_world.launch.py](launch/random_world.launch.py)を用いることで，固定家具の上に物体と人をランダム配置したWorldを起動できる．物体は[config/object_catalog.yaml](config/object_catalog.yaml)から選ばれ，[config/model_surfaces.yaml](config/model_surfaces.yaml)の家具面に置かれる．物体は動的（押せる・把持できる）で，静的なのは家具のみ．置き場所はタスクの`random:`ブロックで決まる（[ランダム物体を置く](#ランダム物体を置く)を参照）．launchはこれを一度引き，物体をタスクとして書き出し，`world.launch.py world:=<base_world> task:=<そのタスク>`でGazeboを起動する．
+[random_world.launch.py](launch/random_world.launch.py)を用いることで，固定家具の上に物体と人をランダム配置したWorldを起動できる．物体は[config/object_catalog.yaml](config/object_catalog.yaml)から選ばれ，[config/model_surfaces.yaml](config/model_surfaces.yaml)の家具面に置かれる．物体は動的（押せる・把持できる）で，静的なのは家具のみ．置き場所はタスクの`random:`ブロックで決まる（[ランダム物体を置く](#ランダム物体を置く)を参照）．launchはこれを一度引き，物体をタスクとして書き出し，そのタスクでワールドを起動する：Gazeboは`world.launch.py world:=<base_world> task:=<そのタスク>`，MuJoCoとIsaac Simは`sim_world.launch.py simulator:=<simulator> world:=<base_world> world_task:=<そのタスク>`．
 
 ```sh
 $ ros2 launch sobits_sim_worlds random_world.launch.py
@@ -221,15 +221,18 @@ $ ros2 launch sobits_sim_worlds random_world.launch.py
 
 | Argument | Description |
 | --- | --- |
+| `simulator` | `gz`（既定），`mujoco`（mujoco_sim_server），`isaac`（ホストで先に起動したIsaac Simランナー） |
 | `base_world` | 物体を追加するワールドレイアウト（`config/worlds`の名前）．既定はタスクのワールド，なければ`rcjo2025_arena` |
 | `task` | 物体を置く`random:`ブロックを持つタスク（名前，`<package>/<task>`，またはパス）．既定は`<base_world>_random`（あれば），なければワールドの全家具面 |
 | `seed` | ランダムシード（同じシードなら同じ物体．起動時と毎回のリセットで有効）．空ならタスクのもの |
 | `object_count` | ランダム配置する物体数（起動時と毎回のリセットで有効）．空ならタスクの`count` |
-| `human_count` | 生成する人モデル数 |
-| `human_model` | `person_standing` などの人モデル名 |
+| `human_count` | 空いた床に置く人の数．Gazeboはgz_human_sim，MuJoCoとIsaac Simは起動タスクの静的モデル（起動中のシミュレータに接続するときは置かない） |
+| `human_model` | Gazebo：gz_human_simのプリセット（既定`person_standing`）．MuJoCo / Isaac Sim：エクスポート済みモデル（既定`owada_standing`） |
 | `save_task` | 起動時に引いた物体をタスクとして保存するかどうか |
-| `launch_gazebo` | `false`なら起動中のGazeboに対してワールドリセットノードだけを起動する |
-| `spawn_on_start` | `launch_gazebo:=false`のとき，起動時に一度リセットしてランダム物体を置く |
+| `launch_simulator` | `false`なら起動中のシミュレータ（`simulator`）に対してワールドリセットノードだけを起動する |
+| `spawn_on_start` | `launch_simulator:=false`のとき，起動時に一度リセットしてランダム物体を置く |
+| `headless` | Gazebo：GUIなし |
+| `asset_root` | MuJoCo / Isaac Sim：`mjcf/`と`usd/`を含むディレクトリ（空なら`export/`） |
 | `output_task_name` | 保存するタスク名：`config/tasks/<name>.yaml` |
 
 例:
@@ -291,7 +294,7 @@ $ ros2 launch sobits_sim_worlds world.launch.py world:=rcjo2025_arena task:=gpsr
 `random_world.launch.py`は，ランダムタスクのワールドリセットノード`world_reset_node.py`
 （[randomization/world_reset_node.py](sobits_sim_worlds/randomization/world_reset_node.py)）を起動する．
 このノードは`/world_reset_node/reset_simulation`（`simulation_interfaces/srv/ResetSimulation`）を提供し，
-Gazeboやロボットを再起動せずにランダムレイアウトを変えられる：
+シミュレータやロボットを再起動せずにランダムレイアウトを変えられる：
 
 | `scope` | リセットノードの動作 |
 | --- | --- |
@@ -319,10 +322,10 @@ $ ros2 service call /world_reset_node/reset_simulation simulation_interfaces/srv
 設定する）である．
 
 > [!IMPORTANT]
-> `ros2 launch sobit_home_bringup gz_minimal.launch.py`と`ros2 launch sobits_sim_worlds random_world.launch.py`は，どちらもGazeboを起動するため，同じシミュレーションに対して同時に使わないこと．
+> `ros2 launch sobit_home_bringup gz_minimal.launch.py`と`ros2 launch sobits_sim_worlds random_world.launch.py`は，どちらもGazeboを起動するため（`sim_world.launch.py`と`random_world.launch.py simulator:=mujoco`も，どちらもmujoco_sim_serverを起動する），同じシミュレーションに対して同時に使わないこと．
 
 > [!NOTE]
-> ロボットのbringupは`world.launch.py`経由でワールドを読み込み，その`gzserver`がリセットノードの使うsimulation_interfacesのサービスを既に提供している．そこでは`random_world.launch.py launch_gazebo:=false spawn_on_start:=true`で，起動中のGazeboにリセットノード（とそのランダム物体）だけを追加できる．
+> ロボットのbringupは`world.launch.py`経由でワールドを読み込み，その`gzserver`がリセットノードの使うsimulation_interfacesのサービスを既に提供している．そこでは`random_world.launch.py launch_simulator:=false spawn_on_start:=true`で，起動中のGazeboにリセットノード（とそのランダム物体）だけを追加できる．`simulator:=mujoco`または`isaac`なら，起動中のMuJoCoまたはIsaac Simのワールドに追加する．
 
 <p align="right">(<a href="#readme-top">上に戻る</a>)</p>
 

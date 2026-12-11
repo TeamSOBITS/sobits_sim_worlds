@@ -1,12 +1,14 @@
-"""Gazebo with random objects on the furniture of a world: the random: block of a task (config/tasks, ADR 0003;
-worldgen.placement) is drawn once, written as a concrete task (objects with on_surface) and Gazebo starts through
-world.launch.py world:=<base_world> task:=<that task>. The world reset node (world_reset_node.py) then serves
-/world_reset_node/reset_simulation (simulation_interfaces/srv/ResetSimulation) for the random task: SCOPE_STATE (2)
-draws the random objects anew on the furniture where Gazebo has it, SCOPE_SPAWNED (4) removes them. object_count /
-seed are written into the task the node resets (a temporary copy of the random task), so they hold for every reset.
-With launch_gazebo:=false the node attaches to a running Gazebo instead.
+"""A world with random objects on its furniture, in Gazebo, MuJoCo or Isaac Sim: the random: block of a task
+(config/tasks, ADR 0003; worldgen.placement) is drawn once, written as a concrete task (objects with on_surface) and
+the world starts with it: Gazebo through world.launch.py world:=<base_world> task:=<that task>, MuJoCo / Isaac Sim
+through sim_world.launch.py simulator:=<simulator> world:=<base_world> world_task:=<that task>. The world reset node
+(world_reset_node.py, world_reset.backend = simulator) then serves /world_reset_node/reset_simulation
+(simulation_interfaces/srv/ResetSimulation) for the random task: SCOPE_STATE (2) draws the random objects anew on the
+furniture, SCOPE_SPAWNED (4) removes them. object_count / seed are written into the task the node resets (a
+temporary copy of the random task), so they hold for every reset. With launch_simulator:=false the node attaches to a
+running simulator instead. People: gz_human_sim in Gazebo; static person models of the launch task in MuJoCo / Isaac.
 
-  ros2 launch sobits_sim_worlds random_world.launch.py base_world:=rcjo2025_arena object_count:=8
+  ros2 launch sobits_sim_worlds random_world.launch.py base_world:=rcjo2025_arena object_count:=8 [simulator:=mujoco]
   ros2 service call /world_reset_node/reset_simulation simulation_interfaces/srv/ResetSimulation "{scope: 2}"
 """
 from launch import LaunchDescription
@@ -26,29 +28,35 @@ import yaml
 
 from sobits_sim_worlds.scene import spec
 from sobits_sim_worlds.worldgen import placement
+from sobits_sim_worlds.worldgen.gpsr import PERSON_MODEL
 from sobits_sim_worlds.worldgen.humans import generate_human_spawn_poses
 from sobits_sim_worlds.launch_utils import (GENERATED_PREFIX, build_gz_resource_path, cleanup_on_shutdown, gz_world_file,
                                             gz_world_name, is_true)
 
 DEFAULT_WORLD = 'rcjo2025_arena'
+SIMULATORS = ('gz', 'mujoco', 'isaac')
+GZ_HUMAN_MODEL = 'person_standing'  # gz_human_sim preset
 
 
 def generate_launch_description():
     return LaunchDescription([
+        DeclareLaunchArgument('simulator', default_value='gz', description=' | '.join(SIMULATORS)),
         DeclareLaunchArgument(
-            'launch_gazebo', default_value='true',
-            description='If false, attach the world reset node to an already running Gazebo (its random objects '
+            'launch_simulator', default_value='true',
+            description='If false, attach the world reset node to an already running simulator (its random objects '
                         'are drawn by the first reset).'),
         DeclareLaunchArgument(
             'spawn_on_start', default_value='false',
             description='If true, call /world_reset_node/reset_simulation once at startup (scope 2) when attaching '
-                        'to an existing Gazebo, so the random objects are there without a first service call.'),
+                        'to a running simulator, so the random objects are there without a first service call.'),
         DeclareLaunchArgument('headless', default_value='false',
-                              description='Gazebo server only, no GUI (world.launch.py headless).'),
+                              description='gz: server only, no GUI (world.launch.py headless).'),
+        DeclareLaunchArgument('asset_root', default_value='',
+                              description='mujoco / isaac: directory holding mjcf/ and usd/ (empty: export/).'),
         DeclareLaunchArgument(
             'base_world', default_value='',
             description='World layout to add objects to (a name of config/worlds, or a layout file); default: the '
-                        f'world of task, else {DEFAULT_WORLD}. With launch_gazebo:=false: the world that is running.'),
+                        f'world of task, else {DEFAULT_WORLD}. With launch_simulator:=false: the world that is running.'),
         DeclareLaunchArgument(
             'task', default_value='',
             description='Task whose random: block places the objects (config/tasks/<task>.yaml, '
@@ -61,9 +69,11 @@ def generate_launch_description():
                               description="Number of random objects (config/object_catalog.yaml), at launch and at "
                                           "every reset; empty = the task's count (15 by default)."),
         DeclareLaunchArgument('human_count', default_value='0',
-                              description='Number of humans to spawn using gz_human_sim.'),
-        DeclareLaunchArgument('human_model', default_value='person_standing',
-                              description='Human model preset passed to gz_human_sim.'),
+                              description='Number of people on free floor: gz_human_sim in Gazebo, static models '
+                                          'of the launch task in MuJoCo / Isaac Sim (not when attaching there).'),
+        DeclareLaunchArgument('human_model', default_value='',
+                              description=f'gz: gz_human_sim preset (empty: {GZ_HUMAN_MODEL}); mujoco / isaac: an '
+                                          f'exported model name or uri (empty: {PERSON_MODEL}).'),
         DeclareLaunchArgument(
             'save_task', default_value='false',
             description='If true, keep the objects drawn at launch as the task config/tasks/<output_task_name>.yaml '
@@ -119,10 +129,16 @@ def _launch_setup(context, *args, **kwargs):
 
     package_share = get_package_share_directory('sobits_sim_worlds')
     models_package_root = os.path.join(package_share, 'models')
-    launch_gazebo = is_true(arg('launch_gazebo'))
+    simulator = arg('simulator')
+    if simulator not in SIMULATORS:
+        raise RuntimeError(f"simulator '{simulator}': " + ' | '.join(SIMULATORS))
+    gz = simulator == 'gz'
+    launch_sim = is_true(arg('launch_simulator'))
     task = arg('task')
     seed, object_count = arg('seed'), arg('object_count')
-    human_count, human_model = int(arg('human_count')), arg('human_model')
+    human_count, human_model = int(arg('human_count')), arg('human_model') or (GZ_HUMAN_MODEL if gz else PERSON_MODEL)
+    if not gz and '://' not in human_model:
+        human_model = 'model://' + human_model
     save_task, output_task_name = is_true(arg('save_task')), arg('output_task_name')
     log = launch.logging.get_logger('launch')
 
@@ -137,7 +153,23 @@ def _launch_setup(context, *args, **kwargs):
     os.close(fd)
     temp_paths.append(reset_task)
     Path(reset_task).write_text(_reset_task_text(scene, base_world, object_count, seed))
-    if launch_gazebo:
+
+    # the composed base world (furniture): the world name, and the floor the humans are placed on
+    world_reference_path = gz_world_file(base_world)
+    temp_paths.append(world_reference_path)
+    world_name = gz_world_name(world_reference_path)
+    human_spawn_poses = generate_human_spawn_poses(world_reference_path, models_package_root, human_count, seed)
+    people = []  # MuJoCo / Isaac Sim: static person models of the launch task
+    if not gz and human_spawn_poses:
+        if launch_sim:
+            people = [{'name': 'human_%d' % i, 'uri': human_model, 'static': True,
+                       'pose': {'x': x, 'y': y, 'z': z, 'yaw': yaw}}
+                      for i, (x, y, z, yaw) in enumerate(human_spawn_poses, start=1)]
+        else:
+            log.warning(f'human_count is ignored when attaching to {simulator}: people come with the launch task.')
+        human_spawn_poses = []
+
+    if launch_sim:
         models = scene.random_models(count=int(object_count) if object_count else None,
                                      seed=int(seed) if seed else None)
         if save_task:
@@ -147,35 +179,42 @@ def _launch_setup(context, *args, **kwargs):
             if out.exists():
                 raise RuntimeError(f'output_task_name {output_task_name!r} is already a task ({out}).')
             task_file = str(out)
-        else:
+        elif gz:
             fd, task_file = tempfile.mkstemp(prefix='%srandom_task_%s_' % (GENERATED_PREFIX, Path(base_world).stem),
                                              suffix='.yaml')
             os.close(fd)
             temp_paths.append(task_file)
+        else:
+            # one name per world: MuJoCo / Isaac Sim compose <world>__<task> beside the export, rewritten per launch
+            task_file = os.path.join(tempfile.gettempdir(), '%srandom_task_%s.yaml'
+                                     % (GENERATED_PREFIX, Path(base_world).stem))
+            temp_paths.append(task_file)
         Path(task_file).write_text(placement.task_text(
-            scene.world_name() if scene.path.is_file() else base_world, scene.raw_models() + models,
+            scene.world_name() if scene.path.is_file() else base_world, scene.raw_models() + models + people,
             'Generated by random_world.launch.py from %s%s.' % (source, ', seed %s' % seed if seed else '')))
     elif save_task:
-        log.warning('save_task is ignored when launch_gazebo:=false.')
+        log.warning('save_task is ignored when launch_simulator:=false.')
 
-    # the composed base world (furniture): the world name, and the floor the humans are placed on
-    world_reference_path = gz_world_file(base_world)
-    temp_paths.append(world_reference_path)
-    world_name = gz_world_name(world_reference_path)
-    human_spawn_poses = generate_human_spawn_poses(world_reference_path, models_package_root, human_count, seed)
-
-    if launch_gazebo:
+    if launch_sim and gz:
         # world.launch.py composes the base world with the generated task's objects, sets GZ_SIM_RESOURCE_PATH and
         # runs gzserver (simulation_interfaces under /gzserver). paused: the world starts paused, as before.
         actions = [_include('sobits_sim_worlds', 'world.launch.py',
                             {'world': base_world, 'task': os.path.abspath(task_file), 'paused': 'true',
                              'headless': arg('headless')})]
-    else:
+    elif launch_sim:
+        # mujoco_sim_server (services under /mujoco_sim_server) or the Isaac Sim runner, on the world composed with
+        # the task: its objects are free bodies the reset node finds by name
+        actions = [_include('sobits_sim_worlds', 'sim_world.launch.py',
+                            {'simulator': simulator, 'world': base_world, 'world_task': os.path.abspath(task_file),
+                             'asset_root': arg('asset_root'), 'headless': 'true'})]
+    elif gz:
         # Gazebo is already running (a robot bringup's gzserver): the node talks to it over /gzserver.
         actions = [SetEnvironmentVariable(name='GZ_SIM_RESOURCE_PATH', value=build_gz_resource_path(package_share))]
+    else:
+        actions = []
 
-    # The objects Gazebo starts with are named <prefix>_<model>_<n>: the node's first reset finds them (SceneResetter)
-    # and removes those it does not draw again.
+    # The objects the world starts with are named <prefix>_<model>_<n>: the node's first reset finds them
+    # (SceneResetter) and removes those it does not draw again.
     actions.append(Node(
         package='sobits_sim_worlds',
         executable='world_reset_node.py',
@@ -183,12 +222,12 @@ def _launch_setup(context, *args, **kwargs):
         output='screen',
         parameters=[{
             'world_reset.task': reset_task,
-            'world_reset.backend': 'gz',
+            'world_reset.backend': simulator,
             'world_reset.settle_s': 0.0,
             'use_sim_time': True,
         }],
     ))
-    if not launch_gazebo and is_true(arg('spawn_on_start')):
+    if not launch_sim and is_true(arg('spawn_on_start')):
         actions.append(ExecuteProcess(
             cmd=['ros2', 'service', 'call', '/world_reset_node/reset_simulation',
                  'simulation_interfaces/srv/ResetSimulation', '{scope: 2}'],
@@ -198,5 +237,5 @@ def _launch_setup(context, *args, **kwargs):
         actions.append(_spawn_human(f'human_{index}', f'gz_human_{index}', world_name, human_model, x, y, z, yaw))
 
     log.info(f"Random objects of {source} on {base_world}"
-             + (f': task {task_file}' if task_file else ' (attached to the running Gazebo)'))
+             + (f' in {simulator}: task {task_file}' if task_file else f' (attached to the running {simulator})'))
     return actions + cleanup_on_shutdown(*temp_paths)
