@@ -278,19 +278,12 @@ def test_a_reset_draws_new_random_objects(tmp_path):
     assert client.calls == [('set_pose', n) for n in seeded]  # the same set: only moved, to the same poses
     assert objects('seeded') == seeded
 
-    # MuJoCo: no object can be added to a running scene; a reset re-draws among those compiled into it
+    # MuJoCo (mujoco_sim_server) spawns and deletes like Gazebo: a reset draws from the whole catalogue
     client = FakeClient()
     r = SceneResetter(Node(), 'mujoco', spec.load(f), client=client)
-    assert not r.reset().success  # none compiled in: says how to launch
-    compiled = ['random_ycb_013_apple_1', 'random_ycb_025_mug_1', 'random_ycb_011_banana_1']
-    for n in compiled:
-        client.poses[n] = (None, None)
-    for _ in range(4):
-        client.calls.clear()
-        assert r.reset().success
-        placed = {c[1] for c in client.calls if c[0] in ('spawn', 'set_pose')} - {'robot'}
-        assert placed and placed <= set(compiled)
-        client.poses.update({n: (None, None) for n in compiled})  # MuJoCo parks: the bodies stay in the scene
+    assert r.reset().success
+    drawn = [c for c in client.calls if c[0] == 'spawn']
+    assert len(drawn) == 4
 
 
 def test_a_static_model_is_spawned_static_in_gazebo(tmp_path):

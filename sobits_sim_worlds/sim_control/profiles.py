@@ -7,9 +7,11 @@
           child prim; model://<m> becomes <asset_root>/usd/models/<m>/<m>.usda; remove parks (deleting a physics prim
           while playing breaks ros2_control and sensor views); robots move through /isaac_sim/set_robot_state.
           simready://<asset> (ADR 0004) and toxsam://<name> (ADR 0005) are fetched and converted on first use:
-          Isaac and gz spawn the cached USD / model.sdf; MuJoCo pools the cached MJCF into the scene (mujoco.scene).
-  mujoco  sobits_sim_worlds.mujoco.sim_server at the root; entities are free body names; spawn and delete work only
-          on the scene's pool bodies (mujoco.scene --object; the server parks them in the same slots).
+          Isaac and gz spawn the cached USD / model.sdf, MuJoCo the cached MJCF.
+  mujoco  mujoco_ros2_control's mujoco_sim_server under /mujoco_sim_server (sim_world.launch.py); entities are
+          spawned names and the world's free bodies; model:// and the on-demand uris become an MJCF made spawnable
+          (mujoco.world.spawnable: free joint, own pose removed) under <asset root>/mujoco_spawn; remove deletes
+          (the world's own objects too, until a reset_simulation with SCOPE_SPAWNED).
 """
 import os
 import re
@@ -104,7 +106,12 @@ class SimProfile:
         root = Path(asset_root) if asset_root else default_asset_root()
         importer = on_demand(uri)
         if importer is not None:
-            return uri if self.name == 'mujoco' else str(importer.ensure(uri, self.name, root))
+            path = str(importer.ensure(uri, self.name, root))
+            return self._spawnable(path, uri, root) if self.name == 'mujoco' else path
+        if self.name == 'mujoco' and not is_relative_path(uri):
+            from sobits_sim_worlds.worldgen.compose import model_name as exported_model
+            model = exported_model(uri)  # model:// and Fuel uris: the exported MJCF, as the world composer uses
+            return self._spawnable(str(root / layout.model_file('mjcf', model)), uri, root) if model else uri
         from sobits_sim_worlds.assets import fuel
         if fuel.is_fuel(uri):  # model://fuel_<name> or fuel://: Gazebo spawns Fuel models by URL
             uri = fuel.url(uri)
@@ -114,6 +121,11 @@ class SimProfile:
         if self.name != 'isaac' or model is None:
             return uri
         return str(root / layout.model_file('usd', model))
+
+    @staticmethod
+    def _spawnable(path, uri, root):
+        from sobits_sim_worlds.mujoco import world
+        return world.spawnable(path, uri, str(root / layout.SPAWN))
 
     def moved_body(self, uri, asset_root=None):
         """Rigid child prim moved instead of the model root (Isaac), else None."""
@@ -128,7 +140,8 @@ PROFILES = {
                      native_set_pose=True),
     'isaac': SimProfile('isaac', '', path_names=True, park_on_remove=True, taken_by_failure=False,
                         robot_state_service='/isaac_sim/set_robot_state'),
-    'mujoco': SimProfile('mujoco', '', path_names=False, park_on_remove=False, taken_by_failure=False),
+    'mujoco': SimProfile('mujoco', '/mujoco_sim_server', path_names=False, park_on_remove=False,
+                         taken_by_failure=False),
 }
 
 

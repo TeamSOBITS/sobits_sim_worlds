@@ -252,12 +252,7 @@ class SceneClient:
         if self.profile.park_on_remove:  # objects only: never through the robot state service
             if name not in self._uris and self._spawn_name(name) not in (self.entities() or ()):
                 return True
-            slot = self._parked.get(name, len(self._parked))
-            ok = self._set_state(name, profiles.park_pose(slot) + (0.0, 0.0, 0.0, 1.0), 'set_entity_state',
-                                 missing_ok=True)
-            if ok:
-                self._parked[name] = slot
-            return ok
+            return self._park(name)
         res = self._call(DeleteEntity, 'delete_entity', DeleteEntity.Request(entity=self._path(name)))
         if res is None:
             return False
@@ -269,6 +264,14 @@ class SceneClient:
             return True
         self._log_failure('delete_entity', name, res)
         return False
+
+    def _park(self, name):
+        slot = self._parked.get(name, len(self._parked))
+        ok = self._set_state(name, profiles.park_pose(slot) + (0.0, 0.0, 0.0, 1.0), 'set_entity_state',
+                             missing_ok=True)
+        if ok:
+            self._parked[name] = slot
+        return ok
 
     def set_paused(self, paused):
         """Pause or play the simulation (SetSimulationState)."""

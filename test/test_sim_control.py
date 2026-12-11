@@ -17,7 +17,8 @@ from sobits_sim_worlds.sim_control import profiles  # noqa: E402
 def test_profiles():
     gz, isaac, mj = (profiles.profile(s) for s in ('gz', 'isaac', 'mujoco'))
     assert gz.service('spawn_entity') == '/gzserver/spawn_entity'
-    assert isaac.service('spawn_entity') == mj.service('/spawn_entity') == '/spawn_entity'
+    assert isaac.service('spawn_entity') == '/spawn_entity'
+    assert mj.service('/spawn_entity') == '/mujoco_sim_server/spawn_entity'
     assert profiles.profile('gz', prefix='/sim').service('get_entities') == '/sim/get_entities'
     assert (gz.entity('box'), isaac.entity('box'), isaac.entity('box', 'link')) == ('box', '/box', '/box/link')
     assert isaac.park_on_remove and not gz.park_on_remove and not mj.park_on_remove
@@ -43,6 +44,25 @@ def test_uris(tmp_path):
     usd.write_text('def Xform "cup" {\n  def Xform "link" (\n    prepend apiSchemas = ["PhysicsRigidBodyAPI"]\n  )\n')
     assert isaac.moved_body('model://cup', tmp_path) == 'link'
     assert profiles.profile('gz').moved_body('model://cup', tmp_path) is None
+
+
+def test_mujoco_spawns_a_free_copy_of_the_exported_model(tmp_path):
+    """model:// -> <root>/mujoco_spawn/<m>.xml: a free joint added (static export), asset files absolute; a model
+    with its own joints (articulated furniture) stays anchored."""
+    mj = profiles.profile('mujoco')
+    cup = tmp_path / 'mjcf/models/cup/cup.xml'
+    cup.parent.mkdir(parents=True)
+    cup.write_text('<mujoco><compiler meshdir="assets"/><asset><mesh name="m" file="cup.obj"/></asset><worldbody>'
+                   '<body name="link" pos="0 0 0.1"><geom type="mesh" mesh="m"/></body></worldbody></mujoco>')
+    out = mj.resolve_uri('model://cup', tmp_path)
+    assert out == str(tmp_path / 'mujoco_spawn/cup.xml')
+    text = Path(out).read_text()
+    assert '<freejoint' in text and str(tmp_path / 'mjcf/models/cup/assets/cup.obj') in text
+    door = tmp_path / 'mjcf/models/door/door.xml'
+    door.parent.mkdir(parents=True)
+    door.write_text('<mujoco><worldbody><body name="frame"><body name="leaf"><joint name="hinge"/>'
+                    '<geom type="box" size="0.4 0.02 1"/></body></body></worldbody></mujoco>')
+    assert '<freejoint' not in Path(mj.resolve_uri('model://door', tmp_path)).read_text()
 
 
 # ---------------------------------------------------------------- SceneClient against a fake simulator
@@ -146,11 +166,24 @@ class FakeGzNative:
         return True
 
 
+def asset_root_with(*models):
+    """An asset root with exported MJCF models (mujoco resolves model:// to a spawnable file)."""
+    import tempfile
+    root = Path(tempfile.mkdtemp())
+    for m in models:
+        f = root / 'mjcf/models' / m / (m + '.xml')
+        f.parent.mkdir(parents=True)
+        f.write_text('<mujoco><worldbody><body name="link"><geom type="box" size="0.1 0.1 0.1"/></body>'
+                     '</worldbody></mujoco>')
+    return str(root)
+
+
 def client_for(sim, msgs, monkeypatch):
     from sobits_sim_worlds.sim_control import scene_client
     fake = FakeSim(sim, msgs)
     monkeypatch.setattr(scene_client, 'gz_native', FakeGzNative(fake, msgs))
-    client = scene_client.SceneClient(Node(), sim, asset_root='/nonexistent')
+    root = asset_root_with('trash_box', 'can') if sim == 'mujoco' else '/nonexistent'
+    client = scene_client.SceneClient(Node(), sim, asset_root=root)
     client._call = fake
     client._client = lambda *a: type('C', (), {'wait_for_service': lambda self, timeout_sec: False})()
     return client, fake

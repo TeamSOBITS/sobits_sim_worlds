@@ -93,16 +93,21 @@ def test_profiles_resolve_simready(tmp_path, monkeypatch):
 
     def ensure(uri, sim, root):
         got.append((uri, sim, root))
+        if sim == 'mujoco':  # an exported (static) model
+            (tmp_path / 'mug.xml').write_text('<mujoco><worldbody><body name="link"><geom type="box" size="0.1 0.1 0.1"/></body></worldbody></mujoco>')
+            return tmp_path / 'mug.xml'
         return tmp_path / sim
     monkeypatch.setattr(S, 'ensure', ensure)
     monkeypatch.setattr(S, 'rigid_body', lambda path: 'asset/Geometry/obj')
     uri = 'simready://mug'
     assert profiles.profile('isaac').resolve_uri(uri, tmp_path) == str(tmp_path / 'isaac')
     assert profiles.profile('gz').resolve_uri(uri, tmp_path) == str(tmp_path / 'gz')
-    assert profiles.profile('mujoco').resolve_uri(uri, tmp_path) == uri  # the scene pools it; spawn teleports
+    spawned = profiles.profile('mujoco').resolve_uri(uri, tmp_path)  # mujoco_sim_server spawns it free
+    assert spawned == str(tmp_path / 'mujoco_spawn' / 'mug.xml') and '<freejoint' in Path(spawned).read_text()
     assert profiles.profile('isaac').moved_body(uri, tmp_path) == 'asset/Geometry/obj'
     assert profiles.profile('gz').moved_body(uri, tmp_path) is None
-    assert got == [(uri, 'isaac', tmp_path), (uri, 'gz', tmp_path), (uri, 'isaac', tmp_path)]
+    assert got == [(uri, 'isaac', tmp_path), (uri, 'gz', tmp_path), (uri, 'mujoco', tmp_path),
+                   (uri, 'isaac', tmp_path)]
     assert profiles.pool_model(uri) == 'mug' and profiles.pool_model('model://cup') == 'cup'
     assert profiles.pool_model('/abs/x.usda') is None
 

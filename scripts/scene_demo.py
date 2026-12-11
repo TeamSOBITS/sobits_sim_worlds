@@ -4,8 +4,8 @@ print a PASS / FAIL table; exits non-zero on a failure.
 
   python3 scripts/scene_demo.py --sim gz --at -5 1.5        # Gazebo: world.launch.py (gzserver)
   python3 scripts/scene_demo.py --sim isaac --at -5 1.5     # Isaac Sim with simulation_interfaces (isaac_sim.sh)
-  python3 scripts/scene_demo.py --sim mujoco --at -5 1.5    # mujoco_minimal sim_server:=true with A and B pooled:
-      scene_objects:="demo_trash_box=trash_box demo_rcw26_cushion=rcw26_cushion" (entities are demo_<model>)
+  python3 scripts/scene_demo.py --sim mujoco --at 1.1 -1.0   # sim_world.launch.py simulator:=mujoco (mujoco_sim_server);
+      in rcw2026_arena 1.1 -1.0 is clear of walls (from -5 1.5 the x + 0.6 move ends in one)
 
 Positions are compared in x / y only (objects settle under gravity); --tol in metres.
 """
@@ -82,7 +82,8 @@ def main(argv=None):
         check('A at the spawn pose', near(pose, x, y, tol), pose and '(%.2f, %.2f, %.2f)' % pose[:3])
         check('spawn A again (teleports)', client.spawn(a, uri_a, (x + 0.6, y, z)))
         settle()
-        check('A teleported', near(client.get_pose(a), x + 0.6, y, tol))
+        pose = client.get_pose(a)
+        check('A teleported', near(pose, x + 0.6, y, tol), pose and '(%.2f, %.2f, %.2f)' % pose[:3])
         check('set_pose A', client.set_pose(a, (x, y + 0.6, z, 0.0, 0.0, 0.7071068, 0.7071068)))
         settle()
         check('A moved', near(client.get_pose(a), x, y + 0.6, tol))

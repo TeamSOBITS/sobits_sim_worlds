@@ -127,6 +127,41 @@ def place_model(model_path, entity, pose, static, shared=None, own_pose=(0.0,) *
     return bodies, assets, classes
 
 
+def spawnable(model_path, uri, out_dir):
+    """MJCF that mujoco_sim_server spawns for an exported model (written to out_dir/<model>.xml when the model is
+    newer): its bodies at the model's origin (the export baked in the model's own <pose>, which a spawn pose
+    replaces, as a layout include does) and a free joint, unless it has one or its own joints anchor it; asset files
+    absolute. Returns the written path."""
+    out = os.path.join(out_dir, os.path.splitext(os.path.basename(model_path))[0] + '.xml')
+    if os.path.isfile(out) and os.path.getmtime(out) >= os.path.getmtime(model_path):
+        return out
+    model = ET.parse(model_path).getroot()
+    mscene.absolutize_robot_files(model, model_path)
+    bodies = [b for b in model.find('worldbody') if b.tag == 'body']
+    if not bodies:
+        raise ValueError('%s has no body' % model_path)
+    own = model_pose(model_path, uri)
+    qm = conj(quat_rpy(*own[3:]))
+    tm = tuple(-v for v in rotate(qm, own[:3]))
+    for b in bodies:
+        pos = [float(v) for v in b.get('pos', '0 0 0').split()]
+        quat = [float(v) for v in b.get('quat', '1 0 0 0').split()]
+        b.set('pos', _fmt([t + r for t, r in zip(tm, rotate(qm, pos))]))
+        b.set('quat', _fmt(quat_mul(qm, quat)))
+    joints = [e for b in bodies for e in b.iter() if e.tag in ('joint', 'freejoint')]
+    free = any(e.tag == 'freejoint' or e.get('type') == 'free' for e in joints)
+    if not free and not joints:
+        if len(bodies) != 1:
+            raise ValueError('%s: a spawned model needs one top-level body, not %d' % (model_path, len(bodies)))
+        bodies[0].insert(0, ET.Element('freejoint'))
+    ET.indent(model, space='  ')
+    os.makedirs(out_dir, exist_ok=True)
+    tmp = out + '.tmp'
+    ET.ElementTree(model).write(tmp)
+    os.replace(tmp, out)
+    return out
+
+
 def relativize(root, out_path):
     """Absolute asset files of root made relative to out_path's meshdir / texturedir."""
     out_dir = os.path.dirname(os.path.abspath(out_path))

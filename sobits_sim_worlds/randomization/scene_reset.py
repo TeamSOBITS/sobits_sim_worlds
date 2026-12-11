@@ -1,19 +1,18 @@
 """SceneResetter (ADR 0003): a task sampled by WorldResetter and placed through SceneClient (ADR 0002).
 
 A model with a uri is spawned the first time (teleported when the simulator already has it), teleported afterwards;
-pool models not drawn are removed (Gazebo deletes, Isaac Sim / MuJoCo park). A model with on_surface: stands on a
+pool models not drawn are removed (Gazebo and MuJoCo delete, Isaac Sim parks). A model with on_surface: stands on a
 furniture surface: its pose is taken from where that furniture is at the reset. Blocking like SceneClient: spin
 the node in another thread.
 
 A task with a random: block (worldgen.placement) draws a new set of random objects at every reset (with its seed,
 the same set every time), on the furniture where the simulator has it now; they are placed after the task's
 models, which they keep clear of. A random object is named <prefix>_<model>_<n>, so an entity keeps its model; the
-random objects of the previous reset that are not drawn again are removed first (Gazebo deletes, Isaac Sim parks).
-MuJoCo cannot add objects to a running scene: there a reset re-draws among the random objects compiled into it. Tasks
-without random: are sampled exactly as before (the random draws of WorldResetter do not change).
+random objects of the previous reset that are not drawn again are removed first. Tasks without random: are sampled
+exactly as before (the random draws of WorldResetter do not change).
 
 A model with static: true (a person of a GPSR task) is spawned static in Gazebo (an SDF with <static>, for a
-model:// uri); Isaac Sim and MuJoCo spawn it as its asset is (MuJoCo's pool bodies are free bodies).
+model:// uri); Isaac Sim spawns it as its asset is, MuJoCo as a free body (mujoco.world.spawnable).
 
   resetter = SceneResetter(node, 'gz', spec.load('sobits_vla_common/sobit_home_can_on_shelf'), callback_group=cb)
   result = resetter.reset()          # ResetResult(success, message, models_reset, models_placed)
@@ -65,13 +64,10 @@ class SceneResetter:
 
     def clear(self):
         """Remove the task's objects: every model with a uri (models, pool, and the random objects of the last
-        reset or of a launch with task:=). Models without a uri (the robot, furniture) stay. Gazebo deletes, Isaac
-        Sim / MuJoCo park. ResetResult: models_reset lists the removed ones."""
+        reset or of a launch with task:=). Models without a uri (the robot, furniture) stay. Gazebo and MuJoCo
+        delete, Isaac Sim parks. ResetResult: models_reset lists the removed ones."""
         if self.scene.random is not None:
-            try:
-                self._compiled(self.scene.random)  # the random objects a launch put there are known too
-            except RuntimeError:  # MuJoCo without any: nothing random to remove
-                pass
+            self._compiled(self.scene.random)  # the random objects a launch put there are known too
         names = [n for n in self._uris if n not in self._random] + list(self._random)
         removed, failed = [], []
         for name in names:
@@ -85,10 +81,9 @@ class SceneResetter:
                            models_reset=removed)
 
     def _compiled(self, block):
-        """The random objects the simulator already has ({uri: [entity names]}: from a launch with world_task:=, or
-        an earlier run): those this reset does not draw are removed. Returned for MuJoCo only, which cannot add
-        objects to a running scene: there a reset re-draws among the objects compiled into it (None elsewhere: any
-        catalogue object may be drawn and is spawned)."""
+        """Register the random objects the simulator already has (from a launch with world_task:=, or an earlier
+        run): those this reset does not draw are removed. Returns None: any catalogue object may be drawn and is
+        spawned."""
         from sobits_sim_worlds.worldgen import placement
         prefix = block.get('prefix', placement.DEFAULT_PREFIX) if isinstance(block, dict) else placement.DEFAULT_PREFIX
         there = list(self.client.entities() or ())
@@ -100,12 +95,7 @@ class SceneResetter:
                     self.client.register(name, uri)
                 self._random.setdefault(name, uri)
                 self._uris.setdefault(name, uri)
-        if self.sim != 'mujoco':
-            return None
-        if not names:
-            raise RuntimeError('the MuJoCo scene has no %s_<model>_<n> objects: launch it with world_task:=<task> '
-                               '(or scene_objects)' % prefix)
-        return names
+        return None
 
     def _live(self, model):
         """Where the simulator has a furniture model now, None when it does not know it (the layout's pose then)."""

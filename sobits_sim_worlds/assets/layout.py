@@ -51,6 +51,7 @@ SIMREADY = 'simready'
 # ToxSam cache (ADR 0005: built from the pinned ToxSam GLBs on demand, never re-hosted): never uploaded.
 TOXSAM = 'toxsam'
 PRIMITIVE = 'primitive'  # <asset root>/primitive/: primitive:// models written on demand, never published
+SPAWN = 'mujoco_spawn'  # <asset root>/mujoco_spawn/: models made spawnable in mujoco_sim_server, never published
 
 
 def world_dir(fmt, world):

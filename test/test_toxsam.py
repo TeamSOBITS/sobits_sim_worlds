@@ -110,7 +110,10 @@ def test_profiles_and_mujoco_pool(tmp_path, monkeypatch):
     assert profiles.pool_model(uri) == 'mug' and profiles.on_demand(uri) is toxsam
     assert profiles.profile('gz').resolve_uri(uri, tmp_path) == str(tmp_path / 'gz' / 'mug')
     assert profiles.profile('isaac').resolve_uri(uri, tmp_path) == str(tmp_path / 'isaac' / 'mug')
-    assert profiles.profile('mujoco').resolve_uri(uri, tmp_path) == uri  # pooled into the scene MJCF
+    (tmp_path / 'mug.xml').write_text('<mujoco><worldbody><body name="link"><geom type="box" size="0.1 0.1 0.1"/></body></worldbody></mujoco>')
+    monkeypatch.setattr(toxsam, 'ensure', lambda uri, sim, root: tmp_path / 'mug.xml')
+    spawned = profiles.profile('mujoco').resolve_uri(uri, tmp_path)  # mujoco_sim_server spawns it free
+    assert spawned == str(tmp_path / 'mujoco_spawn' / 'mug.xml') and '<freejoint' in open(spawned).read()
     models = tmp_path / 'mjcf' / 'models'
     monkeypatch.setattr(toxsam, 'ensure', lambda uri, sim, root: f'{root}/toxsam/{sim}')
     assert scene.model_file(uri, str(models)) == f'{tmp_path}/toxsam/mujoco'
