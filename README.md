@@ -328,10 +328,10 @@ The same node resets any task, in Gazebo, Isaac Sim and MuJoCo: `ros2 run sobits
 sobits_vla_common's `config/world_reset_<robot>.yaml` set them for the VLA stages).
 
 > [!IMPORTANT]
-> `ros2 launch sobit_home_bringup gz_minimal.launch.py` and `ros2 launch sobits_sim_worlds random_world.launch.py` both start Gazebo (likewise `sim_world.launch.py` and `random_world.launch.py simulator:=mujoco` both start mujoco_sim_server), so do not use them on the same simulation at the same time.
+> A robot bringup (`ros2 launch sobit_home_bringup sim_minimal.launch.py simulator:=gz|mujoco|isaac`) starts its world, and so does `ros2 launch sobits_sim_worlds random_world.launch.py`, so do not start both on the same simulation; add the random objects to the bringup's world with `launch_simulator:=false` (below).
 
 > [!NOTE]
-> The robot bringups load their world through `world.launch.py`, whose `gzserver` already serves the simulation_interfaces services the reset node uses; there, `random_world.launch.py launch_simulator:=false spawn_on_start:=true` adds only the reset node (and its random objects) to the running Gazebo; with `simulator:=mujoco` or `isaac`, to a running MuJoCo or Isaac Sim world.
+> The robot bringups' worlds already serve the simulation_interfaces services the reset node uses (Gazebo's `gzserver`, MuJoCo's `mujoco_sim_server`, the Isaac Sim runner); there, `random_world.launch.py simulator:=<gz|mujoco|isaac> launch_simulator:=false spawn_on_start:=true` adds only the reset node (and its random objects) to the running world.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 

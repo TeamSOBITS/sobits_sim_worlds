@@ -322,10 +322,10 @@ $ ros2 service call /world_reset_node/reset_simulation simulation_interfaces/srv
 設定する）である．
 
 > [!IMPORTANT]
-> `ros2 launch sobit_home_bringup gz_minimal.launch.py`と`ros2 launch sobits_sim_worlds random_world.launch.py`は，どちらもGazeboを起動するため（`sim_world.launch.py`と`random_world.launch.py simulator:=mujoco`も，どちらもmujoco_sim_serverを起動する），同じシミュレーションに対して同時に使わないこと．
+> ロボットのbringup（`ros2 launch sobit_home_bringup sim_minimal.launch.py simulator:=gz|mujoco|isaac`）も`ros2 launch sobits_sim_worlds random_world.launch.py`もワールドを起動するため，同じシミュレーションに対して両方を起動しないこと．bringupのワールドにランダム物体を加えるには`launch_simulator:=false`を使う（下記）．
 
 > [!NOTE]
-> ロボットのbringupは`world.launch.py`経由でワールドを読み込み，その`gzserver`がリセットノードの使うsimulation_interfacesのサービスを既に提供している．そこでは`random_world.launch.py launch_simulator:=false spawn_on_start:=true`で，起動中のGazeboにリセットノード（とそのランダム物体）だけを追加できる．`simulator:=mujoco`または`isaac`なら，起動中のMuJoCoまたはIsaac Simのワールドに追加する．
+> ロボットのbringupのワールドは，リセットノードの使うsimulation_interfacesのサービスを既に提供している（Gazeboの`gzserver`，MuJoCoの`mujoco_sim_server`，Isaac Simのランナー）．そこでは`random_world.launch.py simulator:=<gz|mujoco|isaac> launch_simulator:=false spawn_on_start:=true`で，起動中のワールドにリセットノード（とそのランダム物体）だけを追加できる．
 
 <p align="right">(<a href="#readme-top">上に戻る</a>)</p>
 
