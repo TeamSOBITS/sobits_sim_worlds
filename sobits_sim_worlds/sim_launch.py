@@ -406,8 +406,8 @@ def frozen_description(full_urdf, robot_description):
 
 def _gz_setup(robot):
     """Gazebo of sim_minimal: the world through world.launch.py (world resolution, xacro expansion,
-    GZ_SIM_RESOURCE_PATH, ros_gz_sim gzserver serving simulation_interfaces under /gzserver), the /clock and /tf
-    bridge, then robot.launch.py."""
+    GZ_SIM_RESOURCE_PATH, ros_gz_sim gzserver serving simulation_interfaces under /gzserver, the /clock bridge),
+    then robot.launch.py."""
     def setup(context):
         world = arg(context, 'world_model')
         if world == 'empty' and hasattr(robot, 'EMPTY_WORLD'):
@@ -422,10 +422,6 @@ def _gz_setup(robot):
                 'paused': arg(context, 'paused'),
                 'world_args': arg(context, 'world_args'),
             }),
-            Node(package='ros_gz_bridge', executable='parameter_bridge', output='screen',
-                 arguments=['/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock',
-                            '/tf@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V'],
-                 parameters=[{'use_sim_time': True}]),
             robot_launch(context, robot, 'gz'),
             *viewer(context, robot, 'gz'),
         ]

@@ -1,9 +1,9 @@
 """Load a Gazebo world: compose its layout (or resolve the file and expand xacro), run it in ros_gz_sim gzserver.
 
 gzserver also serves simulation_interfaces under /gzserver (spawn / delete / entity state / pause / reset; see
-sobits_sim_worlds.sim_control.SceneClient). The GUI attaches with gz sim -g unless headless. Gazebo's own
-gz-transport services (/world/<name>/create, remove, set_pose, control) stay available to gz tools; they are not
-bridged to ROS.
+sobits_sim_worlds.sim_control.SceneClient); /clock is bridged to ROS once it answers. The GUI attaches with
+gz sim -g unless headless. Gazebo's own gz-transport services (/world/<name>/create, remove, set_pose, control)
+stay available to gz tools; they are not bridged to ROS.
 
 Other packages should include this rather than re-deriving world paths
 (see sobits_sim_worlds.sim_launch, the Gazebo backend of the robots' sim_minimal.launch.py).
@@ -14,8 +14,11 @@ from launch.actions import DeclareLaunchArgument
 from launch.actions import ExecuteProcess
 from launch.actions import IncludeLaunchDescription
 from launch.actions import OpaqueFunction
+from launch.actions import RegisterEventHandler
 from launch.actions import SetEnvironmentVariable
+from launch.event_handlers import OnProcessExit
 from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch_ros.actions import Node
 from launch.substitutions import LaunchConfiguration
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 import os
@@ -113,8 +116,13 @@ def _launch_setup(context, *args, **kwargs):
     )]
     if not headless:
         actions.append(ExecuteProcess(cmd=['gz', 'sim', '-g'], output='screen'))
+    script = os.path.join(get_package_prefix('sobits_sim_worlds'), 'lib', 'sobits_sim_worlds', 'sim_state.py')
+    # /clock is bridged once gzserver answers: a bridge started with it lost the clock in about 1 launch of 3
+    ready = ExecuteProcess(cmd=[script, 'wait', '--sim', 'gz'], output='log')
+    clock = Node(package='ros_gz_bridge', executable='parameter_bridge', name='clock_bridge', output='log',
+                 arguments=['/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock'])
+    actions += [ready, RegisterEventHandler(OnProcessExit(target_action=ready, on_exit=[clock]))]
     if paused:
-        script = os.path.join(get_package_prefix('sobits_sim_worlds'), 'lib', 'sobits_sim_worlds', 'sim_state.py')
         actions.append(ExecuteProcess(cmd=[script, 'pause', '--sim', 'gz'], output='screen'))
     actions += world_task('gz', world, LaunchConfiguration('task').perform(context), world_args=world_args)
     return actions + cleanup_on_shutdown(world_file)  # the composed / expanded SDF in the temp dir

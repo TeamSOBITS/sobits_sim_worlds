@@ -4,7 +4,7 @@
       [headless:=true] [world_closed:=false] [world_task:=] [asset_root:=]
 
 The world owns /clock in every simulator, and each serves simulation_interfaces for spawning:
-- gz: world.launch.py (gzserver, services under /gzserver) and a /clock bridge.
+- gz: world.launch.py (gzserver, services under /gzserver, its /clock bridge).
 - mujoco: mujoco_ros2_control's mujoco_sim_server on the exported world MJCF (services under /mujoco_sim_server;
   robots get ros2_control through MujocoRemoteSystem). Needs the mujoco_ros2_control fork with the server
   (branch feat/runtime-spawn), not the 0.1.2 release.
@@ -38,8 +38,6 @@ def launch_setup(context):
                 'world': world, 'closed': sl.arg(context, 'world_closed'), 'task': sl.arg(context, 'world_task'),
                 'headless': str(headless).lower(), 'paused': 'false', 'world_args': '',
             }),
-            Node(package='ros_gz_bridge', executable='parameter_bridge', name='clock_bridge', output='log',
-                 arguments=['/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock']),
         ]
 
     fmt = 'mjcf' if simulator == 'mujoco' else 'usd'
