@@ -9,8 +9,9 @@ A robot describes itself in <robot>_bringup/launch/include/robot_arguments.py:
   ROBOT_COORDS_Z          spawn height default (else DEFAULT_POSE)
   EMPTY_WORLD             (package, path) of its own world for world_model:=empty in Gazebo
   isaac_graphs_off(context)      Isaac: the robot USD's sensor graphs to switch off for its disabled flags
-  isaac_robot_usd(context, root) Isaac: the robot USD when robot_usd is empty (else the exported robot)
-  mujoco_robot_mjcf(context, root) MuJoCo: the robot MJCF when robot_mjcf is empty (else the exported robot)
+  end_effectors(context)  {mount: end-effector type or 'none'}: composed onto the exported robot (end_effectors.py)
+  isaac_robot_usd(context, root) Isaac: the robot USD when robot_usd is empty (else robot_file)
+  mujoco_robot_mjcf(context, root) MuJoCo: the robot MJCF when robot_mjcf is empty (else robot_file)
   BRINGUP_PACKAGE         the package holding launch/robot.launch.py when it is not <ROBOT_NAME>_bringup
 
 and its launch files are one call each:
@@ -36,6 +37,7 @@ from launch_ros.actions import Node
 import yaml
 
 from sobits_sim_worlds.launch_utils import is_true  # noqa: F401  (bringups use sim_launch.is_true)
+from sobits_sim_worlds import end_effectors
 from sobits_sim_worlds.assets import layout
 from sobits_sim_worlds.worldgen import compose
 from sobits_sim_worlds.worldgen import layout as world_layout
@@ -483,6 +485,14 @@ def robot_asset(context, root, fmt):
     return os.path.join(root, layout.robot_file(fmt, arg(context, 'robot_name')))
 
 
+def robot_file(context, robot, root, fmt):
+    """The exported robot_name in root, with robot.end_effectors(context) composed onto it when it has them."""
+    choice = getattr(robot, 'end_effectors', None)
+    if choice is None:
+        return robot_asset(context, root, fmt)
+    return end_effectors.compose(root, fmt, arg(context, 'robot_name'), choice(context), namespace(context))
+
+
 def require_files(*paths, what='asset'):
     for path in paths:
         if not os.path.isfile(path):
@@ -531,7 +541,7 @@ def _isaac_setup(robot):
     Isaac, so a fresh stage is the only clean way to respawn (spawn_only skips it). robot.isaac_graphs_off(context):
     the robot USD's sensor graphs to deactivate for its disabled flags, so they are neither rendered nor
     published, like Gazebo without the sensor. robot.isaac_robot_usd(context, root): the robot USD when robot_usd
-    is empty (default: the exported robot).
+    is empty (default: robot_file, the exported robot with its end effectors).
     """
     graphs_off = getattr(robot, 'isaac_graphs_off', lambda context: [])
     robot_usd = getattr(robot, 'isaac_robot_usd', None)
@@ -539,7 +549,7 @@ def _isaac_setup(robot):
     def setup(context):
         root = asset_root(context, 'usd')
         world_path = world_asset(context, root, 'usd')
-        usd = arg(context, 'robot_usd') or (robot_usd or (lambda c, r: robot_asset(c, r, 'usd')))(context, root)
+        usd = arg(context, 'robot_usd') or (robot_usd or (lambda c, r: robot_file(c, robot, r, 'usd')))(context, root)
         spawn_only = is_true(arg(context, 'spawn_only'))
         require_files(*([] if spawn_only else [world_path]), usd, what='Isaac asset')
 
@@ -561,7 +571,7 @@ def _mujoco_setup(robot):
     <robot_name> into it (mujoco_robot) with ros2_control through MujocoRemoteSystem."""
     def setup(context):
         root = asset_root(context, 'mjcf')
-        robot_mjcf = getattr(robot, 'mujoco_robot_mjcf', lambda c, r: robot_asset(c, r, 'mjcf'))
+        robot_mjcf = getattr(robot, 'mujoco_robot_mjcf', lambda c, r: robot_file(c, robot, r, 'mjcf'))
         robot_xml = arg(context, 'robot_mjcf') or robot_mjcf(context, root)
         require_files(robot_xml, what='MuJoCo robot')
         return [
@@ -579,6 +589,16 @@ def _mujoco_setup(robot):
 
 
 SETUPS = {'gz': _gz_setup, 'isaac': _isaac_setup, 'mujoco': _mujoco_setup}
+
+
+def wait_hardware_active(robot_namespace, timeout=120):
+    """Process that exits once the controller_manager's hardware is active: MuJoCo's MujocoRemoteSystem waits for
+    the spawned robot while configuring, and spawners started before that fail to configure their controllers."""
+    cm = f"/{robot_namespace.strip('/')}/controller_manager"
+    script = (f'end=$((SECONDS+{int(timeout)})); until ros2 control list_hardware_components -c {cm} 2>/dev/null'
+              f' | grep -q "label=active"; do [ $SECONDS -ge $end ] && echo "{cm}: hardware not active" && exit 1;'
+              ' sleep 0.5; done')
+    return ExecuteProcess(cmd=['bash', '-c', script], name='wait_hardware_active', output='screen')
 
 
 def mujoco_robot(robot_name, robot_xml, pose, plugins_yaml, cameras_on, frame_prefix, depth_topic, lidars_on=True,

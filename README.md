@@ -681,6 +681,14 @@ controller_manager config of the USD's `ROS2_Control` graph) and
 urdf2usd_ros commit, Isaac Sim version, date). Publishing adds them to `MANIFEST.json` (`robots`); `--robots`
 narrows both publish and download.
 
+**End effectors.** Robots with exchangeable end effectors (urdf2usd_ros `export_end_effectors.py`) are exported without
+them, and each end effector alone per mount side; `import_robot_assets.py` copies those to
+`export/usd|mjcf/end_effectors/<type>_<side>/` and the robot's `<robot>.manifest.json` (its flange per mount and
+type) next to both robot files. At launch `end_effectors.py` attaches the ones the bringup's `end_effectors(context)`
+names (e.g. SOBIT HOME's `hand_left_type`) and writes `<fmt>/robots/<robot>/composed/<combination>/`: in MJCF the
+end effector's bodies under the flange body, in USD a layer referencing robot and end effectors with a fixed joint
+and the merged controller YAML. Gazebo builds the same robot from the xacro.
+
 ```bash
 python3 scripts/import_robot_assets.py --robot sobit_home     # urdf2usd_ros/output -> export/ + robots/<robot>.json
 python3 scripts/publish_sim_assets.py --dry-run --robots sobit_home --formats usd,mjcf

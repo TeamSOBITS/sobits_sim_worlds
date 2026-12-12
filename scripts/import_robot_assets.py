@@ -3,8 +3,9 @@
 
 Layout: export/usd/robots/<robot>/<robot>.usd + <robot>/ (package dir)
 + <robot>_ros2_control.yaml (controller_manager config the USD's ROS2_Control graph loads),
-export/mjcf/robots/<robot>/<robot>.xml, export/robots/<robot>.json; the exchangeable end-effector set of
-urdf2usd_ros export_end_effectors.py (<source-dir>/<robot>_ee) -> export/usd/robots/<robot>_ee/.
+export/mjcf/robots/<robot>/<robot>.xml, export/robots/<robot>.json, and <robot>.manifest.json (flanges) in both robot
+dirs; the end effectors urdf2usd_ros export_end_effectors.py exported for the robot (<source-dir>/end_effectors/
+<type>_<side>/) -> export/usd|mjcf/end_effectors/<type>_<side>/ (sobits_sim_worlds end_effectors.py composes them).
 Example (IsaacLab venv python gives pxr for the reference check):
   python3 scripts/import_robot_assets.py --robot sobit_home
 """
@@ -88,18 +89,43 @@ def get_mjcf_refs(mjcf):
     return refs
 
 
-def copy_mjcf_with_refs(mjcf, dest, robot):
-    """Copy MJCF and only the files it references (checked before dest is replaced)."""
+def copy_mjcf_with_refs(mjcf, dest, robot, keep=()):
+    """Copy MJCF and only the files it references (checked before dest is replaced; keep: files of dest kept)."""
     refs = get_mjcf_refs(mjcf)
     missing = [r for r in refs if not (mjcf.parent / r).is_file()]
     if missing:
         sys.exit(f'error: referenced file(s) missing: {", ".join(sorted(missing))} (from {mjcf})')
+    kept = {k: (dest / k).read_bytes() for k in keep if (dest / k).is_file()}
     shutil.rmtree(dest, ignore_errors=True)
     dest.mkdir(parents=True)
+    for k, data in kept.items():
+        (dest / k).write_bytes(data)
     shutil.copyfile(mjcf, dest / ('%s.xml' % robot))
     for ref in refs:  # keep the relative layout so meshdir/texturedir still resolve
         (dest / ref).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(mjcf.parent / ref, dest / ref)
+
+
+def copy_end_effectors(source, mounts, export):
+    """export/<fmt>/end_effectors/<type>_<side>/ of every end effector in the manifest's mounts; {dir: files}."""
+    out = {}
+    for flanges in mounts.values():
+        for f in flanges.values():
+            usd = source / f['asset']
+            name = usd.parent.name
+            for fmt in ('usd', 'mjcf'):
+                dest = export / fmt / 'end_effectors' / name
+                if fmt == 'usd':
+                    copy_usd(usd, usd.parent / usd.stem, dest, usd.stem)
+                    postprocess(dest)
+                    for extra in (usd.with_suffix('.manifest.json'), usd.parent / ('%s_ros2_control.yaml' % usd.stem)):
+                        shutil.copyfile(extra, dest / extra.name)
+                else:
+                    copy_mjcf_with_refs(usd.with_suffix('.xml'), dest, usd.stem)
+                out.setdefault(name, []).append((dest / (usd.stem + ('.usd' if fmt == 'usd' else '.xml')))
+                                                .relative_to(export).as_posix())
+            print('end effector: %s' % name)
+    return out
 
 
 def copy_usd(usd, pkg_dir, dest, robot):
@@ -169,17 +195,16 @@ def main(argv=None):
                   % prov['ros2_control'])
     else:
         print('warning: %s missing, USD skipped' % usd)
-    ee = args.source_dir.resolve() / ('%s_ee' % robot)
-    if (ee / ('%s.usd' % robot)).is_file():
-        rdir = layout.robot_dir('usd', robot + '_ee')
-        copy_usd(ee / ('%s.usd' % robot), ee / robot, export / rdir, robot)
-        postprocess(export / rdir)
-        shutil.copyfile(ee / ('%s_ros2_control.yaml' % robot), export / rdir / ('%s_ros2_control.yaml' % robot))
-        prov['usd_end_effectors'] = (rdir / ('%s.usd' % robot)).as_posix()
-        print('usd end effectors: %s' % prov['usd_end_effectors'])
+    manifest = usd.with_suffix('.manifest.json')
+    if manifest.is_file():
+        for fmt in ('usd', 'mjcf'):
+            (export / layout.robot_dir(fmt, robot)).mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(manifest, export / layout.robot_dir(fmt, robot) / ('%s.manifest.json' % robot))
+        mounts = json.loads(manifest.read_text()).get('mounts') or {}
+        prov['end_effectors'] = copy_end_effectors(args.source_dir.resolve(), mounts, export)
     if mjcf.is_file():
         rdir = layout.robot_dir('mjcf', robot)
-        copy_mjcf_with_refs(mjcf, export / rdir, robot)
+        copy_mjcf_with_refs(mjcf, export / rdir, robot, keep=['%s.manifest.json' % robot])
         prov['mjcf'] = (rdir / ('%s.xml' % robot)).as_posix()
         print('mjcf: %s' % prov['mjcf'])
     else:
