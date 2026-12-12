@@ -56,16 +56,22 @@ def set_sky(text, rgb):
 MUJOCO_NS = 'https://github.com/TeamSOBITS/sobits_sim_worlds/mujoco'  # xmlns:sobits of a shell's <sobits:mujoco>
 
 
+# A world without <sobits:mujoco> follows the robot exports (urdf2usd_ros mjcf_export: multiccd off); with it on, a
+# wide wheel scrubs on the box floor (SOBIT LIGHT turned in place at about half the commanded rate)
+DEFAULT_MUJOCO = [('flag', '<flag multiccd="disable" />')]
+
+
 def mujoco_of(sdf_path):
-    """[(tag, XML text)] of the MJCF <option> / <visual> a world SDF sets in <sobits:mujoco> (sdf2mjcf exports only
-    gravity: a shell whose physics were tuned in MuJoCo, real2sim_infra, carries its solver and render settings)."""
+    """[(tag, XML text)] of the MJCF <option> / <visual> / <flag> a world SDF sets in <sobits:mujoco> (sdf2mjcf exports
+    only gravity: a shell whose physics were tuned in MuJoCo, real2sim_infra, carries its solver and render settings,
+    complete); DEFAULT_MUJOCO for a world without it."""
     import xml.etree.ElementTree as ET
     try:
         node = ET.parse(sdf_path).getroot().find('.//{%s}mujoco' % MUJOCO_NS)
     except (OSError, ET.ParseError):
         return []
     if node is None:
-        return []
+        return list(DEFAULT_MUJOCO)
     out = []
     for child in node:
         for e in child.iter():

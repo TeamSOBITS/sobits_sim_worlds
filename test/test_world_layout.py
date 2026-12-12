@@ -514,6 +514,22 @@ def test_mjcf_gets_the_sky_colour_of_the_world(tmp_path):
     assert len(skies) == 1 and skies[0].get('rgb1') == skies[0].get('rgb2') == '0.9035 0.9288 0.9532'
 
 
+def test_world_mujoco_settings_default_to_the_robot_exports(tmp_path):
+    """A world without <sobits:mujoco> gets multiccd off like every robot MJCF (a wide wheel scrubbed on the box
+    floor with it on); a shell with the block keeps exactly its own settings (real2sim_infra, tuned on MuJoCo's
+    defaults)."""
+    from sobits_sim_worlds.export import mjcf_postprocess
+    plain = write(tmp_path, 'p.sdf', '<sdf version="1.10"><world name="w"/></sdf>')
+    tuned = write(tmp_path, 't.sdf', '<sdf version="1.10" xmlns:sobits="%s"><world name="w"><sobits:mujoco>'
+                  '<option impratio="20"/></sobits:mujoco></world></sdf>' % mjcf_postprocess.MUJOCO_NS)
+    f = write(tmp_path, 'w.xml', '<mujoco>\n  <compiler angle="radian"/>\n  <worldbody>\n  </worldbody>\n</mujoco>\n')
+    mjcf_postprocess.process(f, mujoco=mjcf_postprocess.mujoco_of(plain))
+    mjcf_postprocess.process(f, mujoco=mjcf_postprocess.mujoco_of(plain))
+    flags = ET.parse(f).getroot().findall('flag')
+    assert len(flags) == 1 and flags[0].get('multiccd') == 'disable'
+    assert [tag for tag, _ in mjcf_postprocess.mujoco_of(tuned)] == ['option']
+
+
 @pytest.mark.skipif(shutil.which('xacro') is None, reason='needs xacro')
 def test_every_shell_has_the_same_sky():
     import subprocess
