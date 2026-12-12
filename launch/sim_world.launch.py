@@ -54,6 +54,7 @@ def launch_setup(context):
                 'world': world_path,
                 'integrator': sl.arg(context, 'integrator'),
                 'camera_rate': float(sl.arg(context, 'camera_rate')),
+                'command_filter': float(sl.arg(context, 'command_filter')),
             }],
         )]
     # isaac: the runner already runs on the host; load the world (it stops the sim) and play
@@ -74,6 +75,9 @@ def generate_launch_description():
         ('headless', 'true', 'gz: no GUI'),
         ('asset_root', '', 'mujoco / isaac: directory holding mjcf/ and usd/ (empty: export/)'),
         ('integrator', 'implicitfast', 'mujoco: integrator of the scene'),
+        # Remote ros2_control commands arrive in irregular steps (gaps up to ~24 ms); stepped arm targets shook grasped
+        # objects loose (SOBIT HOME). Every position servo follows its target through this first-order filter
+        ('command_filter', '0.02', 'mujoco: time constant [s] of the filter on every position target (0: none)'),
         ('camera_rate', '30.0', 'mujoco: camera images per second of spawned robots (0: none)'),
         ('wait_timeout', '120', 'isaac: seconds to wait for the runner'),
     ]
