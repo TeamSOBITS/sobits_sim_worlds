@@ -3,7 +3,8 @@
 
 Layout: export/usd/robots/<robot>/<robot>.usd + <robot>/ (package dir)
 + <robot>_ros2_control.yaml (controller_manager config the USD's ROS2_Control graph loads),
-export/mjcf/robots/<robot>/<robot>.xml, export/robots/<robot>.json.
+export/mjcf/robots/<robot>/<robot>.xml, export/robots/<robot>.json; the exchangeable end-effector set of
+urdf2usd_ros export_end_effectors.py (<source-dir>/<robot>_ee) -> export/usd/robots/<robot>_ee/.
 Example (IsaacLab venv python gives pxr for the reference check):
   python3 scripts/import_robot_assets.py --robot sobit_home
 """
@@ -168,6 +169,14 @@ def main(argv=None):
                   % prov['ros2_control'])
     else:
         print('warning: %s missing, USD skipped' % usd)
+    ee = args.source_dir.resolve() / ('%s_ee' % robot)
+    if (ee / ('%s.usd' % robot)).is_file():
+        rdir = layout.robot_dir('usd', robot + '_ee')
+        copy_usd(ee / ('%s.usd' % robot), ee / robot, export / rdir, robot)
+        postprocess(export / rdir)
+        shutil.copyfile(ee / ('%s_ros2_control.yaml' % robot), export / rdir / ('%s_ros2_control.yaml' % robot))
+        prov['usd_end_effectors'] = (rdir / ('%s.usd' % robot)).as_posix()
+        print('usd end effectors: %s' % prov['usd_end_effectors'])
     if mjcf.is_file():
         rdir = layout.robot_dir('mjcf', robot)
         copy_mjcf_with_refs(mjcf, export / rdir, robot)
