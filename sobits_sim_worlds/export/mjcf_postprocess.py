@@ -83,8 +83,16 @@ def mujoco_of(sdf_path):
 
 
 def set_mujoco(text, elements):
-    """text with each (tag, xml) of elements replacing the MJCF's own <tag> (or added after <compiler>)."""
-    for tag, xml in elements:
+    """text with each (tag, xml) of elements replacing the MJCF's own <tag> (or added after <compiler>); a <flag> goes
+    inside <option>, as MJCF wants it."""
+    for tag, xml in sorted(elements, key=lambda e: e[0] == 'flag'):  # a new <option> first: it would drop the flag
+        if tag == 'flag':
+            text = re.sub(r'[ \t]*<flag\b[^>]*/>\n?', '', text, count=1)
+            if not re.search(r'<option\b', text):
+                text = re.sub(r'(<compiler\b[^>]*>\n)', lambda m: m.group(1) + '  <option/>\n', text, count=1)
+            text = re.sub(r'<option\b([^>]*?)\s*/>', r'<option\1>\n  </option>', text, count=1)
+            text = re.sub(r'(<option\b[^>]*>\n)', lambda m: m.group(1) + '    ' + xml + '\n', text, count=1)
+            continue
         text = re.sub(r'[ \t]*<%s\b[^>]*/>\n?|[ \t]*<%s\b[^>]*>.*?</%s>\n?' % (tag, tag, tag), '', text, count=1,
                       flags=re.S)
         text = re.sub(r'(<compiler\b[^>]*>\n)', lambda m: m.group(1) + '  ' + xml + '\n', text, count=1)

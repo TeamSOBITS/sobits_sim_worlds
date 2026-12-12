@@ -1,6 +1,7 @@
 """World layouts (ADR 0006): loading, extends, and the Gazebo / MuJoCo / Isaac composers."""
 import math
 import os
+import importlib.util
 import shutil
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -525,8 +526,11 @@ def test_world_mujoco_settings_default_to_the_robot_exports(tmp_path):
     f = write(tmp_path, 'w.xml', '<mujoco>\n  <compiler angle="radian"/>\n  <worldbody>\n  </worldbody>\n</mujoco>\n')
     mjcf_postprocess.process(f, mujoco=mjcf_postprocess.mujoco_of(plain))
     mjcf_postprocess.process(f, mujoco=mjcf_postprocess.mujoco_of(plain))
-    flags = ET.parse(f).getroot().findall('flag')
+    flags = ET.parse(f).getroot().findall('option/flag')
     assert len(flags) == 1 and flags[0].get('multiccd') == 'disable'
+    if importlib.util.find_spec('mujoco'):  # MJCF accepts it (a top-level <flag> is a schema violation)
+        import mujoco
+        mujoco.MjModel.from_xml_path(str(f))
     assert [tag for tag, _ in mjcf_postprocess.mujoco_of(tuned)] == ['option']
 
 
