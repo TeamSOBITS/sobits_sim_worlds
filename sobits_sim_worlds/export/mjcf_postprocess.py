@@ -7,6 +7,10 @@ face, with the material's texrepeat); mesh geoms use their own texture coordinat
 
 Sky: a world's MJCF gets a flat skybox of the SDF's <scene><background> (export.sky), so the background has the
 colour Gazebo shows (gamma-encoded, sky.displayed), not MuJoCo's black.
+
+Floor friction: a floor contact gets the lower of the two frictions, as in Gazebo and Isaac Sim, where MuJoCo takes the
+higher one. The floor geom (world_common.xacro's ground_plane) gets priority 1, a collider below the floor's friction
+priority 2 (MuJoCo then uses the higher-priority geom's friction and condim).
 """
 import re
 from pathlib import Path
@@ -60,6 +64,30 @@ MUJOCO_NS = 'https://github.com/TeamSOBITS/sobits_sim_worlds/mujoco'  # xmlns:so
 # wide wheel scrubs on the box floor (SOBIT LIGHT turned in place at about half the commanded rate)
 DEFAULT_MUJOCO = [('flag', '<flag multiccd="disable" />')]
 
+FLOOR = 'ground_plane'  # world_common.xacro's floor collision
+FLOOR_MU = 1.0  # its friction (floor_mu)
+
+
+def priority_of(mu):
+    """MuJoCo geom priority for a collider of sliding friction mu: 2 below the floor's, so it wins a floor contact."""
+    return 2 if float(mu) < FLOOR_MU else None
+
+
+def floor_priority(text):
+    """text with the floor geom at priority 1 and every collider below the floor's friction at priority 2."""
+    def fix(m):
+        tag = m.group(0)
+        if re.search(r'\bcontype="0"', tag) and re.search(r'\bconaffinity="0"', tag):
+            return tag
+        friction = re.search(r'\bfriction="([^"]*)"', tag)
+        mu = friction.group(1).split()[0] if friction else 1
+        level = 1 if re.search(r'\bname="%s"' % FLOOR, tag) else priority_of(mu)
+        if level is None:
+            return tag
+        tag = re.sub(r'\s+priority="[^"]*"', '', tag)
+        return re.sub(r'(\s*/?>)$', ' priority="%d"\\1' % level, tag)
+    return re.sub(r'<geom\b[^>]*>', fix, text)
+
 
 def mujoco_of(sdf_path):
     """[(tag, XML text)] of the MJCF <option> / <visual> / <flag> a world SDF sets in <sobits:mujoco> (sdf2mjcf exports
@@ -108,6 +136,7 @@ def process(path, sky=None, mujoco=()):
     if sky is not None:
         text = set_sky(text, sky)
     text = set_mujoco(text, mujoco)
+    text = floor_priority(text)
     if text != before:
         path.write_text(text)
     return changed

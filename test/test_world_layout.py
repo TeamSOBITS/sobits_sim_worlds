@@ -496,7 +496,7 @@ def test_the_floor_tiles_are_visual_only(shell, n_tiles):
     planes = [c for m in models.values() for c in m.iter('collision') if c.find('geometry/plane') is not None]
     assert len(planes) == 1 and planes[0] in list(models['ground_plane'].iter('collision'))
     assert models['ground_plane'].find('.//visual') is None
-    assert planes[0].findtext('surface/friction/ode/mu') == '100'
+    assert planes[0].findtext('surface/friction/ode/mu') == planes[0].findtext('surface/friction/ode/mu2') == '1'
 
 
 def test_mjcf_gets_the_sky_colour_of_the_world(tmp_path):
@@ -533,6 +533,44 @@ def test_world_mujoco_settings_default_to_the_robot_exports(tmp_path):
         mujoco.MjModel.from_xml_path(str(f))
     assert [tag for tag, _ in mjcf_postprocess.mujoco_of(tuned)] == ['option']
 
+
+def test_a_floor_contact_gets_the_lower_friction_in_mujoco(tmp_path):
+    """MuJoCo takes a pair's higher friction; the floor at priority 1 and a collider below its friction at priority 2
+    give the lower one, as Gazebo and Isaac Sim do. Visual geoms are left alone; exporting again changes nothing."""
+    from sobits_sim_worlds.export import mjcf_postprocess
+    f = write(tmp_path, 'w.xml', '<mujoco>\n  <worldbody>\n'
+              '    <geom name="ground_plane" type="box" friction="1 0.005 0.0001"/>\n'
+              '    <geom name="caster" friction="0 0.005 0.0001" priority="1" condim="1"/>\n'
+              '    <geom name="soap" friction="0.4"/>\n    <geom name="rubber" friction="1.5"/>\n'
+              '    <geom name="wheel"/>\n    <geom name="look" contype="0" conaffinity="0" friction="0.2"/>\n'
+              '  </worldbody>\n</mujoco>\n')
+    mjcf_postprocess.process(f)
+    once = Path(f).read_text()
+    mjcf_postprocess.process(f)
+    assert Path(f).read_text() == once
+    got = {g.get('name'): g.get('priority') for g in ET.parse(f).getroot().iter('geom')}
+    assert got == {'ground_plane': '1', 'caster': '2', 'soap': '2', 'rubber': None, 'wheel': None, 'look': None}
+
+
+def test_primitive_mjcf_below_the_floor_friction_wins_the_floor_contact():
+    from sobits_sim_worlds.importers import primitive
+    entry = {'shape': 'box', 'size': [0.1, 0.1, 0.1], 'mass': 0.1, 'rgba': [1, 0, 0, 1]}
+    slick = ET.fromstring(primitive.model_mjcf('slick', dict(entry, friction=0.3))).find('.//geom[@name="collision"]')
+    grippy = ET.fromstring(primitive.model_mjcf('grippy', dict(entry, friction=1.5))).find('.//geom[@name="collision"]')
+    assert slick.get('priority') == '2' and grippy.get('priority') is None
+
+
+def test_one_floor_friction():
+    """world_common.xacro's floor_mu is the value the MJCF and USD post-processing and the converter caps assume."""
+    import re
+    from sobits_sim_worlds.export import mjcf_postprocess
+    common = (Path(__file__).resolve().parents[1] / 'worlds' / 'include' / 'world_common.xacro').read_text()
+    floor = float(re.search(r"floor_mu:=([0-9.]+)", common).group(1))
+    script = (Path(__file__).resolve().parents[1] / 'scripts' / 'export_sim_formats.py').read_text()
+    usd = (Path(mjcf_postprocess.__file__).parent / 'usd_postprocess.py').read_text()
+    assert floor == mjcf_postprocess.FLOOR_MU
+    assert float(re.search(r'^MAX_FRICTION = ([0-9.]+)', script, re.M).group(1)) == floor
+    assert float(re.search(r'^FLOOR_MU = ([0-9.]+)', usd, re.M).group(1)) == floor
 
 @pytest.mark.skipif(shutil.which('xacro') is None, reason='needs xacro')
 def test_every_shell_has_the_same_sky():

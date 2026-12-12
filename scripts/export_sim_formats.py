@@ -102,11 +102,15 @@ def lint_inertia(sdf, paths):
             continue
 
 
+# Both converters cap friction at the floor's (world_common.xacro): a floor contact never gets more
+MAX_FRICTION = 1.0
+
+
 def converter_cmd(fmt, paths, src, dst, args):
     if fmt == 'usd':
-        cmd = [os.environ.get('SDF2USD_BIN', 'sdf2usd')]
+        cmd = [os.environ.get('SDF2USD_BIN', 'sdf2usd'), '--max-friction', str(MAX_FRICTION)]
     else:
-        cmd = [os.environ.get('SDF2MJCF_BIN', 'sdf2mjcf'), '--use-quat']
+        cmd = [os.environ.get('SDF2MJCF_BIN', 'sdf2mjcf'), '--use-quat', '--max-friction', str(MAX_FRICTION)]
         if not args.no_plane_as_box:
             cmd.append('--plane-as-box')
         if not args.no_convex_decomposition:
@@ -322,7 +326,7 @@ def postprocess_usd(files):
         return
     n = 0
     for f in files:
-        result = postprocess_usd.process(f)  # (sleep-disabled prims, floor, sky), None if unopenable
+        result = postprocess_usd.process(f)  # (sleep-disabled prims, floor, sky, floor friction), None if unopenable
         if result:
             n += len(result[0])
     print('postprocess: articulation sleep disabled on %d prim(s)' % n)

@@ -22,6 +22,7 @@ from pathlib import Path
 
 import numpy as np
 
+from sobits_sim_worlds.export.mjcf_postprocess import priority_of
 from sobits_sim_worlds.importers import real2sim, sim_checks
 
 ASSETS_ENV = 'SOBITS_REAL2SIM_ASSETS'
@@ -208,6 +209,8 @@ def object_mjcf(name, e, n_parts):
                   diaginertia=_f(e['inertia']))
     contact = dict(condim=str(e['condim']), friction=_f(e['friction'], 6), solref=_f(e['solref'], 6),
                    solimp=_f(e['solimp'], 6))
+    if priority_of(e['friction'][0]):  # the lower friction wins a floor contact (export.mjcf_postprocess)
+        contact['priority'] = str(priority_of(e['friction'][0]))
     for i in range(n_parts):
         ET.SubElement(body, 'geom', dict(name='%s_c%d' % (name, i), type='mesh', mesh='%s_c%d' % (name, i), group='0',
                                          rgba='0.5 0.5 0.5 0', **contact))

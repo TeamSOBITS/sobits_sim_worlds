@@ -23,6 +23,8 @@ import os
 import re
 from pathlib import Path
 
+from sobits_sim_worlds.export.mjcf_postprocess import priority_of
+
 SCHEME = 'primitive://'
 SIMS = ('isaac', 'mujoco', 'gz')
 PKG = Path(__file__).resolve().parents[2]
@@ -227,17 +229,20 @@ def model_mjcf(name, e=None):
     rgba = ' '.join(_n(v) for v in _rgba(e))
     mu = _n(e.get('friction', 1.0))
     joint = '' if e.get('static') else '\n      <freejoint name="freejoint"/>'
+    level = priority_of(mu)  # the lower friction wins a floor contact (export.mjcf_postprocess)
+    priority = '' if level is None else ' priority="%d"' % level
     return ('<mujoco model="%s">\n'
             '  <asset>\n    <material name="material_0" specular="0.05" rgba="%s"/>\n  </asset>\n'
             '  <worldbody>\n'
             '    <body name="link" pos="0 0 0" quat="1 0 0 0">\n'
             '      <inertial pos="0 0 0" mass="%s" diaginertia="%s %s %s"/>\n'
-            '      <geom name="collision" type="%s" group="3" size="%s" friction="%s 0.005 0.0001"/>\n'
+            '      <geom name="collision" type="%s" group="3" size="%s" friction="%s 0.005 0.0001"%s/>\n'
             '      <geom name="visual" type="%s" contype="0" conaffinity="0" group="0" size="%s" material="material_0"/>'
             '%s\n'
             '    </body>\n'
             '  </worldbody>\n'
-            '</mujoco>\n' % (name, rgba, _n(e['mass']), _n(ixx), _n(iyy), _n(izz), kind, size, mu, kind, size, joint))
+            '</mujoco>\n' % (name, rgba, _n(e['mass']), _n(ixx), _n(iyy), _n(izz), kind, size, mu, priority,
+                             kind, size, joint))
 
 
 def cache_root(asset_root=None):

@@ -8,6 +8,8 @@
   the collision-only ground_plane of world_common.xacro came out 0.125 m too high; they are lowered here.
 - floor_plane* tiles and ground_plane are visual only; one infinite collision plane at their top carries the
   robots. A 100 m box (empty world) lifts cylinder wheels 2 cm off its surface; Isaac Lab trains on a plane.
+- the floor plane's friction is the SDF floor's (world_common.xacro floor_mu) with combine mode min: a floor contact
+  gets the lower of the two frictions, as in Gazebo and MuJoCo (export.mjcf_postprocess).
 - a sky DomeLight on worlds (stages with a DistantLight sun): without one the background renders black and
   shadowed sides go dark. Its colour makes Isaac Sim show the world's sky colour (the SDF's <scene><background>,
   export.sky.isaac_dome) as Gazebo and MuJoCo show it; --sky R G B on the command line, else the SDF next to the export (sdf/ for usd/).
@@ -26,6 +28,8 @@ FLOOR_COLLIDER = 'floor_collision'
 SKY = 'sky'
 SKY_COLOR = (0.3, 0.55, 0.85)  # world_common.xacro's default sky, when the world's SDF is not at hand; untextured
 SKY_INTENSITY = 600.0
+FLOOR_MATERIAL = 'floor_physics'
+FLOOR_MU = 1.0  # world_common.xacro's floor_mu, when the world's SDF is not at hand
 
 
 def find_usd(paths):
@@ -107,6 +111,39 @@ def visual_only_floor(stage):
     return [p.GetPath().pathString for p in colliders] + [plane_path.pathString]
 
 
+def floor_mu_of(sdf):
+    """mu of the SDF's ground_plane collision (world_common.xacro), None without one."""
+    import xml.etree.ElementTree as ET
+    for model in ET.parse(sdf).getroot().iter('model'):
+        if model.get('name') == 'ground_plane':
+            mu = model.findtext('link/collision/surface/friction/ode/mu')
+            return float(mu) if mu is not None else None
+    return None
+
+
+def floor_friction(stage, mu):
+    """The floor plane's own physics material (friction mu, combine min); return its path when something changed."""
+    root = stage.GetDefaultPrim()
+    plane = stage.GetPrimAtPath(root.GetPath().AppendChild(FLOOR_COLLIDER)) if root else None
+    if not plane:
+        return None
+    path = root.GetPath().AppendChild('Looks').AppendChild(FLOOR_MATERIAL)
+    want = {'physics:staticFriction': mu, 'physics:dynamicFriction': mu, 'physics:restitution': 0.0,
+            'physxMaterial:frictionCombineMode': 'min'}
+    prim = stage.GetPrimAtPath(path)
+    bound = UsdShade.MaterialBindingAPI(plane).GetDirectBinding('physics').GetMaterialPath()
+    if prim and bound == path and all(prim.GetAttribute(k).Get() == v for k, v in want.items()):
+        return None
+    prim = UsdShade.Material.Define(stage, path).GetPrim()
+    UsdPhysics.MaterialAPI.Apply(prim)
+    for k, v in want.items():
+        kind = Sdf.ValueTypeNames.Token if isinstance(v, str) else Sdf.ValueTypeNames.Float
+        prim.CreateAttribute(k, kind).Set(v)
+    binding = UsdShade.MaterialBindingAPI.Apply(plane)
+    binding.Bind(UsdShade.Material(prim), UsdShade.Tokens.weakerThanDescendants, 'physics')
+    return path.pathString
+
+
 def sibling_sdf(usd_path):
     """<root>/sdf/.../<name>.sdf of <root>/usd/.../<name>.usda (the export's layout), or None."""
     parts = list(Path(usd_path).resolve().parts)
@@ -142,10 +179,11 @@ def add_sky(stage, color=None):
 
 def process(path, dry_run=False, sky=None):
     """sky: the world's sky colour (r, g, b); None reads the SDF next to the export."""
+    sdf = sibling_sdf(path)
     if sky is None:
         from sobits_sim_worlds.export.sky import background_of
-        sdf = sibling_sdf(path)
         sky = background_of(sdf) if sdf else None
+    mu = (floor_mu_of(sdf) if sdf else None) or FLOOR_MU
     stage = Usd.Stage.Open(str(path))
     if not stage:
         print('error: cannot open %s' % path, file=sys.stderr)
@@ -153,10 +191,11 @@ def process(path, dry_run=False, sky=None):
     changed = disable_articulation_sleep(stage)
     level = level_floor(stage)
     floor = visual_only_floor(stage)
+    friction = floor_friction(stage, mu)
     sky = add_sky(stage, sky)
-    if (changed or level or floor or sky) and not dry_run:
+    if (changed or level or floor or friction or sky) and not dry_run:
         stage.GetRootLayer().Save()
-    return changed, floor, sky
+    return changed, floor, sky, friction
 
 
 def main(argv=None):
@@ -173,13 +212,15 @@ def main(argv=None):
         if result is None:
             failed += 1
             continue
-        changed, floor, sky = result
+        changed, floor, sky, friction = result
         if changed:
             print('%s: sleep disabled on %d articulation(s)' % (f, len(changed)))
         if floor:
             print('%s: floor visual only, %d tile collider(s) off, plane %s' % (f, len(floor) - 1, floor[-1]))
         if sky:
             print('%s: sky dome %s' % (f, sky))
+        if friction:
+            print('%s: floor friction %s' % (f, friction))
     return 1 if failed else 0
 
 
