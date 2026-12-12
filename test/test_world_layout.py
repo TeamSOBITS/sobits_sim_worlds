@@ -517,8 +517,8 @@ def test_mjcf_gets_the_sky_colour_of_the_world(tmp_path):
 
 def test_world_mujoco_settings_default_to_the_robot_exports(tmp_path):
     """A world without <sobits:mujoco> gets multiccd off like every robot MJCF (a wide wheel scrubbed on the box
-    floor with it on); a shell with the block keeps exactly its own settings (real2sim_infra, tuned on MuJoCo's
-    defaults)."""
+    floor with it on) and elliptic cones at impratio 10 for grasps, its other options kept; a shell with the block
+    keeps exactly its own settings (real2sim_infra, tuned on MuJoCo's defaults)."""
     from sobits_sim_worlds.export import mjcf_postprocess
     plain = write(tmp_path, 'p.sdf', '<sdf version="1.10"><world name="w"/></sdf>')
     tuned = write(tmp_path, 't.sdf', '<sdf version="1.10" xmlns:sobits="%s"><world name="w"><sobits:mujoco>'
@@ -526,8 +526,15 @@ def test_world_mujoco_settings_default_to_the_robot_exports(tmp_path):
     f = write(tmp_path, 'w.xml', '<mujoco>\n  <compiler angle="radian"/>\n  <worldbody>\n  </worldbody>\n</mujoco>\n')
     mjcf_postprocess.process(f, mujoco=mjcf_postprocess.mujoco_of(plain))
     mjcf_postprocess.process(f, mujoco=mjcf_postprocess.mujoco_of(plain))
-    flags = ET.parse(f).getroot().findall('option/flag')
+    option = ET.parse(f).getroot().find('option')
+    flags = option.findall('flag')
     assert len(flags) == 1 and flags[0].get('multiccd') == 'disable'
+    assert (option.get('cone'), option.get('impratio')) == ('elliptic', '10')
+    g = write(tmp_path, 'g.xml', '<mujoco>\n  <compiler angle="radian"/>\n  <option gravity="0 0 -9.8" impratio="1">\n'
+              '  </option>\n  <worldbody>\n  </worldbody>\n</mujoco>\n')
+    mjcf_postprocess.process(g, mujoco=mjcf_postprocess.mujoco_of(plain))
+    kept = ET.parse(g).getroot().find('option')  # an exported world's gravity stays
+    assert (kept.get('gravity'), kept.get('impratio'), kept.get('cone')) == ('0 0 -9.8', '10', 'elliptic')
     if importlib.util.find_spec('mujoco'):  # MJCF accepts it (a top-level <flag> is a schema violation)
         import mujoco
         mujoco.MjModel.from_xml_path(str(f))

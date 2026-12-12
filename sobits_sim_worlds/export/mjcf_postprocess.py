@@ -58,11 +58,13 @@ def set_sky(text, rgb):
 
 
 MUJOCO_NS = 'https://github.com/TeamSOBITS/sobits_sim_worlds/mujoco'  # xmlns:sobits of a shell's <sobits:mujoco>
+OPTION_ATTRIBUTES = 'option attributes'  # a set_mujoco element merged into <option>, its other attributes kept
 
 
 # A world without <sobits:mujoco> follows the robot exports (urdf2usd_ros mjcf_export: multiccd off); with it on, a
-# wide wheel scrubs on the box floor (SOBIT LIGHT turned in place at about half the commanded rate)
-DEFAULT_MUJOCO = [('flag', '<flag multiccd="disable" />')]
+# wide wheel scrubs on the box floor (SOBIT LIGHT turned in place at about half the commanded rate). Elliptic friction
+# cones, impratio 10, as MuJoCo's docs advise for grasping: on the pyramidal default a pinched can crept out (SOBIT LIGHT)
+DEFAULT_MUJOCO = [('flag', '<flag multiccd="disable" />'), (OPTION_ATTRIBUTES, 'cone="elliptic" impratio="10"')]
 
 FLOOR = 'ground_plane'  # world_common.xacro's floor collision
 FLOOR_MU = 1.0  # its friction (floor_mu)
@@ -112,12 +114,23 @@ def mujoco_of(sdf_path):
 
 def set_mujoco(text, elements):
     """text with each (tag, xml) of elements replacing the MJCF's own <tag> (or added after <compiler>); a <flag> goes
-    inside <option>, as MJCF wants it."""
-    for tag, xml in sorted(elements, key=lambda e: e[0] == 'flag'):  # a new <option> first: it would drop the flag
+    inside <option>, as MJCF wants it; OPTION_ATTRIBUTES ('a="1" b="2"') are set on <option>, the rest kept."""
+    def option(text):
+        if not re.search(r'<option\b', text):
+            text = re.sub(r'(<compiler\b[^>]*>\n)', lambda m: m.group(1) + '  <option/>\n', text, count=1)
+        return text
+
+    merged = (OPTION_ATTRIBUTES, 'flag')
+    for tag, xml in sorted(elements, key=lambda e: e[0] in merged):  # a new <option> first: it would drop them
+        if tag == OPTION_ATTRIBUTES:
+            text = option(text)
+            for name, value in reversed(re.findall(r'([\w-]+)="([^"]*)"', xml)):  # each goes first
+                text = re.sub(r'(<option\b[^>]*?)\s+%s="[^"]*"' % name, r'\1', text, count=1)
+                text = re.sub(r'<option\b', '<option %s="%s"' % (name, value), text, count=1)
+            continue
         if tag == 'flag':
             text = re.sub(r'[ \t]*<flag\b[^>]*/>\n?', '', text, count=1)
-            if not re.search(r'<option\b', text):
-                text = re.sub(r'(<compiler\b[^>]*>\n)', lambda m: m.group(1) + '  <option/>\n', text, count=1)
+            text = option(text)
             text = re.sub(r'<option\b([^>]*?)\s*/>', r'<option\1>\n  </option>', text, count=1)
             text = re.sub(r'(<option\b[^>]*>\n)', lambda m: m.group(1) + '    ' + xml + '\n', text, count=1)
             continue
