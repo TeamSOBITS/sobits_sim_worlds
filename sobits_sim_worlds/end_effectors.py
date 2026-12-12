@@ -78,6 +78,8 @@ def compose_mjcf(robot_xml, parts, out_xml):
     """parts: [(ee_xml, flange)]."""
     tree = parse_xml(robot_xml)
     root = tree.getroot()
+    keys = {k.get('name'): _key_values(root, k) for k in root.iter('key')}
+    ee_keys = []
     for ee_xml, flange in parts:
         body = root.find(f".//worldbody//body[@name='{flange['parent']}']")
         if body is None:
@@ -87,6 +89,7 @@ def compose_mjcf(robot_xml, parts, out_xml):
         if len(tops) != 1:
             raise RuntimeError(f'{ee_xml}: needs one top body, has {len(tops)}')
         top = tops[0]
+        ee_keys.append(_ee_key(ee))
         for j in top.findall('freejoint') + [j for j in top.findall('joint') if j.get('type') == 'free']:
             top.remove(j)
         top.set('pos', ' '.join('%.9g' % v for v in flange['xyz']))
@@ -100,8 +103,57 @@ def compose_mjcf(robot_xml, parts, out_xml):
                     dst = ET.SubElement(root, tag)
                 dst.extend(list(src))
     _exclude_all(root)
+    _rebuild_keys(root, keys, ee_keys)
     tree.write(out_xml)
     return out_xml
+
+
+def _joints(root):
+    """Joints in qpos order (document order) with their qpos sizes."""
+    return [(j.get('name'), 7 if j.tag == 'freejoint' or j.get('type') == 'free' else 4 if j.get('type') == 'ball' else 1)
+            for j in root.find('worldbody').iter() if j.tag in ('joint', 'freejoint')]
+
+
+def _key_values(root, key):
+    """({joint: qpos values}, ctrl values) of a key; only qpos and ctrl are kept through composition."""
+    extra = set(key.attrib) - {'name', 'time', 'qpos', 'ctrl'}
+    if extra:
+        raise RuntimeError(f'keyframe {key.get("name")!r}: cannot compose {sorted(extra)}')
+    qpos, out, i = key.get('qpos', '').split(), {}, 0
+    joints = _joints(root)
+    if qpos and len(qpos) != sum(n for _, n in joints):
+        raise RuntimeError(f'keyframe {key.get("name")!r}: {len(qpos)} qpos for nq {sum(n for _, n in joints)}')
+    for name, n in joints:
+        out[name] = qpos[i:i + n] if qpos else None
+        i += n
+    return out, key.get('ctrl', '').split()
+
+
+def _ee_key(ee):
+    """The end effector's own keyframe ('home', else the first) without its free joint; zeros when it has none."""
+    keys = {k.get('name'): k for k in ee.iter('key')}
+    k = keys['home'] if 'home' in keys else next(iter(keys.values()), None)
+    nu = len(ee.find('actuator')) if ee.find('actuator') is not None else 0
+    if k is None:
+        return {}, ['0'] * nu
+    q, ctrl = _key_values(ee, k)
+    return q, ctrl or ['0'] * nu
+
+
+def _rebuild_keys(root, keys, ee_keys):
+    """Robot keys in the composed qpos order: end-effector joints from their own key, their ctrl appended in
+    actuator order (end-effector actuators follow the robot's)."""
+    kf = root.find('keyframe')
+    if kf is None:
+        return
+    joints = _joints(root)
+    ee_q = {n: v for q, _ in ee_keys for n, v in q.items()}
+    for k in kf.findall('key'):
+        q, ctrl = keys[k.get('name')]
+        if k.get('qpos'):
+            k.set('qpos', ' '.join(v for name, n in joints for v in (q.get(name) or ee_q.get(name) or ['0'] * n)))
+        if k.get('ctrl'):
+            k.set('ctrl', ' '.join(ctrl + [v for _, c in ee_keys for v in c]))
 
 
 def _exclude_all(root):

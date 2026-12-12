@@ -32,6 +32,25 @@ def test_compose_mjcf(tmp_path):
     assert len(root.find('contact').findall('exclude')) == 6  # C(4, 2) body pairs
 
 
+KEY_ROBOT_XML = """<mujoco><worldbody><body name="base"><freejoint name="root"/>
+<body name="wl"><joint name="a"/><geom size="0.01"/></body><body name="wr"><joint name="b"/><geom size="0.01"/></body>
+</body></worldbody><actuator><position joint="a" name="a"/><position joint="b" name="b"/></actuator>
+<keyframe><key name="home" qpos="0 0 0.3 1 0 0 0 0.1 0.2" ctrl="0.1 0.2"/></keyframe></mujoco>"""
+KEY_EE_XML = EE_XML.replace('</mujoco>', '<keyframe><key name="home" qpos="0 0 0.5 1 0 0 0 0.7" ctrl="0.7"/></keyframe></mujoco>')
+
+
+def test_compose_mjcf_keyframe(tmp_path):
+    """The hand's joints sit after the wrist in qpos order: the keyframe is rebuilt by joint, the hand's ctrl appended."""
+    (tmp_path / 'r.xml').write_text(KEY_ROBOT_XML)
+    (tmp_path / 'e.xml').write_text(KEY_EE_XML)
+    out = ee.compose_mjcf(str(tmp_path / 'r.xml'), [(str(tmp_path / 'e.xml'), dict(FLANGE, parent='wl'))],
+                          str(tmp_path / 'o.xml'))
+    keys = ET.parse(out).getroot().find('keyframe').findall('key')
+    assert [k.get('name') for k in keys] == ['home']
+    assert [float(v) for v in keys[0].get('qpos').split()] == [0, 0, 0.3, 1, 0, 0, 0, 0.1, 0.7, 0.2]
+    assert [float(v) for v in keys[0].get('ctrl').split()] == [0.1, 0.2, 0.7]
+
+
 def test_usd_matrix_round_trip():
     for rpy in ([0.3, -0.2, 1.1], [0.0, math.pi / 2, 0.0], [math.pi, 0.0, 0.0]):
         t, q = (0.1, -0.2, 0.3), quat_from_rpy(*rpy)
