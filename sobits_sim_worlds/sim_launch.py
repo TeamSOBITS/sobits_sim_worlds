@@ -541,10 +541,13 @@ def _isaac_setup(robot):
     Isaac, so a fresh stage is the only clean way to respawn (spawn_only skips it). robot.isaac_graphs_off(context):
     the robot USD's sensor graphs to deactivate for its disabled flags, so they are neither rendered nor
     published, like Gazebo without the sensor. robot.isaac_robot_usd(context, root): the robot USD when robot_usd
-    is empty (default: robot_file, the exported robot with its end effectors).
+    is empty (default: robot_file, the exported robot with its end effectors). robot.ISAAC_SPAWNS_ITSELF = True:
+    the bringup spawns nothing and robot.launch.py gets the USD as isaac_robot and spawns its entities (as MuJoCo's
+    mujoco_robot; the floating rig's hands and head camera).
     """
     graphs_off = getattr(robot, 'isaac_graphs_off', lambda context: [])
     robot_usd = getattr(robot, 'isaac_robot_usd', None)
+    spawns_itself = getattr(robot, 'ISAAC_SPAWNS_ITSELF', False)
 
     def setup(context):
         root = asset_root(context, 'usd')
@@ -556,8 +559,10 @@ def _isaac_setup(robot):
         bringup = isaac_sim_control(
             'bringup', namespace(context), usd, '--pose', *pose(context), '--allow-renaming',
             '--wait-timeout', arg(context, 'wait_timeout'),
-            *([] if spawn_only else ['--world', world_path]), '--graphs-off', *graphs_off(context))
-        ros_side = [robot_launch(context, robot, 'isaac'), *viewer(context, robot, 'isaac')]
+            *([] if spawn_only else ['--world', world_path]), *(['--no-spawn'] if spawns_itself else []),
+            '--graphs-off', *graphs_off(context))
+        extra = {'isaac_robot': usd} if spawns_itself else None
+        ros_side = [robot_launch(context, robot, 'isaac', extra), *viewer(context, robot, 'isaac')]
         task = [] if spawn_only else world_task('isaac', arg(context, 'world_model'), arg(context, 'world_task'), root)
         return [bringup, _then(bringup, ros_side + task, 'bringup')]
     return setup

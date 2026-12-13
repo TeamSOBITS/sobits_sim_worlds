@@ -3,13 +3,17 @@
 
   sim_entity.py --sim mujoco --name yubi_floating --uri <robot.xml> --pose X Y Z YAW
       [--namespace /yubi_floating] [--param mujoco_plugins.cameras.yubi_floating/head_camera.frame_name:=<frame>]
+  sim_entity.py --sim isaac --name floating_ee_hand_left --uri <hand.usd> --pose X Y Z YAW --no-delete
+      [--namespace /floating_ee] [--param pose_drives.floating_ee_hand_left.topic:=hand_left/pose_target]
   sim_entity.py --sim gz|isaac --name yubi_floating            (no --uri: the entity is spawned elsewhere;
                                                                  only deleted on exit)
 
 mujoco: mujoco_sim_server's simulation_interfaces (/mujoco_sim_server); --param values are set on the server first
-(e.g. camera frames for the entity's cameras). gz: /gzserver/delete_entity. isaac: a deleted robot cannot be spawned
-again in the runner (its sensor writers and controller_manager outlive the prim), so the current world is reloaded
-and played instead: the stage is back to the world alone. Exit 0 after a clean delete, 1 on errors.
+(e.g. camera frames for the entity's cameras). isaac: --param values go to the runner's node /isaac_sim (graphs_off,
+pose_drives.*), then /spawn_entities (the runner's paths: the asset is read by Isaac on the host). gz:
+/gzserver/delete_entity. isaac delete: a deleted robot cannot be spawned again in the runner (its sensor writers and
+controller_manager outlive the prim), so the current world is reloaded and played instead: the stage is back to the
+world alone. Exit 0 after a clean delete, 1 on errors.
 """
 import argparse
 import math
@@ -29,6 +33,7 @@ from simulation_interfaces.msg import Result
 from simulation_interfaces.srv import DeleteEntity, GetCurrentWorld, SpawnEntity
 
 MUJOCO = '/mujoco_sim_server'
+ISAAC = '/isaac_sim'
 
 
 def call(node, srv_type, name, request, timeout):
@@ -61,14 +66,16 @@ def set_params(node, server, assignments, timeout):
             raise RuntimeError(f'{p.name}: {r.reason}')
 
 
-def spawn_mujoco(node, a):
-    set_params(node, MUJOCO, a.param, a.timeout)
+def spawn(node, a):
+    """mujoco_sim_server's /mujoco_sim_server/spawn_entity or Isaac's /spawn_entity, server parameters first."""
+    set_params(node, MUJOCO if a.sim == 'mujoco' else ISAAC, a.param, a.timeout)
     req = SpawnEntity.Request(name=a.name, uri=os.path.abspath(a.uri), entity_namespace=a.namespace)
     x, y, z, yaw = a.pose
     req.initial_pose.header.frame_id = 'world'
     req.initial_pose.pose.position.x, req.initial_pose.pose.position.y, req.initial_pose.pose.position.z = x, y, z
     req.initial_pose.pose.orientation.z, req.initial_pose.pose.orientation.w = math.sin(yaw / 2), math.cos(yaw / 2)
-    res = call(node, SpawnEntity, f'{MUJOCO}/spawn_entity', req, a.timeout)
+    service = f'{MUJOCO}/spawn_entity' if a.sim == 'mujoco' else '/spawn_entity'
+    res = call(node, SpawnEntity, service, req, a.timeout)
     if res.result.result != Result.RESULT_OK:
         raise RuntimeError(f'spawn {a.name}: {res.result.error_message} (code {res.result.result})')
     node.get_logger().info(f'Spawned {a.name} at ({x:.3f}, {y:.3f}, {z:.3f}, yaw {yaw:.3f})')
@@ -99,11 +106,11 @@ def main():
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     p.add_argument('--sim', required=True, choices=['gz', 'mujoco', 'isaac'])
     p.add_argument('--name', required=True)
-    p.add_argument('--uri', default='', help='mujoco: robot MJCF to spawn (empty: delete on exit only)')
+    p.add_argument('--uri', default='', help='mujoco: MJCF, isaac: USD to spawn (empty: delete on exit only)')
     p.add_argument('--pose', nargs=4, type=float, default=[0.0] * 4, metavar=('X', 'Y', 'Z', 'YAW'))
     p.add_argument('--namespace', default='', help='entity namespace (mujoco: camera topics; default /<name>)')
     p.add_argument('--param', action='append', default=[],
-                   help='mujoco: server parameter name:=value (string; true / false: bool)')
+                   help='server parameter name:=value (string; true / false: bool), set before spawning')
     p.add_argument('--timeout', type=float, default=60.0)
     p.add_argument('--no-delete', action='store_true', help='leave the entity in the sim on exit')
     a = p.parse_args(remove_ros_args(sys.argv)[1:])
@@ -117,9 +124,9 @@ def main():
     rc = 0
     try:
         if a.uri:
-            if a.sim != 'mujoco':
-                raise RuntimeError('--uri is for mujoco; gz and isaac spawn through their own tools')
-            spawn_mujoco(node, a)
+            if a.sim == 'gz':
+                raise RuntimeError('--uri is for mujoco and isaac; gz spawns through its own tools')
+            spawn(node, a)
         stop.wait()
         if not a.no_delete:
             delete(node, a)

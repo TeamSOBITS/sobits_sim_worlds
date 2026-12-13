@@ -205,9 +205,9 @@ def cmd_bringup(a):
              ('load-world', lambda: cmd_load_world(argparse.Namespace(timeout=t, uri=a.world, if_different=False)))
              if a.world else ('state stop', lambda: set_state('stop', t)),
              ('graphs-off', lambda: cmd_graphs_off(argparse.Namespace(timeout=t, patterns=a.graphs_off))),
-             ('spawn', lambda: cmd_spawn(argparse.Namespace(
+             *([] if a.no_spawn else [('spawn', lambda: cmd_spawn(argparse.Namespace(
                  timeout=t, name=a.name, uri=a.uri, pose=a.pose, namespace=a.namespace,
-                 allow_renaming=a.allow_renaming, replace=False, stop=False))),
+                 allow_renaming=a.allow_renaming, replace=False, stop=False)))]),
              ('state play', lambda: set_state('play', t))]
     for step, run in steps:
         start = time.monotonic()
@@ -269,6 +269,8 @@ def build_parser():
                    help='as the graphs-off command; none re-enables all')
     s.add_argument('--wait-timeout', type=float, default=120.0,
                    help='seconds to wait for the simulator to answer (default %(default)s)')
+    s.add_argument('--no-spawn', action='store_true',
+                   help='skip the spawn: the robot launch spawns its entities itself (the floating rig)')
     add('reset', cmd_reset, 'reset the simulation')
     s = add('entities', cmd_entities, 'list entity prim paths')
     s.add_argument('--filter', default='', help='regex on the prim path')
