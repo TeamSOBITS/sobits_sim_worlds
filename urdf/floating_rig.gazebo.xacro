@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<!-- Gazebo (gz Harmonic) parts of a floating rig (robot floating_ee, a hand package's <hand>_floating.urdf.xacro):
+<!-- Gazebo (gz Harmonic) parts of a floating rig (robot <hand>_floating, a hand package's <hand>_floating.urdf.xacro):
      gz_ros2_control in the namespace, the pose drive of the free roots and the head camera (sobits_pose_drive, as
      mujoco_sim_server's and the Isaac runner's pose drives) and the head camera sensor. The roots' floating joints
      are dropped by Gazebo's URDF parser: sim_launch.gz_free_links writes the spawn SDF with them free. -->

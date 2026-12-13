@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Spawn a robot into a running simulator and delete it again when stopped (SIGINT / SIGTERM).
 
-  sim_entity.py --sim mujoco --name yubi_floating --uri <robot.xml> --pose X Y Z YAW
-      [--namespace /yubi_floating] [--param mujoco_plugins.cameras.yubi_floating/head_camera.frame_name:=<frame>]
-  sim_entity.py --sim isaac --name floating_ee_hand_left --uri <hand.usd> --pose X Y Z YAW --no-delete
-      [--namespace /floating_ee] [--param pose_drives.floating_ee_hand_left.topic:=hand_left/pose_target]
-  sim_entity.py --sim gz|isaac --name yubi_floating            (no --uri: the entity is spawned elsewhere;
+  sim_entity.py --sim mujoco --name sobit_home --uri <robot.xml> --pose X Y Z YAW
+      [--namespace /sobit_home] [--param mujoco_plugins.cameras.sobit_home/head_camera.frame_name:=<frame>]
+  sim_entity.py --sim isaac --name en02_op_floating_hand_left --uri <hand.usd> --pose X Y Z YAW --no-delete
+      [--namespace /en02_op_floating] [--param pose_drives.en02_op_floating_hand_left.topic:=hand_left/pose_target]
+  sim_entity.py --sim gz|isaac --name en02_op_floating         (no --uri: the entity is spawned elsewhere;
                                                                  only deleted on exit)
 
 mujoco: mujoco_sim_server's simulation_interfaces (/mujoco_sim_server); --param values are set on the server first

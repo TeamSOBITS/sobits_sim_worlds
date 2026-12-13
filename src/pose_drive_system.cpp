@@ -3,7 +3,7 @@
 // geometry_msgs/PoseStamped targets.
 //
 //   <plugin filename="sobits_pose_drive" name="sobits_sim_worlds::PoseDrive">
-//     <namespace>floating_ee</namespace>            relative topics resolve under it
+//     <namespace>en02_op_floating</namespace>       relative topics resolve under it
 //     <frame_pose>x y z qw qx qy qz</frame_pose>    world pose of the targets' frame (frame_id not world / empty)
 //     <frequency>10</frequency> <damping>1</damping> (Hz, ratio) of the mass-normalized PD
 //     <max_force>50</max_force> <max_torque>5</max_torque>   clamp of the PD wrench; gravity is compensated on top

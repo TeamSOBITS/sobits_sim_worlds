@@ -11,7 +11,7 @@ The world owns /clock in every simulator, and each serves simulation_interfaces 
 - isaac: the Isaac Sim runner on the host (urdf2usd_ros scripts/isaac_sim.sh) loads the exported USD world and plays.
 
 world_task:=<task> spawns the task's objects into the running world (world_task.py; the world file holds the
-furniture only). A spawner then adds the robot, e.g. sobits_teleop's floating rig (sobits_teleop.launch.py robot_name:=yubi_floating).
+furniture only). A spawner then adds the robot, e.g. a robot's robot.launch.py (sim_minimal.launch.py runs both).
 """
 import os
 
