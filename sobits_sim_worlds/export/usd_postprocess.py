@@ -13,6 +13,8 @@
 - a sky DomeLight on worlds (stages with a DistantLight sun): without one the background renders black and
   shadowed sides go dark. Its colour makes Isaac Sim show the world's sky colour (the SDF's <scene><background>,
   export.sky.isaac_dome) as Gazebo and MuJoCo show it; --sky R G B on the command line, else the SDF next to the export (sdf/ for usd/).
+- physxScene:timeStepsPerSecond on the physics scene from the SDF's physics step (export.step), as Gazebo and MuJoCo
+  step; without it PhysX runs 60 steps/s.
 Idempotent; run with a pxr python (IsaacLab venv) after export_sim_formats.py:
   python3 scripts/postprocess_usd.py export/usd
 """
@@ -28,6 +30,7 @@ FLOOR_COLLIDER = 'floor_collision'
 SKY = 'sky'
 SKY_COLOR = (0.3, 0.55, 0.85)  # world_common.xacro's default sky, when the world's SDF is not at hand; untextured
 SKY_INTENSITY = 600.0
+RATE_ATTR = 'physxScene:timeStepsPerSecond'
 FLOOR_MATERIAL = 'floor_physics'
 FLOOR_MU = 1.0  # world_common.xacro's floor_mu, when the world's SDF is not at hand
 
@@ -144,6 +147,18 @@ def floor_friction(stage, mu):
     return path.pathString
 
 
+def physics_rate(stage, step):
+    """physxScene:timeStepsPerSecond = 1 / step on every physics scene; return the rate when something changed."""
+    if not step:
+        return None
+    rate, changed = int(round(1.0 / step)), False
+    for p in stage.Traverse():
+        if p.IsA(UsdPhysics.Scene) and p.GetAttribute(RATE_ATTR).Get() != rate:
+            p.CreateAttribute(RATE_ATTR, Sdf.ValueTypeNames.UInt).Set(rate)
+            changed = True
+    return rate if changed else None
+
+
 def sibling_sdf(usd_path):
     """<root>/sdf/.../<name>.sdf of <root>/usd/.../<name>.usda (the export's layout), or None."""
     parts = list(Path(usd_path).resolve().parts)
@@ -193,9 +208,11 @@ def process(path, dry_run=False, sky=None):
     floor = visual_only_floor(stage)
     friction = floor_friction(stage, mu)
     sky = add_sky(stage, sky)
-    if (changed or level or floor or friction or sky) and not dry_run:
+    from sobits_sim_worlds.export.step import step_of
+    rate = physics_rate(stage, step_of(sdf) if sdf else None)
+    if (changed or level or floor or friction or sky or rate) and not dry_run:
         stage.GetRootLayer().Save()
-    return changed, floor, sky, friction
+    return changed, floor, sky, friction, rate
 
 
 def main(argv=None):
@@ -212,7 +229,7 @@ def main(argv=None):
         if result is None:
             failed += 1
             continue
-        changed, floor, sky, friction = result
+        changed, floor, sky, friction, rate = result
         if changed:
             print('%s: sleep disabled on %d articulation(s)' % (f, len(changed)))
         if floor:
@@ -221,6 +238,8 @@ def main(argv=None):
             print('%s: sky dome %s' % (f, sky))
         if friction:
             print('%s: floor friction %s' % (f, friction))
+        if rate:
+            print('%s: %d physics steps/s' % (f, rate))
     return 1 if failed else 0
 
 

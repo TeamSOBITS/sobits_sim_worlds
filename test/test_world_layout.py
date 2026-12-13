@@ -517,10 +517,11 @@ def test_mjcf_gets_the_sky_colour_of_the_world(tmp_path):
 
 def test_world_mujoco_settings_default_to_the_robot_exports(tmp_path):
     """A world without <sobits:mujoco> gets multiccd off like every robot MJCF (a wide wheel scrubbed on the box
-    floor with it on), 1 ms steps and elliptic cones at impratio 10 for grasps, its other options kept; a shell
-    with the block keeps exactly its own settings (real2sim_infra, tuned on MuJoCo's defaults)."""
+    floor with it on), a quarter of the SDF's physics step and elliptic cones at impratio 10 for grasps, its other options kept;
+    a shell with the block keeps exactly its own settings (real2sim_infra, tuned on MuJoCo's defaults)."""
     from sobits_sim_worlds.export import mjcf_postprocess
-    plain = write(tmp_path, 'p.sdf', '<sdf version="1.10"><world name="w"/></sdf>')
+    plain = write(tmp_path, 'p.sdf', '<sdf version="1.10"><world name="w"><physics name="4ms" type="ignored">'
+                  '<max_step_size>0.004</max_step_size></physics></world></sdf>')
     tuned = write(tmp_path, 't.sdf', '<sdf version="1.10" xmlns:sobits="%s"><world name="w"><sobits:mujoco>'
                   '<option impratio="20"/></sobits:mujoco></world></sdf>' % mjcf_postprocess.MUJOCO_NS)
     f = write(tmp_path, 'w.xml', '<mujoco>\n  <compiler angle="radian"/>\n  <worldbody>\n  </worldbody>\n</mujoco>\n')
@@ -603,6 +604,25 @@ def test_one_floor_friction():
     assert floor == mjcf_postprocess.FLOOR_MU
     assert float(re.search(r'^MAX_FRICTION = ([0-9.]+)', script, re.M).group(1)) == floor
     assert float(re.search(r'^FLOOR_MU = ([0-9.]+)', usd, re.M).group(1)) == floor
+
+def test_the_physics_step_comes_from_the_sdf(tmp_path):
+    """Gazebo's world step (world_common.xacro) is MuJoCo's timestep and Isaac Sim's steps/s; none for a model."""
+    from sobits_sim_worlds.export.step import step_of
+    common = (Path(__file__).resolve().parents[1] / 'worlds' / 'include' / 'world_common.xacro').read_text()
+    assert '<max_step_size>' in common
+    world = write(tmp_path, 'w.sdf', '<sdf version="1.10"><world name="w"><physics name="x" type="ignored">'
+                  '<max_step_size>0.004</max_step_size></physics></world></sdf>')
+    model = write(tmp_path, 'm.sdf', '<sdf version="1.10"><model name="m"/></sdf>')
+    assert (step_of(world), step_of(model), step_of(tmp_path / 'missing.sdf')) == (0.004, None, None)
+    if importlib.util.find_spec('pxr'):
+        from pxr import Usd, UsdPhysics
+        from sobits_sim_worlds.export import usd_postprocess
+        stage = Usd.Stage.CreateInMemory()
+        UsdPhysics.Scene.Define(stage, '/w/physics')
+        assert usd_postprocess.physics_rate(stage, step_of(world)) == 250
+        assert usd_postprocess.physics_rate(stage, step_of(world)) is None  # idempotent
+        assert usd_postprocess.physics_rate(stage, None) is None
+
 
 @pytest.mark.skipif(shutil.which('xacro') is None, reason='needs xacro')
 def test_every_shell_has_the_same_sky():

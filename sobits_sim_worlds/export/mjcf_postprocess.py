@@ -68,9 +68,10 @@ OPTION_ATTRIBUTES = 'option attributes'  # a set_mujoco element merged into <opt
 # A world without <sobits:mujoco> follows the robot exports (urdf2usd_ros mjcf_export: multiccd off); with it on, a
 # wide wheel scrubs on the box floor (SOBIT LIGHT turned in place at about half the commanded rate). Elliptic friction
 # cones, impratio 10, as MuJoCo's docs advise for grasping: on the pyramidal default a pinched can crept out (SOBIT LIGHT).
-# 1 ms steps: at the default 2 ms the stiff finger contacts (solref 0.004, the 2-step floor) shook a held can loose.
-DEFAULT_MUJOCO = [('flag', '<flag multiccd="disable" />'),
-                  (OPTION_ATTRIBUTES, 'timestep="0.001" cone="elliptic" impratio="10"')]
+# Timestep: the SDF's physics step (export.step, Gazebo's and Isaac Sim's) / MUJOCO_SUBSTEPS; at 4 ms or 2 ms the stiff
+# finger contacts shook a held can loose (SOBIT HOME: 0/4 at 4 ms, 1 ms holds a fixed can 4/4).
+MUJOCO_SUBSTEPS = 4
+DEFAULT_MUJOCO = [('flag', '<flag multiccd="disable" />'), (OPTION_ATTRIBUTES, 'cone="elliptic" impratio="10"')]
 
 FLOOR = 'ground_plane'  # world_common.xacro's floor collision
 FLOOR_MU = 1.0  # its friction (floor_mu)
@@ -115,14 +116,17 @@ def floor_priority(text):
 def mujoco_of(sdf_path):
     """[(tag, XML text)] of the MJCF <option> / <visual> / <flag> a world SDF sets in <sobits:mujoco> (sdf2mjcf exports
     only gravity: a shell whose physics were tuned in MuJoCo, real2sim_infra, carries its solver and render settings,
-    complete); DEFAULT_MUJOCO for a world without it."""
+    complete); DEFAULT_MUJOCO for a world without it, at the SDF's physics step / MUJOCO_SUBSTEPS."""
     import xml.etree.ElementTree as ET
+    from sobits_sim_worlds.export.step import step_of
     try:
         node = ET.parse(sdf_path).getroot().find('.//{%s}mujoco' % MUJOCO_NS)
     except (OSError, ET.ParseError):
         return []
     if node is None:
-        return list(DEFAULT_MUJOCO)
+        step = step_of(sdf_path)
+        return [(tag, 'timestep="%g" %s' % (step / MUJOCO_SUBSTEPS, xml) if step and tag == OPTION_ATTRIBUTES else xml)
+                for tag, xml in DEFAULT_MUJOCO]
     out = []
     for child in node:
         for e in child.iter():

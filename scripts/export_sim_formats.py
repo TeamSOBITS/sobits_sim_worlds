@@ -326,7 +326,7 @@ def postprocess_usd(files):
         return
     n = 0
     for f in files:
-        result = postprocess_usd.process(f)  # (sleep-disabled prims, floor, sky, floor friction), None if unopenable
+        result = postprocess_usd.process(f)  # (sleep-disabled prims, floor, sky, floor friction, rate), None if unopenable
         if result:
             n += len(result[0])
     print('postprocess: articulation sleep disabled on %d prim(s)' % n)
