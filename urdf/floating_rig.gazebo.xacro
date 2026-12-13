@@ -24,6 +24,7 @@
         <frequency>${frequency}</frequency>
         <max_force>${max_force}</max_force>
         <max_torque>${max_torque}</max_torque>
+        <tf_frame>base_footprint</tf_frame>
         <xacro:pose_drives sides="${python.sorted(roots)}"/>
         <xacro:if value="${head_camera}">
           <drive><link>head_camera_link</link><topic>head_camera/pose_target</topic><kinematic>true</kinematic></drive>

@@ -7,7 +7,8 @@
 //     <frame_pose>x y z qw qx qy qz</frame_pose>    world pose of the targets' frame (frame_id not world / empty)
 //     <frequency>10</frequency> <damping>1</damping> (Hz, ratio) of the mass-normalized PD
 //     <max_force>50</max_force> <max_torque>5</max_torque>   clamp of the PD wrench; gravity is compensated on top
-//     <tf_rate>50</tf_rate>                          world -> <link> on /tf (0: off)
+//     <tf_rate>50</tf_rate>                          <tf_frame> -> <link> on /tf (0: off)
+//     <tf_frame>world</tf_frame>                     another frame is the one at frame_pose
 //     <drive><link>hand_left_cmc_link</link><topic>hand_left/pose_target</topic></drive>
 //     <drive><link>head_camera_link</link><topic>head_camera/pose_target</topic><kinematic>true</kinematic></drive>
 //   </plugin>
@@ -125,6 +126,7 @@ public:
     max_force_ = get("max_force", 50.0);
     max_torque_ = get("max_torque", 5.0);
     tf_rate_ = get("tf_rate", 50.0);
+    tf_frame_ = sdf->HasElement("tf_frame") ? sdf->Get<std::string>("tf_frame") : "world";
     if (sdf->HasElement("frame_pose"))
     {
       std::istringstream in(sdf->Get<std::string>("frame_pose"));
@@ -219,17 +221,19 @@ public:
       }
       if (publish_tf)
       {
+        // in the frame at frame_pose unless world
+        const Pose3d p = tf_frame_ == "world" ? *pose : frame_.Inverse() * *pose;
         geometry_msgs::msg::TransformStamped t;
         t.header.stamp = stamp(info.simTime);
-        t.header.frame_id = "world";
+        t.header.frame_id = tf_frame_;
         t.child_frame_id = d->link_name;
-        t.transform.translation.x = pose->Pos().X();
-        t.transform.translation.y = pose->Pos().Y();
-        t.transform.translation.z = pose->Pos().Z();
-        t.transform.rotation.x = pose->Rot().X();
-        t.transform.rotation.y = pose->Rot().Y();
-        t.transform.rotation.z = pose->Rot().Z();
-        t.transform.rotation.w = pose->Rot().W();
+        t.transform.translation.x = p.Pos().X();
+        t.transform.translation.y = p.Pos().Y();
+        t.transform.translation.z = p.Pos().Z();
+        t.transform.rotation.x = p.Rot().X();
+        t.transform.rotation.y = p.Rot().Y();
+        t.transform.rotation.z = p.Rot().Z();
+        t.transform.rotation.w = p.Rot().W();
         tf.transforms.push_back(t);
       }
     }
@@ -359,6 +363,7 @@ private:
   bool resolved_{false};
   Pose3d frame_;
   double frequency_{10}, damping_{1}, max_force_{50}, max_torque_{5}, tf_rate_{50};
+  std::string tf_frame_{"world"};
   std::chrono::steady_clock::duration last_{}, next_tf_{};
   rclcpp::Node::SharedPtr node_;
   rclcpp::Publisher<tf2_msgs::msg::TFMessage>::SharedPtr tf_pub_;
