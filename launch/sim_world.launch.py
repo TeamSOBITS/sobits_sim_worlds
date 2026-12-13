@@ -6,7 +6,7 @@
 The world owns /clock in every simulator, and each serves simulation_interfaces for spawning:
 - gz: world.launch.py (gzserver, services under /gzserver, its /clock bridge).
 - mujoco: mujoco_ros2_control's mujoco_sim_server on the exported world MJCF (services under /mujoco_sim_server;
-  robots get ros2_control through MujocoRemoteSystem). Needs the mujoco_ros2_control fork with the server
+  robots get ros2_control through SimEntitySystem). Needs the mujoco_ros2_control fork with the server
   (branch feat/runtime-spawn), not the 0.1.2 release.
 - isaac: the Isaac Sim runner on the host (urdf2usd_ros scripts/isaac_sim.sh) loads the exported USD world and plays.
 

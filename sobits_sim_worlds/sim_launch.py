@@ -568,7 +568,7 @@ def _isaac_setup(robot):
 def _mujoco_setup(robot):
     """For sim_minimal: MuJoCo, world first and robot later: sim_world.launch.py runs mujoco_sim_server on the world MJCF
     (simulation_interfaces under /mujoco_sim_server, /clock), and robot.launch.py spawns <asset_root>/mjcf/robots/
-    <robot_name> into it (mujoco_robot) with ros2_control through MujocoRemoteSystem."""
+    <robot_name> into it (mujoco_robot) with ros2_control through SimEntitySystem."""
     def setup(context):
         root = asset_root(context, 'mjcf')
         robot_mjcf = getattr(robot, 'mujoco_robot_mjcf', lambda c, r: robot_file(c, robot, r, 'mjcf'))
@@ -592,7 +592,7 @@ SETUPS = {'gz': _gz_setup, 'isaac': _isaac_setup, 'mujoco': _mujoco_setup}
 
 
 def wait_hardware_active(robot_namespace, timeout=120):
-    """Process that exits once the controller_manager's hardware is active: MuJoCo's MujocoRemoteSystem waits for
+    """Process that exits once the controller_manager's hardware is active: MuJoCo's SimEntitySystem waits for
     the spawned robot while configuring, and spawners started before that fail to configure their controllers."""
     cm = f"/{robot_namespace.strip('/')}/controller_manager"
     script = (f'end=$((SECONDS+{int(timeout)})); until ros2 control list_hardware_components -c {cm} 2>/dev/null'

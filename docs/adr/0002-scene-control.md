@@ -86,7 +86,7 @@ Decision 4 and the pool are replaced. MuJoCo runs as Gazebo does: `sim_world.lau
 robots and objects are spawned into it at runtime (the scene is rebuilt with `mjSpec`, the running state carried).
 The server implements spawn / delete / get / set state, `reset_simulation` (state, time, spawned) and lists the
 world's own free bodies as entities (an entity's pose is its model frame, as spawned, for get / set
-state too; ground truth is its root body's); robots get ros2_control through `MujocoRemoteSystem`, ground truth on
+state too; ground truth is its root body's); robots get ros2_control through `SimEntitySystem`, ground truth on
 `<ns>/mujoco/ground_truth`, cameras and lidars from the server. The profile resolves `model://`, Fuel and the
 on-demand uris to an MJCF made spawnable (`mujoco.world.spawnable`, cached under `<asset root>/mujoco_spawn`).
 
