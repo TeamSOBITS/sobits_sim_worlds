@@ -559,6 +559,31 @@ def test_a_floor_contact_gets_the_lower_friction_in_mujoco(tmp_path):
     assert got == {'ground_plane': '1', 'caster': '2', 'soap': '2', 'rubber': None, 'wheel': None, 'look': None}
 
 
+def test_the_mujoco_floor_is_an_infinite_plane(tmp_path):
+    """sdf2mjcf's 1 cm floor box lets a falling can through; the floor becomes a plane at the box's top face, as in
+    Gazebo and Isaac Sim, keeping its friction and priority. Exporting again changes nothing."""
+    import mujoco
+    from sobits_sim_worlds.export import mjcf_postprocess
+    f = write(tmp_path, 'w.xml', '<mujoco><default><default class="unused"/></default><worldbody>'
+              '<geom name="ground_plane" class="unused" type="box" group="3" '
+              'size="10 10 0.005" friction="1 0.005 0.0001" pos="0 0 -0.005" quat="1 0 0 0"/>'
+              '<body pos="0 0 1.2" euler="1.2 0 0"><freejoint/><geom type="cylinder" size="0.0335 0.0507" mass="0.35"/>'
+              '</body></worldbody></mujoco>')
+    mjcf_postprocess.process(f)
+    once = Path(f).read_text()
+    mjcf_postprocess.process(f)
+    assert Path(f).read_text() == once
+    g = next(g for g in ET.parse(f).getroot().iter('geom') if g.get('name') == 'ground_plane')
+    assert (g.get('type'), g.get('pos'), g.get('size'), g.get('priority')) == ('plane', '0 0 0', '0 0 1', '1')
+    assert g.get('friction') == '1 0.005 0.0001' and g.get('quat') is None
+    m = mujoco.MjModel.from_xml_path(str(f))
+    d = mujoco.MjData(m)
+    d.qvel[3] = 3.0
+    for _ in range(1000):
+        mujoco.mj_step(m, d)
+    assert d.qpos[2] > 0.0
+
+
 def test_primitive_mjcf_below_the_floor_friction_wins_the_floor_contact():
     from sobits_sim_worlds.importers import primitive
     entry = {'shape': 'box', 'size': [0.1, 0.1, 0.1], 'mass': 0.1, 'rgba': [1, 0, 0, 1]}

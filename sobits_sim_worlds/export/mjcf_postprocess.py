@@ -11,6 +11,10 @@ colour Gazebo shows (gamma-encoded, sky.displayed), not MuJoCo's black.
 Floor friction: a floor contact gets the lower of the two frictions, as in Gazebo and Isaac Sim, where MuJoCo takes the
 higher one. The floor geom (world_common.xacro's ground_plane) gets priority 1, a collider below the floor's friction
 priority 2 (MuJoCo then uses the higher-priority geom's friction and condim).
+
+Floor shape: sdf2mjcf writes the SDF's floor plane as a 1 cm box; a falling object passes its midline in one step and
+is pushed out below (a dropped can fell through). The floor geom becomes an infinite plane at its top, as in Gazebo
+(SDF plane) and Isaac Sim (export.usd_postprocess).
 """
 import re
 from pathlib import Path
@@ -73,6 +77,21 @@ FLOOR_MU = 1.0  # its friction (floor_mu)
 def priority_of(mu):
     """MuJoCo geom priority for a collider of sliding friction mu: 2 below the floor's, so it wins a floor contact."""
     return 2 if float(mu) < FLOOR_MU else None
+
+
+def floor_plane(text):
+    """text with the floor box (sdf2mjcf's form of the SDF plane) as an infinite plane at the box's top face."""
+    def fix(m):
+        tag = m.group(0)
+        if not re.search(r'\bname="%s"' % FLOOR, tag) or not re.search(r'\btype="box"', tag):
+            return tag
+        size = re.search(_ATTR % 'size', tag)
+        top = float(size.group(1).split()[2]) if size else 0.0
+        pos = re.search(_ATTR % 'pos', tag)
+        x, y, z = [float(v) for v in pos.group(1).split()] if pos else (0.0, 0.0, 0.0)
+        tag = re.sub(r'\s+(pos|size|quat)="[^"]*"', '', tag).replace('type="box"', 'type="plane"')
+        return re.sub(r'(\s*/?>)$', ' size="0 0 1" pos="%g %g %g"\\1' % (x, y, z + top), tag)
+    return _GEOM.sub(fix, text)
 
 
 def floor_priority(text):
@@ -149,6 +168,7 @@ def process(path, sky=None, mujoco=()):
     if sky is not None:
         text = set_sky(text, sky)
     text = set_mujoco(text, mujoco)
+    text = floor_plane(text)
     text = floor_priority(text)
     if text != before:
         path.write_text(text)
