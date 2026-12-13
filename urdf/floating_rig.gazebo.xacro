@@ -1,0 +1,53 @@
+<?xml version="1.0"?>
+<!-- Gazebo (gz Harmonic) parts of a floating rig (robot floating_ee, a hand package's <hand>_floating.urdf.xacro):
+     gz_ros2_control in the namespace, the pose drive of the free roots and the head camera (sobits_pose_drive, as
+     mujoco_sim_server's and the Isaac runner's pose drives) and the head camera sensor. The roots' floating joints
+     are dropped by Gazebo's URDF parser: sim_launch.gz_free_links writes the spawn SDF with them free. -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <!-- roots: {side: root link}; world_xyz / world_yaw: base_footprint, the frame of the pose targets -->
+  <xacro:macro name="floating_rig_gazebo" params="ns controllers_yaml roots head_camera world_xyz world_yaw
+                                                  frequency:=10 max_force:=50 max_torque:=5">
+    <xacro:macro name="pose_drives" params="sides">
+      <xacro:if value="${sides}">
+        <drive><link>${roots[sides[0]]}</link><topic>hand_${sides[0]}/pose_target</topic></drive>
+        <xacro:pose_drives sides="${sides[1:]}"/>
+      </xacro:if>
+    </xacro:macro>
+    <gazebo>
+      <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+        <ros><namespace>${ns}</namespace></ros>
+        <parameters>${controllers_yaml}</parameters>
+      </plugin>
+      <plugin filename="sobits_pose_drive" name="sobits_sim_worlds::PoseDrive">
+        <namespace>${ns}</namespace>
+        <frame_pose>${world_xyz} ${cos(float(world_yaw) / 2)} 0 0 ${sin(float(world_yaw) / 2)}</frame_pose>
+        <frequency>${frequency}</frequency>
+        <max_force>${max_force}</max_force>
+        <max_torque>${max_torque}</max_torque>
+        <xacro:pose_drives sides="${python.sorted(roots)}"/>
+        <xacro:if value="${head_camera}">
+          <drive><link>head_camera_link</link><topic>head_camera/pose_target</topic><kinematic>true</kinematic></drive>
+        </xacro:if>
+      </plugin>
+    </gazebo>
+    <!-- Head camera: what the operator sees in the Quest, 110 deg horizontal at 1280x720 (MuJoCo's and Isaac's) -->
+    <xacro:if value="${head_camera}">
+      <gazebo reference="head_camera_link"><gravity>false</gravity></gazebo>
+      <gazebo reference="head_camera_color_optical_frame">
+        <sensor name="head_camera_color" type="camera">
+          <!-- optical frame (z forward, y down) to the gz camera (x forward, z up) -->
+          <pose>0 0 0 ${pi/2} ${-pi/2} 0</pose>
+          <gz_frame_id>head_camera_color_optical_frame</gz_frame_id>
+          <topic>${ns}/head_camera/color</topic>
+          <always_on>1</always_on>
+          <update_rate>30</update_rate>
+          <camera name="head_camera_color">
+            <horizontal_fov>${radians(110)}</horizontal_fov>
+            <image><width>1280</width><height>720</height><format>RGB_INT8</format></image>
+            <clip><near>0.05</near><far>20</far></clip>
+          </camera>
+        </sensor>
+      </gazebo>
+    </xacro:if>
+  </xacro:macro>
+</robot>

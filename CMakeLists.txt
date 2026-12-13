@@ -7,6 +7,12 @@ find_package(image_transport REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rclcpp_components REQUIRED)
 find_package(sensor_msgs REQUIRED)
+find_package(geometry_msgs REQUIRED)
+find_package(tf2_msgs REQUIRED)
+find_package(gz_sim_vendor REQUIRED)
+find_package(gz-sim REQUIRED)
+find_package(gz_plugin_vendor REQUIRED)
+find_package(gz-plugin REQUIRED COMPONENTS register)
 
 # sim_depth_to_mm: simulator depth (32FC1 m) to the real drivers' 16UC1 mm, clipped to the camera's range
 add_library(sim_depth_to_mm SHARED src/sim_depth_to_mm.cpp)
@@ -28,6 +34,17 @@ install(TARGETS sim_depth_to_mm
   RUNTIME DESTINATION bin)
 install(DIRECTORY include/ DESTINATION include/${PROJECT_NAME})
 
+# Gazebo system: pose drive of a model's free links (the floating rig), as mujoco_sim_server's and the Isaac runner's
+add_library(sobits_pose_drive SHARED src/pose_drive_system.cpp)
+target_compile_features(sobits_pose_drive PUBLIC cxx_std_17)
+target_link_libraries(sobits_pose_drive
+  gz-sim::gz-sim
+  gz-plugin::register
+  rclcpp::rclcpp
+  ${geometry_msgs_TARGETS}
+  ${tf2_msgs_TARGETS})
+install(TARGETS sobits_pose_drive LIBRARY DESTINATION lib)
+
 # sobits_sim_worlds.sim_launch: launch helpers the robot bringups share
 ament_python_install_package(${PROJECT_NAME})
 
@@ -41,6 +58,7 @@ install(DIRECTORY
   launch
   models
   scripts
+  urdf
   worlds
   DESTINATION share/${PROJECT_NAME}
   PATTERN "__pycache__" EXCLUDE

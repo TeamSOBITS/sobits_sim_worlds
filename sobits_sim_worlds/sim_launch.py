@@ -338,6 +338,32 @@ def gz_full_model(full_urdf, robot_description):
     return f.name
 
 
+def gz_free_links(urdf, poses):
+    """Spawn SDF for Gazebo of a URDF with floating joints (a floating rig): Gazebo's URDF parser drops them and
+    leaves each child's pose relative to the dropped joint, so those links become free links of the model at
+    poses {link: (x, y, z)} in the world (else at the origin), upright. Returns the path of the written SDF."""
+    import subprocess
+    import tempfile
+    import xml.etree.ElementTree as ET
+    floating = {j.get('name') for j in ET.fromstring(urdf).findall('joint') if j.get('type') == 'floating'}
+    with tempfile.NamedTemporaryFile('w', suffix='.urdf', prefix='gz_free_', delete=False) as f:
+        f.write(urdf)
+    # gz sdf exits 255 on the dangling poses it still prints
+    out = subprocess.run(['gz', 'sdf', '-p', f.name], capture_output=True, text=True).stdout
+    sdf = ET.fromstring(out)
+    model = sdf.find('model')
+    if model is None:
+        raise RuntimeError(f'gz sdf could not convert {f.name}')
+    for link in model.findall('link'):
+        pose = link.find('pose')
+        if pose is not None and pose.get('relative_to') in floating:
+            del pose.attrib['relative_to']
+            pose.text = ' '.join(str(v) for v in (*poses.get(link.get('name'), (0, 0, 0)), 0, 0, 0))
+    with tempfile.NamedTemporaryFile('w', suffix='.sdf', prefix='gz_free_', delete=False) as f:
+        f.write(ET.tostring(sdf, encoding='unicode'))
+    return f.name
+
+
 def _rpy_to_matrix(r, p, y):
     import math
     cr, sr, cp, sp, cy, sy = math.cos(r), math.sin(r), math.cos(p), math.sin(p), math.cos(y), math.sin(y)
