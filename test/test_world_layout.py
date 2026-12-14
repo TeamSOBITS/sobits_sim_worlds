@@ -517,7 +517,7 @@ def test_mjcf_gets_the_sky_colour_of_the_world(tmp_path):
 
 def test_mjcf_lights_follow_the_world_sdf(tmp_path):
     """MuJoCo drops point lights while a directional light (the headlight) is on: an SDF point light becomes a wide
-    spot at ROOM_LIGHT_GAIN of its colour, the headlight gives only the SDF's ambient; exporting again changes nothing
+    spot at ROOM_LIGHT_GAIN of its colour, the headlight only AMBIENT_GAIN x the SDF's ambient; exporting again changes nothing
     and a shell's own <sobits:mujoco> <visual> replaces the headlight."""
     from sobits_sim_worlds.export import mjcf_postprocess as mp
     sdf = write(tmp_path, 'w.sdf', '<sdf version="1.10"><world name="w"><scene><ambient>0.3 0.3 0.3 1</ambient></scene>'
@@ -533,10 +533,10 @@ def test_mjcf_lights_follow_the_world_sdf(tmp_path):
     assert Path(f).read_text() == once
     root = ET.parse(f).getroot()
     room, sun = root.find(".//light[@name='room']"), root.find(".//light[@name='sun']")
-    assert (room.get('cutoff'), room.get('exponent'), room.get('diffuse')) == ('90', '0', '0.245 0.21 0.175')
+    assert (room.get('cutoff'), room.get('exponent'), room.get('diffuse')) == ('90', '0', '0.14 0.12 0.1')
     assert sun.get('diffuse') == '0.8 0.8 0.8' and sun.get('cutoff') is None
     head = root.findall('visual/headlight')
-    assert len(head) == 1 and (head[0].get('ambient'), head[0].get('diffuse')) == ('0.3 0.3 0.3', '0 0 0')
+    assert len(head) == 1 and (head[0].get('ambient'), head[0].get('diffuse')) == ('0.45 0.45 0.45', '0 0 0')
     tuned = write(tmp_path, 't.sdf', '<sdf version="1.10" xmlns:sobits="%s"><world name="w"><sobits:mujoco><visual>'
                   '<headlight active="0"/></visual></sobits:mujoco></world></sdf>' % mp.MUJOCO_NS)
     mp.process(f, lights=mp.lights_of(tuned), mujoco=mp.mujoco_of(tuned))

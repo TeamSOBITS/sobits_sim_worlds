@@ -19,7 +19,7 @@ is pushed out below (a dropped can fell through). The floor geom becomes an infi
 Lights: MuJoCo's renderer drops point lights while a directional light is on (the default headlight is one), and
 sdf2mjcf writes an SDF point light as a narrow downward spot, so a world was lit by the headlight alone. An SDF point
 light becomes a 90 deg spot (ceiling lights shine down) at ROOM_LIGHT_GAIN of its colour, and the headlight gives only
-the SDF's <scene><ambient> (Gazebo's camera has no light of its own); a shell's own <sobits:mujoco> <visual> wins.
+AMBIENT_GAIN x the SDF's <scene><ambient> (Gazebo's camera has no light); a shell's own <sobits:mujoco> <visual> wins.
 """
 import re
 from pathlib import Path
@@ -170,9 +170,10 @@ def set_mujoco(text, elements):
     return text
 
 
-# Room lights at this fraction of their SDF colour: MuJoCo's fixed-function shading then matches Gazebo's render of the
-# closed rcw2026_arena at the tomato task spawn (experiments/2026-12-10_quest_hand_retarget, 2026-12-14).
-ROOM_LIGHT_GAIN = 0.35
+# Fitted to Gazebo's render of the closed rcw2026_arena (experiments/2026-12-10_quest_hand_retarget, 2026-12-14): MuJoCo
+# shades linearly, Gazebo tone-maps; less light and more ambient keep a wall near a light from clipping white.
+ROOM_LIGHT_GAIN = 0.2
+AMBIENT_GAIN = 1.5
 SDF_AMBIENT = (0.4, 0.4, 0.4)  # SDF's <scene><ambient> default
 
 
@@ -192,7 +193,7 @@ def lights_of(sdf_path):
 
 def set_lights(text, ambient, points):
     """text with each SDF point light (points: lights_of) a 90 deg spot at ROOM_LIGHT_GAIN of its SDF colour, and an
-    ambient-only headlight of ambient (r, g, b) as its <visual> (set_mujoco: a world's own <visual> replaces it)."""
+    ambient-only headlight of AMBIENT_GAIN x ambient (r, g, b) as its <visual> (a world's own <visual> replaces it)."""
     fmt = lambda c: ' '.join('%g' % round(ROOM_LIGHT_GAIN * v, 4) for v in c)
 
     def fix(m):
@@ -206,7 +207,7 @@ def set_lights(text, ambient, points):
         return re.sub(r'(\s*/?>)$', lambda e: attrs + e.group(1), tag)
 
     text = re.sub(r'<light\b[^>]*>', fix, text)
-    a = ' '.join('%g' % v for v in ambient)
+    a = ' '.join('%g' % round(AMBIENT_GAIN * v, 4) for v in ambient)
     head = '<visual>\n    <headlight ambient="%s" diffuse="0 0 0" specular="0 0 0" />\n  </visual>' % a
     return set_mujoco(text, [('visual', head)])
 
