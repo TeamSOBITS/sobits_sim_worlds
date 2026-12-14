@@ -449,14 +449,15 @@ def main(argv=None):
     written = [r['dst'] for r in results if r.get('fmt') == 'usd' and r.get('ok') and 'dst' in r]
     if written and not args.dry_run:
         postprocess_usd(written)
-    if not args.dry_run:  # box / plane textures stretched once and the world's sky colour (export.mjcf_postprocess)
+    if not args.dry_run:  # textures, sky colour, lights (export.mjcf_postprocess)
         from sobits_sim_worlds.export import mjcf_postprocess
         from sobits_sim_worlds.export.sky import background_of
         for r in results:
             if r.get('fmt') == 'mjcf' and r.get('ok') and 'dst' in r and Path(r['dst']).is_file():
                 world = not r['model']
                 mjcf_postprocess.process(r['dst'], sky=background_of(r['src']) if world else None,
-                                         mujoco=mjcf_postprocess.mujoco_of(r['src']) if world else ())
+                                         mujoco=mjcf_postprocess.mujoco_of(r['src']) if world else (),
+                                         lights=mjcf_postprocess.lights_of(r['src']) if world else None)
     if layouts and not args.dry_run:
         compose_worlds(layouts, args, out, paths, results)
 

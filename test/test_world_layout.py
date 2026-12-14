@@ -515,6 +515,38 @@ def test_mjcf_gets_the_sky_colour_of_the_world(tmp_path):
     assert len(skies) == 1 and skies[0].get('rgb1') == skies[0].get('rgb2') == '0.9035 0.9288 0.9532'
 
 
+def test_mjcf_lights_follow_the_world_sdf(tmp_path):
+    """MuJoCo drops point lights while a directional light (the headlight) is on: an SDF point light becomes a wide
+    spot at ROOM_LIGHT_GAIN of its colour, the headlight gives only the SDF's ambient; exporting again changes nothing
+    and a shell's own <sobits:mujoco> <visual> replaces the headlight."""
+    from sobits_sim_worlds.export import mjcf_postprocess as mp
+    sdf = write(tmp_path, 'w.sdf', '<sdf version="1.10"><world name="w"><scene><ambient>0.3 0.3 0.3 1</ambient></scene>'
+                '<light name="sun" type="directional"><diffuse>0.8 0.8 0.8 1</diffuse></light>'
+                '<light name="room" type="point"><diffuse>0.7 0.6 0.5 1</diffuse></light></world></sdf>')
+    assert mp.lights_of(sdf) == ((0.3, 0.3, 0.3), {'room': ((0.7, 0.6, 0.5), (0.1, 0.1, 0.1))})
+    f = write(tmp_path, 'w.xml', '<mujoco>\n  <compiler angle="radian"/>\n  <worldbody>\n'
+              '    <light name="sun" directional="true" diffuse="0.8 0.8 0.8"/>\n'
+              '    <light name="room" directional="false" diffuse="0.7 0.6 0.5"/>\n  </worldbody>\n</mujoco>\n')
+    mp.process(f, lights=mp.lights_of(sdf))
+    once = Path(f).read_text()
+    mp.process(f, lights=mp.lights_of(sdf))
+    assert Path(f).read_text() == once
+    root = ET.parse(f).getroot()
+    room, sun = root.find(".//light[@name='room']"), root.find(".//light[@name='sun']")
+    assert (room.get('cutoff'), room.get('exponent'), room.get('diffuse')) == ('90', '0', '0.245 0.21 0.175')
+    assert sun.get('diffuse') == '0.8 0.8 0.8' and sun.get('cutoff') is None
+    head = root.findall('visual/headlight')
+    assert len(head) == 1 and (head[0].get('ambient'), head[0].get('diffuse')) == ('0.3 0.3 0.3', '0 0 0')
+    tuned = write(tmp_path, 't.sdf', '<sdf version="1.10" xmlns:sobits="%s"><world name="w"><sobits:mujoco><visual>'
+                  '<headlight active="0"/></visual></sobits:mujoco></world></sdf>' % mp.MUJOCO_NS)
+    mp.process(f, lights=mp.lights_of(tuned), mujoco=mp.mujoco_of(tuned))
+    head = ET.parse(f).getroot().findall('visual/headlight')
+    assert len(head) == 1 and head[0].get('active') == '0'
+    if importlib.util.find_spec('mujoco'):
+        import mujoco
+        mujoco.MjModel.from_xml_path(str(f))
+
+
 def test_world_mujoco_settings_default_to_the_robot_exports(tmp_path):
     """A world without <sobits:mujoco> gets multiccd off like every robot MJCF (a wide wheel scrubbed on the box
     floor with it on), a quarter of the SDF's physics step and elliptic cones at impratio 10 for grasps, its other options kept;
