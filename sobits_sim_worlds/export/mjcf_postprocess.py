@@ -16,6 +16,10 @@ Floor shape: sdf2mjcf writes the SDF's floor plane as a 1 cm box; a falling obje
 is pushed out below (a dropped can fell through). The floor geom becomes an infinite plane at its top, as in Gazebo
 (SDF plane) and Isaac Sim (export.usd_postprocess).
 
+Rolling friction: a free object's colliders (a body with a free joint and its children) get condim 6 and rolling
+friction ROLLING_FRICTION; with one contact point a can resting on a shelf kept wobbling (~0.5 deg at ~20 Hz) and crept
+off (Isaac Sim: still). Sliding and torsional friction are kept; a floor contact of priority 1 keeps the floor's condim 3.
+
 Lights: MuJoCo's renderer drops point lights while a directional light is on (the default headlight is one), and
 sdf2mjcf writes an SDF point light as a narrow downward spot, so a world was lit by the headlight alone. An SDF point
 light becomes a 90 deg spot (ceiling lights shine down) at ROOM_LIGHT_GAIN of its colour, and the headlight gives only
@@ -212,6 +216,42 @@ def set_lights(text, ambient, points):
     return set_mujoco(text, [('visual', head)])
 
 
+ROLLING_FRICTION = 0.001  # m
+
+
+def rolling_friction(text):
+    """text with condim 6 and rolling friction ROLLING_FRICTION on the colliders of free bodies (and their children)."""
+    import xml.etree.ElementTree as ET
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError:
+        return text
+    parent = {c: p for p in root.iter() for c in p}
+
+    def free(e):
+        while e is not None:
+            if e.tag == 'body' and any(c.tag == 'freejoint' or (c.tag == 'joint' and c.get('type') == 'free')
+                                       for c in e):
+                return True
+            e = parent.get(e)
+        return False
+    marks = [free(g) for g in root.iter('geom')]
+    if len(marks) != len(_GEOM.findall(text)):  # a <geom in a comment: leave the file alone
+        return text
+    it = iter(marks)
+
+    def fix(m):
+        tag = m.group(0)
+        if not next(it) or (re.search(r'\bcontype="0"', tag) and re.search(r'\bconaffinity="0"', tag)):
+            return tag
+        f = re.search(_ATTR % 'friction', tag)
+        mu = (f.group(1).split() if f else []) + ['1', '0.005', '0.0001'][len(f.group(1).split()) if f else 0:]
+        mu[2] = '%g' % max(float(mu[2]), ROLLING_FRICTION)
+        tag = re.sub(r'\s+(friction|condim)="[^"]*"', '', tag)
+        return re.sub(r'(\s*/?>)$', ' friction="%s" condim="6"\\1' % ' '.join(mu[:3]), tag)
+    return _GEOM.sub(fix, text)
+
+
 def process(path, sky=None, mujoco=(), lights=None):
     """Rewrite one MJCF in place; the materials changed. sky: the world's sky colour (r, g, b), None for a model;
     mujoco: the world's <option> / <visual> (mujoco_of); lights: the world's lights_of, None for a model."""
@@ -225,6 +265,7 @@ def process(path, sky=None, mujoco=(), lights=None):
     text = set_mujoco(text, mujoco)
     text = floor_plane(text)
     text = floor_priority(text)
+    text = rolling_friction(text)
     if text != before:
         path.write_text(text)
     return changed

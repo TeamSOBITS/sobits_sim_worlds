@@ -1,6 +1,7 @@
 """World layouts (ADR 0006): loading, extends, and the Gazebo / MuJoCo / Isaac composers."""
 import math
 import os
+import re
 import importlib.util
 import shutil
 import xml.etree.ElementTree as ET
@@ -480,6 +481,22 @@ def test_mjcf_textures_of_boxes_are_stretched_once(tmp_path):
     text = f.read_text()
     assert 'name="floor" texture="t" texuniform="false"' in text and 'name="can" texture="c" texuniform="true"' in text
     assert mjcf_postprocess.process(f) == []
+
+
+def test_mjcf_free_object_colliders_get_rolling_friction():
+    """A free body's colliders (and its children's) get condim 6 and rolling friction, sliding / torsion kept; visual
+    geoms and fixed bodies are left alone; applying it twice changes nothing."""
+    from sobits_sim_worlds.export import mjcf_postprocess as mp
+    text = ('<mujoco><worldbody><body name="shelf"><geom name="board" type="box" size="1 1 1"/></body>'
+            '<body name="can"><freejoint/><geom name="col" type="cylinder" size="0.03 0.05" friction="0.8 0.02"/>'
+            '<geom name="vis" contype="0" conaffinity="0"/><body name="lid"><geom name="lid_col" condim="3"/></body>'
+            '</body></worldbody></mujoco>')
+    out = mp.rolling_friction(text)
+    geoms = {re.search(r'name="([^"]*)"', g).group(1): g for g in re.findall(r'<geom\b[^>]*>', out)}
+    assert 'friction="0.8 0.02 %g" condim="6"' % mp.ROLLING_FRICTION in geoms['col']
+    assert 'friction="1 0.005 %g" condim="6"' % mp.ROLLING_FRICTION in geoms['lid_col']
+    assert 'condim' not in geoms['board'] and 'condim' not in geoms['vis']
+    assert mp.rolling_friction(out) == out
 
 
 @pytest.mark.skipif(shutil.which('xacro') is None, reason='needs xacro')
