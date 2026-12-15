@@ -341,7 +341,7 @@ def gz_full_model(full_urdf, robot_description):
 def gz_free_links(urdf, poses):
     """Spawn SDF for Gazebo of a URDF with floating joints (a floating rig): Gazebo's URDF parser drops them and
     leaves each child's pose relative to the dropped joint, so those links become free links of the model at
-    poses {link: (x, y, z)} in the world (else at the origin), upright. Returns the path of the written SDF."""
+    poses {link: (x, y, z[, yaw])} in the world (else at the origin), upright. Returns the path of the written SDF."""
     import subprocess
     import tempfile
     import xml.etree.ElementTree as ET
@@ -358,7 +358,8 @@ def gz_free_links(urdf, poses):
         pose = link.find('pose')
         if pose is not None and pose.get('relative_to') in floating:
             del pose.attrib['relative_to']
-            pose.text = ' '.join(str(v) for v in (*poses.get(link.get('name'), (0, 0, 0)), 0, 0, 0))
+            x, y, z, *yaw = poses.get(link.get('name'), (0, 0, 0))
+            pose.text = ' '.join(str(v) for v in (x, y, z, 0, 0, yaw[0] if yaw else 0))
     with tempfile.NamedTemporaryFile('w', suffix='.sdf', prefix='gz_free_', delete=False) as f:
         f.write(ET.tostring(sdf, encoding='unicode'))
     return f.name
