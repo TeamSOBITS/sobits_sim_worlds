@@ -45,7 +45,7 @@
           <camera name="head_camera_color">
             <horizontal_fov>${radians(110)}</horizontal_fov>
             <image><width>1280</width><height>720</height><format>RGB_INT8</format></image>
-            <clip><near>0.05</near><far>20</far></clip>
+            <clip><near>0.01</near><far>20</far></clip>
           </camera>
         </sensor>
       </gazebo>
