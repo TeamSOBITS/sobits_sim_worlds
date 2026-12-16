@@ -326,3 +326,35 @@ def test_world_task_names_the_furniture_it_replaces(tmp_path):
     assert replaced == [furniture['name']]
     assert {m['name']: m['static'] for m in models} == {furniture['name']: False, 'extra_box': True}
     assert next(m for m in models if m['name'] == 'extra_box')['pose']['x'] == 0
+
+
+SHELF_TASK = '''
+world: rcw2026_arena
+models:
+  can:
+    uri: "model://ycb_010_tomato_soup_can"
+    on_surface: {model: bookshelf, surface: [level2, level4]}
+    pose: {x: 0.0, y: 0.0, z: 0.0}
+'''
+
+
+def test_a_surface_list_draws_one_surface_per_reset(tmp_path):
+    """on_surface.surface as a list: each reset stands the model on one of them (the first at spawn)."""
+    import random
+    from sobits_sim_worlds.randomization.resetter import WorldResetter
+    from sobits_sim_worlds.worldgen import layout, surfaces
+    f = tmp_path / 'shelf.yaml'
+    f.write_text(SHELF_TASK)
+    scene = spec.load(f)
+    shelf = next(m for m in layout.load('rcw2026_arena').models if m['name'] == 'bookshelf')
+    z = {s: surfaces.surface(shelf['uri'], s)['z'] for s in ('level2', 'level4')}
+    assert scene.model_pose('can')['z'] == pytest.approx(z['level2'])
+    seen = set()
+    random.seed(1)
+    for _ in range(20):
+        calls = {}
+        r = WorldResetter(scene.resetter_scene(), lambda n, *p: calls.setdefault(n, p) is not None,
+                          frame_fn=lambda on: scene.frame(on))
+        assert r.reset().success
+        seen.add(round(calls['can'][2], 4))
+    assert seen == {round(v, 4) for v in z.values()}

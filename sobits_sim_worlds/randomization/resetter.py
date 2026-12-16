@@ -13,7 +13,8 @@ real-time factor (4 coincident ground planes).
 
 A model with `on_surface: {model, surface}` gives its pose and randomize ranges from the centre of that furniture surface:
 frame_fn(on) returns the surface's frame {x, y, z, yaw} in the world at this reset, and the drawn pose is turned
-into a world pose before the overlap check (the draws themselves are the same as for a world pose).
+into a world pose before the overlap check (the draws themselves are the same as for a world pose). With
+`surfaces` (spec: a list under on_surface.surface) one of them is drawn per reset.
 """
 
 from __future__ import annotations
@@ -106,7 +107,10 @@ class WorldResetter:
 
             frame = None
             if entry.get('on'):
-                frame = self._frame_of(name, entry['on'], frames)
+                on = entry['on']
+                if on.get('surfaces'):
+                    on = dict(on, surface=random.choice(on['surfaces']))
+                frame = self._frame_of(name, on, frames)
                 if frame is None:
                     unplaced.append(name)
                     continue

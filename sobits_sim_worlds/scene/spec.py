@@ -5,6 +5,7 @@ poses, another world) is another file. No ROS imports.
   world: rcw2026_arena          # world layout the objects stand in
   models: {<name>: {pose: {x, y, z[, roll, pitch, yaw]}, randomize: {<field>: [lo, hi]}, radius: m, uri: ...,
                     on_surface: {model: <furniture of the world>, surface: <its surface, default top>}}}
+                                # surface: [level1, level2, ...] -- one of them drawn per reset (the first at spawn)
                                 # on_surface: pose and randomize are measured from the centre of that surface (x / y along
                                 # the furniture's axes, z above the surface), so the object follows the furniture;
                                 # without it the pose is a world pose
@@ -309,6 +310,14 @@ def _entries(task, block):
                 _log.warning('task %r: %r on_surface: needs a model (the furniture it stands on) -- skipped',
                              task, name)
                 continue
-            entry['on'] = {'model': str(on['model']), 'surface': str(on.get('surface') or '')}
+            surface = on.get('surface') or ''
+            if isinstance(surface, (list, tuple)):
+                surfaces = [str(s) for s in surface if s]
+                if not surfaces:
+                    _log.warning('task %r: %r on_surface.surface is an empty list -- skipped', task, name)
+                    continue
+                entry['on'] = {'model': str(on['model']), 'surface': surfaces[0], 'surfaces': surfaces}
+            else:
+                entry['on'] = {'model': str(on['model']), 'surface': str(surface)}
         entries.append(entry)
     return entries
