@@ -19,8 +19,9 @@ from sobits_sim_worlds.randomization.resetter import WorldResetter  # noqa: E402
 from sobits_sim_worlds.scene import spec  # noqa: E402
 
 
-def record(scene, seed, resets, resetter_cls=WorldResetter):
-    """Every set_pose / remove call of `resets` resets of a scene dict (Scene.resetter_scene()), seeded once."""
+def record(scene, seed, resets, resetter_cls=WorldResetter, frame_fn=None):
+    """Every set_pose / remove call of `resets` resets of a scene dict (Scene.resetter_scene()), seeded once;
+    frame_fn places on_surface models (Scene.frame: the furniture at its layout pose)."""
     calls = []
 
     def set_pose(name, *pose):
@@ -32,7 +33,8 @@ def record(scene, seed, resets, resetter_cls=WorldResetter):
         return True
 
     random.seed(seed)
-    resetter = resetter_cls(scene, set_pose, remove_fn=remove)
+    kw = {'frame_fn': frame_fn} if frame_fn else {}
+    resetter = resetter_cls(scene, set_pose, remove_fn=remove, **kw)
     runs = []
     for _ in range(resets):
         calls.clear()
@@ -56,7 +58,7 @@ def main():
     for task in args.tasks:
         scene = spec.load(task)
         doc = {'task': scene.name, 'seed': args.seed, 'resets': args.resets,
-               'runs': record(scene.resetter_scene(), args.seed, args.resets)}
+               'runs': record(scene.resetter_scene(), args.seed, args.resets, frame_fn=scene.frame)}
         target = out_dir / (scene.name + '.json')
         if args.check:
             same = target.exists() and json.loads(target.read_text()) == doc
