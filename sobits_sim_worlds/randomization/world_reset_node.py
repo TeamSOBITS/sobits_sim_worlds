@@ -36,6 +36,11 @@ Parameters (none needs sobits_vla_*):
   world_reset.reset_pose.<group>.topic            str       JointTrajectory topic
   world_reset.reset_pose.<group>.joints           str[]     joint names
   world_reset.reset_pose.<group>.positions        float[]   targets, same order
+  world_reset.reset_pose.<group>.pose_topic       str       instead of joints: a floating hand's root target
+                                                            (PoseStamped, the simulator's pose drive)
+  world_reset.reset_pose.<group>.frame / root_frame / pose   its frame, the root link (TF), [x y z roll pitch yaw];
+                                                            sent as a minimum-jerk path from the TF pose over
+                                                            time_from_start, before the joint groups
   world_reset.straighten_wheels.cmd_vel_topic / joints / wait_s / tol_rad   ('' topic: not done)
 
   ros2 run sobits_sim_worlds world_reset_node.py --ros-args -p world_reset.task:=rcjo2025_arena_random -p use_sim_time:=true
@@ -155,7 +160,7 @@ def read_schema(node, schema, ns=''):
 def _ros():
     """The ROS imports (kept out of module import, so scope_action / wheels_straight / _SCHEMA load without rclpy)."""
     from builtin_interfaces.msg import Duration
-    from geometry_msgs.msg import Twist
+    from geometry_msgs.msg import PoseStamped, Twist
     from rcl_interfaces.msg import ParameterDescriptor
     import rclpy
     from rclpy.callback_groups import ReentrantCallbackGroup
@@ -253,6 +258,13 @@ def make_node(resetter_cls=None, **node_kwargs):
                 self.declare_parameter(base + '.topic', '')
                 self._declare_array(base + '.joints')
                 self._declare_array(base + '.positions')
+                self.declare_parameter(base + '.pose_topic', '')
+                pose_topic = str(self.get_parameter(base + '.pose_topic').value)
+                if pose_topic:
+                    group = self._load_pose_group(name, base, pose_topic)
+                    if group is not None:
+                        groups.append(group)
+                    continue
                 topic = str(self.get_parameter(base + '.topic').value)
                 joints = list(self.get_parameter(base + '.joints').value or [])
                 positions = [
@@ -278,6 +290,87 @@ def make_node(resetter_cls=None, **node_kwargs):
                 })
             return groups
 
+        def _load_pose_group(self, name: str, base: str, topic: str) -> Optional[dict]:
+            """A floating hand's root target (pose_topic group); None when incomplete."""
+            self.declare_parameter(base + '.frame', '')
+            self.declare_parameter(base + '.root_frame', '')
+            self._declare_array(base + '.pose')
+            frame = str(self.get_parameter(base + '.frame').value)
+            root = str(self.get_parameter(base + '.root_frame').value)
+            pose = [float(v) for v in (self.get_parameter(base + '.pose').value or [])]
+            if not frame or not root or len(pose) != 6:
+                self.get_logger().error(
+                    'reset_pose group {!r}: pose_topic needs frame, root_frame and a 6-value pose '
+                    '-- skipping.'.format(name))
+                return None
+            if not hasattr(self, '_tf_buffer'):
+                import tf2_ros
+                self._tf_buffer = tf2_ros.Buffer()
+                self._tf_listener = tf2_ros.TransformListener(self._tf_buffer, self)
+            return {'name': name, 'frame': frame, 'root': root, 'pose': pose,
+                    'pose_pub': self.create_publisher(ros.PoseStamped, topic, 10)}
+
+        def _root_pose(self, group: dict):
+            """The root's measured pose (position, quaternion xyzw) in the group frame, or None."""
+            try:
+                tr = self._tf_buffer.lookup_transform(
+                    group['frame'], group['root'], ros.rclpy.time.Time()).transform
+            except Exception:  # noqa: BLE001 -- tf2 raises several types
+                return None
+            return ([tr.translation.x, tr.translation.y, tr.translation.z],
+                    [tr.rotation.x, tr.rotation.y, tr.rotation.z, tr.rotation.w])
+
+        def _move_pose_groups(self) -> bool:
+            """Floating hands to their reset roots: a minimum-jerk path from the TF pose, then a wait."""
+            import numpy as np
+            from scipy.spatial.transform import Rotation, Slerp
+
+            groups = [g for g in self._pose_groups if 'pose_pub' in g]
+            if not groups:
+                return True
+            paths = []
+            for g in groups:
+                cur = self._root_pose(g)
+                goal_p = np.array(g['pose'][:3])
+                goal_q = Rotation.from_euler('xyz', g['pose'][3:])
+                if cur is None:
+                    self.get_logger().warning(
+                        'reset_pose {!r}: no TF {} -> {}; the target is sent directly.'.format(
+                            g['name'], g['frame'], g['root']))
+                    cur = (goal_p.tolist(), goal_q.as_quat().tolist())
+                rots = Rotation.from_quat([cur[1], goal_q.as_quat()])
+                paths.append((g, np.array(cur[0]), goal_p, Slerp([0.0, 1.0], rots)))
+            dur, t0 = max(self._pose_time_from_start, 0.1), time.monotonic()
+            while True:
+                u = min(1.0, (time.monotonic() - t0) / dur)
+                s = u * u * u * (u * (6.0 * u - 15.0) + 10.0)
+                for g, p0, p1, slerp in paths:
+                    msg = ros.PoseStamped()
+                    msg.header.frame_id = g['frame']
+                    msg.header.stamp = self.get_clock().now().to_msg()
+                    p = p0 + (p1 - p0) * s
+                    q = slerp([s]).as_quat()[0]
+                    msg.pose.position.x, msg.pose.position.y, msg.pose.position.z = (float(v) for v in p)
+                    (msg.pose.orientation.x, msg.pose.orientation.y,
+                     msg.pose.orientation.z, msg.pose.orientation.w) = (float(v) for v in q)
+                    g['pose_pub'].publish(msg)
+                if u >= 1.0:
+                    break
+                time.sleep(1.0 / 30.0)
+            deadline = time.monotonic() + max(self._pose_wait_s, 0.0)
+            while self._pose_wait and time.monotonic() < deadline:
+                errs = []
+                for g, _, p1, _ in paths:
+                    cur = self._root_pose(g)
+                    errs.append(float('inf') if cur is None else float(np.linalg.norm(np.array(cur[0]) - p1)))
+                if max(errs) < 0.01:
+                    return True
+                time.sleep(0.1)
+            if self._pose_wait:
+                self.get_logger().warning('Floating hands not at their reset roots after {:.1f}s.'.format(
+                    self._pose_wait_s))
+            return not self._pose_wait
+
         def _send_reset_pose(self) -> bool:
             """
             Publish the reset pose to the joint controllers; blocking until still.
@@ -287,17 +380,20 @@ def make_node(resetter_cls=None, **node_kwargs):
             """
             if not self._pose_groups:
                 return True
+            pose_ok = self._move_pose_groups()
+            if not any('joints' in g for g in self._pose_groups):
+                return pose_ok
 
             # One re-send: a stray controller command can preempt the first trajectory.
             for attempt in range(2):
                 self._publish_reset_pose()
                 if self._wait_until_still():
-                    return True
+                    return pose_ok
             return False
 
         def _publish_reset_pose(self) -> None:
             stamp = ros.rclpy.time.Time().to_msg()
-            for group in self._pose_groups:
+            for group in (g for g in self._pose_groups if 'joints' in g):
                 traj = ros.JointTrajectory()
                 traj.header.stamp = stamp
                 traj.joint_names = group['joints']
@@ -380,7 +476,8 @@ def make_node(resetter_cls=None, **node_kwargs):
             if not self._pose_wait or self._pose_wait_s <= 0.0:
                 return True
             deadline = time.monotonic() + self._pose_wait_s
-            target = {j: p for g in self._pose_groups for j, p in zip(g['joints'], g['positions'])}
+            target = {j: p for g in self._pose_groups if 'joints' in g
+                      for j, p in zip(g['joints'], g['positions'])}
             prev = None
             still_since = None
             while time.monotonic() < deadline:
