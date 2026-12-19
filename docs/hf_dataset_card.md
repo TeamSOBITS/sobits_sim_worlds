@@ -151,8 +151,8 @@ python3 scripts/import_robot_assets.py --robot sobit_home        # robots, from 
 python3 scripts/publish_sim_assets.py --tag vX.Y.Z
 ```
 
-Converters: [gz-usd](https://github.com/MrKeith99/gz-usd/tree/feat/sobits-export) (`sdf2usd`,
-OpenUSD 24.08/25.05) and [gz-mujoco](https://github.com/MrKeith99/gz-mujoco/tree/feat/sobits-export)
+Converters: [gz-usd](https://github.com/TeamSOBITS/gz-usd/tree/feat/sobits-export) (`sdf2usd`,
+OpenUSD 24.08/25.05) and [gz-mujoco](https://github.com/TeamSOBITS/gz-mujoco)
 (`sdf2mjcf`). `MANIFEST.json` records the exact commits used.
 
 ## Known limitations
