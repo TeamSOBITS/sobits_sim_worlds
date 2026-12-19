@@ -206,7 +206,7 @@ $ ros2 launch sobits_sim_worlds world.launch.py world:=rcw2026_hri world_args:="
 
 ### ロボットのbringupから使う
 
-SOBITSのロボット（sobit_home，sobit_light，sobit_pro）の`sim_minimal`，`include/<sim>_minimal`，`real_minimal`は[sobits_sim_worlds.sim_launch](sobits_sim_worlds/sim_launch.py)で構成されており，共通の引数はどのロボットでも同じ名前・デフォルトである．
+SOBITSのロボット（sobit_home，sobit_light，sobit_pro）の`sim_minimal`と`real_minimal`は[sobits_sim_worlds.sim_launch](sobits_sim_worlds/sim_launch.py)で構成されており，共通の引数はどのロボットでも同じ名前・デフォルトである．
 
 | 引数 | デフォルト | 説明 |
 | --- | --- | --- |

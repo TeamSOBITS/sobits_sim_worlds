@@ -210,7 +210,7 @@ $ ros2 launch sobits_sim_worlds world.launch.py world:=rcw2026_hri world_args:="
 
 ### Use from a Robot Bringup
 
-The SOBITS robots (sobit_home, sobit_light, sobit_pro) build their `sim_minimal`, `include/<sim>_minimal` and `real_minimal` launchers from [sobits_sim_worlds.sim_launch](sobits_sim_worlds/sim_launch.py), so the arguments they share have one name and one default on every robot:
+The SOBITS robots (sobit_home, sobit_light, sobit_pro) build their `sim_minimal` and `real_minimal` launchers from [sobits_sim_worlds.sim_launch](sobits_sim_worlds/sim_launch.py), so the arguments they share have one name and one default on every robot:
 
 | Argument | Default | Description |
 | --- | --- | --- |
