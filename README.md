@@ -597,7 +597,7 @@ The source GLBs live in `real_furniture/` (untracked). To add one:
 ## Exporting to USD (Isaac Sim) and MJCF (MuJoCo)
 
 [scripts/export_sim_formats.py](scripts/export_sim_formats.py) expands each layout's shell
-(`closed:=false|true`) to SDF, then runs `sdf2usd` ([gz-usd](https://github.com/TeamSOBITS/gz-usd/tree/feat/sobits-export), branch `feat/sobits-export`) and
+(`closed:=false|true`) to SDF, then runs `sdf2usd` ([gz-usd](https://github.com/TeamSOBITS/gz-usd), TeamSOBITS fork) and
 `sdf2mjcf` ([gz-mujoco](https://github.com/TeamSOBITS/gz-mujoco)) on it and on every model the layouts
 place, with this package's `models/`, `tmc_wrs_gz_worlds/models` and `gz_human_sim/models` as resource paths, and composes
 the worlds. Fuel models a layout places are converted from the Fuel cache as `fuel_<name>` (registered with
@@ -765,8 +765,8 @@ bottom for some assets: see `body_offset` in `<asset>/simready.json`). Mass and 
 Its centre of mass and inertia are checked against the collider: a value pinned in `config/simready_assets.yaml`
 (`inertia:`), or the collider's when the package's is impossible or far off, goes to all three simulators (the mug,
 bowl and mustard bottle author impossible values; `inertia` in `simready.json` shows the check). Gazebo builds convex-decomposition colliders (`physics:approximation`), MuJoCo
-gets CoACD hulls from `sdf2mjcf --convex-decomposition`. `usd2sdf` needs gz-usd with the rigid body fixes (branch
-`feat/sobits-export`, which has `feat/usd2sdf-rigid-bodies`); a missing or failing converter marks the asset failed for that simulator.
+gets CoACD hulls from `sdf2mjcf --convex-decomposition`. `usd2sdf` needs the TeamSOBITS gz-usd fork
+(rigid body fixes, branch `main`); a missing or failing converter marks the asset failed for that simulator.
 
 ```sh
 # one-time importer venv (in the ROS container)

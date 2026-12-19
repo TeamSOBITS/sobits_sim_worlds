@@ -576,7 +576,7 @@ GPSRタスクの人モデルも，同様に対象の部屋の周辺で衝突回�
 
 [scripts/export_sim_formats.py](scripts/export_sim_formats.py)は各レイアウトのシェル
 （`closed:=false|true`）をSDFに展開し，本パッケージの`models/`，`tmc_wrs_gz_worlds/models`，
-`gz_human_sim/models`をリソースパスとして，シェルとレイアウトが置く全モデルに`sdf2usd`（[gz-usd](https://github.com/TeamSOBITS/gz-usd/tree/feat/sobits-export)，ブランチ`feat/sobits-export`）と
+`gz_human_sim/models`をリソースパスとして，シェルとレイアウトが置く全モデルに`sdf2usd`（[gz-usd](https://github.com/TeamSOBITS/gz-usd)，TeamSOBITSフォーク）と
 `sdf2mjcf`（[gz-mujoco](https://github.com/TeamSOBITS/gz-mujoco)）を実行して，ワールドを合成する．レイアウトが置くFuelモデルはFuelキャッシュから`fuel_<name>`として変換する（`config/model_assets.yaml`に
 `source: fuel`と`uri`で登録）．失敗しても処理は継続し，最後にサマリ表を表示する．失敗があれば終了コードは非ゼロ．
 
@@ -725,7 +725,7 @@ python3 scripts/download_sim_assets.py --formats usd,mjcf --robots sobit_home
 シミュレータすべてに使う（マグ・ボウル・マスタードボトルはありえない値を持つ．照合結果は`simready.json`の
 `inertia`）．Gazeboは凸分解の衝突形状
 （`physics:approximation`），MuJoCoは`sdf2mjcf --convex-decomposition`のCoACD凸包．`usd2sdf`は剛体修正入りのgz-usd
-（`feat/usd2sdf-rigid-bodies`を含むブランチ`feat/sobits-export`）が必要．変換器がない・失敗した場合，そのシミュレータでは失敗として記録する．
+（TeamSOBITSフォーク，ブランチ`main`）が必要．変換器がない・失敗した場合，そのシミュレータでは失敗として記録する．
 
 ```sh
 # 変換用venv（ROSコンテナ内で1回）
