@@ -21,7 +21,7 @@ ros_packages=(
     "sobits_interfaces"
     "sobits_robot_descriptor"
     # MuJoCo backend: our fork (runtime spawn, camera_near, ...); the 0.1.2 binary lacks it.
-    "mujoco_ros2_control|https://github.com/MrKeith99/mujoco_ros2_control.git|main"
+    "mujoco_ros2_control|https://github.com/TeamSOBITS/mujoco_ros2_control.git|main"
     # Isaac backend: the host-side runner and URDF -> USD converter (not a colcon package).
     "urdf2usd_ros|https://github.com/TeamSOBITS/urdf2usd_ros.git|main"
 )
