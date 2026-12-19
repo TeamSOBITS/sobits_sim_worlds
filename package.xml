@@ -40,6 +40,12 @@
   <exec_depend>trajectory_msgs</exec_depend>
   <!-- world_reset_node (Slerp), mass_properties (ConvexHull) -->
   <exec_depend>python3-scipy</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>python3-defusedxml</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>robot_state_publisher</exec_depend>
+  <exec_depend>sobits_robot_descriptor</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
 
   <test_depend>ament_cmake_gtest</test_depend>
   <test_depend>ament_cmake_pytest</test_depend>
