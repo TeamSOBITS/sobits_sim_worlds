@@ -5,7 +5,7 @@ Layout: export/usd/robots/<robot>/<robot>.usd + <robot>/ (package dir)
 + <robot>_ros2_control.yaml (controller_manager config the USD's ROS2_Control graph loads),
 export/mjcf/robots/<robot>/<robot>.xml, export/robots/<robot>.json, and <robot>.manifest.json (flanges) in both robot
 dirs; the end effectors urdf2usd_ros export_end_effectors.py exported for the robot (<source-dir>/end_effectors/
-<type>_<side>/) -> export/usd|mjcf/end_effectors/<type>_<side>/ (sobits_sim_worlds end_effectors.py composes them).
+<type>_<side>/, sensors <type>_<mount>/) -> export/usd|mjcf/end_effectors/ (sobits_sim_worlds end_effectors.py composes them).
 Example (IsaacLab venv python gives pxr for the reference check):
   python3 scripts/import_robot_assets.py --robot sobit_home
 """
@@ -119,7 +119,8 @@ def copy_end_effectors(source, mounts, export):
                     copy_usd(usd, usd.parent / usd.stem, dest, usd.stem)
                     postprocess(dest)
                     for extra in (usd.with_suffix('.manifest.json'), usd.parent / ('%s_ros2_control.yaml' % usd.stem)):
-                        shutil.copyfile(extra, dest / extra.name)
+                        if extra.is_file():  # sensors have no controllers
+                            shutil.copyfile(extra, dest / extra.name)
                 else:
                     copy_mjcf_with_refs(usd.with_suffix('.xml'), dest, usd.stem)
                 out.setdefault(name, []).append((dest / (usd.stem + ('.usd' if fmt == 'usd' else '.xml')))

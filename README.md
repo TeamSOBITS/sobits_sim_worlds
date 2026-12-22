@@ -705,7 +705,9 @@ them, and each end effector alone per mount side; `import_robot_assets.py` copie
 type) next to both robot files. At launch `end_effectors.py` attaches the ones the bringup's `end_effectors(context)`
 names (e.g. SOBIT HOME's `hand_left_type`) and writes `<fmt>/robots/<robot>/composed/<combination>/`: in MJCF the
 end effector's bodies under the flange body, in USD a layer referencing robot and end effectors with a fixed joint
-and the merged controller YAML. Gazebo builds the same robot from the xacro.
+and the merged controller YAML. Exchangeable sensors (urdf2usd_ros `sensor_mounts`, e.g. SOBIT HOME's
+`head_cam_type`) are composed the same way from `end_effectors/<type>_<mount>/`; a sensor module without a body is
+referenced under its parent link without a joint. Gazebo builds the same robot from the xacro.
 
 ```bash
 python3 scripts/import_robot_assets.py --robot sobit_home     # urdf2usd_ros/output -> export/ + robots/<robot>.json
