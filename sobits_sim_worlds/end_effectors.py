@@ -13,6 +13,8 @@ with its end effectors to <fmt>/robots/<robot>/composed/<combination>/; the simu
         articulation-root schemas are deleted and a fixed joint (the URDF joint name) adds it to the robot's
         articulation; its control graphs are off, its ROS nodes take the robot namespace and its controllers are
         merged into the controller YAML next to the composed layer.
+Sensors (urdf2usd_ros sensor_mounts, <fmt>/end_effectors/<type>_<mount>/) compose the same way; one without a body
+(Xforms only) is referenced at its flange * inverse(its root in its file) without a joint.
 """
 import json
 import math
@@ -42,10 +44,10 @@ def manifest(path):
         return json.load(f)
 
 
-def ee_file(root, fmt, ee, mount, flange):
-    """The end effector exported for mount's side: <fmt>/end_effectors/<type>_<side>/<its file>."""
-    stem = Path(flange['asset']).stem
-    return Path(root) / fmt / 'end_effectors' / f"{ee}_{mount.rsplit('_', 1)[-1]}" / (stem + EXT[fmt])
+def ee_file(root, fmt, flange):
+    """The module exported for a mount: <fmt>/end_effectors/<its export dir: type_side, type_mount>/<its file>."""
+    asset = Path(flange['asset'])
+    return Path(root) / fmt / 'end_effectors' / asset.parent.name / (asset.stem + EXT[fmt])
 
 
 def compose(root, fmt, robot, choice, namespace):
@@ -60,7 +62,7 @@ def compose(root, fmt, robot, choice, namespace):
         flange = (mounts.get(mount) or {}).get(ee)
         if flange is None:
             raise RuntimeError(f"{base}: no {ee} on {mount} (exported: {mounts}); re-run export_end_effectors.py")
-        path = ee_file(root, fmt, ee, mount, flange)
+        path = ee_file(root, fmt, flange)
         if not path.is_file():
             raise RuntimeError(f"end effector {ee} for {mount} not found: '{path}'")
         parts.append((str(path), mount, flange))
@@ -257,17 +259,23 @@ def compose_usd(robot_usd, parts, out_usda, namespace):
         holder = top.path(holder_path[:-1]).child(mount, 'def', 'Xform')
         holder.meta.append(f'prepend references = @{os.path.relpath(ee_usd, out_dir)}@<{em["default_prim"]}>')
         fl = (tuple(flange['xyz']), quat_from_rpy(*flange['rpy']))
-        root_in_file = _pose_from_usd_matrix(em['articulation_root_in_file'])
+        if em['articulation_root'] is None:  # a sensor: Xforms only, carried by the parent link's body
+            rif = flange['root_in_file']
+            root_in_file = (tuple(rif['xyz']), quat_from_rpy(*rif['rpy']))
+        else:
+            root_in_file = _pose_from_usd_matrix(em['articulation_root_in_file'])
         holder.props += [f'matrix4d xformOp:transform = {_usd_matrix(*_pose_mul(fl, _pose_inverse(*root_in_file)))}',
                          'uniform token[] xformOpOrder = ["xformOp:transform"]']
         ee_root = _parts(em['default_prim'])[0]
         rel = lambda p: _parts(p)[1:] if _parts(p)[0] == ee_root else _parts(p)  # noqa: E731
+        for n in em['namespaced_nodes']:
+            holder.path(rel(n)).props.append(f'custom string inputs:nodeNamespace = "{namespace}"')
+        if em['articulation_root'] is None:
+            continue
         art = holder.path(rel(em['articulation_root']))
         art.meta.append('delete apiSchemas = [' + ', '.join(f'"{s}"' for s in ROOT_SCHEMAS) + ']')
         for g in em['control_graphs']:
             holder.path(rel(g)).meta.append('active = false')
-        for n in em['namespaced_nodes']:
-            holder.path(rel(n)).props.append(f'custom string inputs:nodeNamespace = "{namespace}"')
         body1 = '/' + '/'.join([rname] + holder_path + rel(em['articulation_root']))
         joint = top.child('Physics').child(flange.get('joint') or f'{mount}_mount_joint', 'def', 'PhysicsFixedJoint')
         q = to_wxyz(fl[1])
@@ -275,8 +283,10 @@ def compose_usd(robot_usd, parts, out_usda, namespace):
                         'point3f physics:localPos0 = (%.12g, %.12g, %.12g)' % fl[0],
                         'quatf physics:localRot0 = (%.12g, %.12g, %.12g, %.12g)' % q,
                         'point3f physics:localPos1 = (0, 0, 0)', 'quatf physics:localRot1 = (1, 0, 0, 0)']
-        with open(os.path.join(os.path.dirname(ee_usd), em['controller_yaml'])) as f:
-            _merge_controllers(controllers, yaml.safe_load(f))
+        ee_yaml = os.path.join(os.path.dirname(ee_usd), em['controller_yaml'])
+        if os.path.isfile(ee_yaml):  # sensors have no controllers
+            with open(ee_yaml) as f:
+                _merge_controllers(controllers, yaml.safe_load(f))
     yaml_name = rname + '_ros2_control.yaml'
     for node in rm['controller_config_nodes']:
         top.path(_parts(node)[1:]).props.append(f'custom string inputs:controllerConfig = "{yaml_name}"')

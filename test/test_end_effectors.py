@@ -102,3 +102,31 @@ def test_compose_missing_flange(tmp_path):
     assert ee.compose(str(tmp_path), 'mjcf', 'r', {'hand_left': 'none'}, 'r').endswith('r.xml')
     with pytest.raises(RuntimeError, match='no en02_op on hand_left'):
         ee.compose(str(tmp_path), 'mjcf', 'r', {'hand_left': 'en02_op'}, 'r')
+
+
+def test_compose_usd_sensor(tmp_path):
+    """A sensor module of Xforms only: referenced at flange * inverse(root_in_file), no joint, no controllers."""
+    (tmp_path / 'r.usd').write_text('')
+    (tmp_path / 'r_ros2_control.yaml').write_text(yaml.safe_dump({'/**/controller_manager': {'ros__parameters': {}}}))
+    _manifest(tmp_path / 'r.usd', default_prim='/r', links={'tilt': '/r/Geometry/base/tilt'},
+              controller_yaml='r_ros2_control.yaml', controller_config_nodes=[])
+    cam = tmp_path / 'orbbec_head_camera'
+    cam.mkdir()
+    (cam / 'c.usd').write_text('')
+    _manifest(cam / 'c.usd', default_prim='/c', links={}, articulation_root=None, articulation_root_in_file=None,
+              control_graphs=[], namespaced_nodes=['/c/ROS2_Camera_head_camera/HelperRGB'], controller_yaml='c_ros2_control.yaml')
+    flange = {'parent': 'tilt', 'joint': 'j', 'xyz': [0.05, 0, 0.06], 'rpy': [0, 0, 0], 'asset': 'x/orbbec_head_camera/c.usd',
+              'root_in_file': {'xyz': [0.05, 0, 0.06], 'rpy': [0, 0, 0]}}
+    (tmp_path / 'o').mkdir()
+    text = open(ee.compose_usd(str(tmp_path / 'r.usd'), [(str(cam / 'c.usd'), 'head_camera', flange)],
+                               str(tmp_path / 'o' / 'r.usda'), 'bot')).read()
+    assert 'def Xform "head_camera"' in text and '@../orbbec_head_camera/c.usd@</c>' in text
+    assert 'inputs:nodeNamespace = "bot"' in text
+    assert 'PhysicsFixedJoint' not in text and 'delete apiSchemas' not in text
+    assert 'xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1) )' in text
+
+
+def test_ee_file_from_asset_dir():
+    f = {'asset': 'end_effectors/realsense_head_camera/sobit_home_head_camera_realsense.usd'}
+    assert ee.ee_file('/a', 'mjcf', f).as_posix() == \
+        '/a/mjcf/end_effectors/realsense_head_camera/sobit_home_head_camera_realsense.xml'
