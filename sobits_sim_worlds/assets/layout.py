@@ -22,6 +22,7 @@ models/<model>/ of the same dataset (public models) or of PRIVATE_REPO_ID (priva
 config/model_assets.yaml says, each repo with a models_attribution.md. git keeps models/README.md only.
 """
 import fnmatch
+import json
 import subprocess
 from pathlib import Path
 
@@ -103,10 +104,18 @@ def robot_json(robot):
     return Path('robots') / ('%s.json' % robot)
 
 
-def robot_patterns(robot, formats=CONVERTED):
-    """Dataset patterns of one robot: its usd/mjcf dirs (per formats) and its provenance json."""
+def robot_patterns(robot, formats=CONVERTED, end_effectors=()):
+    """Dataset patterns of one robot: its usd/mjcf dirs (per formats), its provenance json and the end effector /
+    sensor module dirs (end_effectors/<name>/) its composed USDs reference."""
     return ['%s/*' % robot_dir(f, robot).as_posix() for f in CONVERTED if f in formats] \
-        + [robot_json(robot).as_posix()]
+        + [robot_json(robot).as_posix()] \
+        + ['%s/end_effectors/%s/*' % (f, n) for f in CONVERTED if f in formats for n in end_effectors]
+
+
+def robot_end_effectors(root, robot):
+    """Module names in the robot's provenance json (import_robot_assets.py), [] without one."""
+    p = Path(root) / robot_json(robot)
+    return sorted(json.loads(p.read_text()).get('end_effectors') or {}) if p.is_file() else []
 
 
 def world_patterns(fmt, world):

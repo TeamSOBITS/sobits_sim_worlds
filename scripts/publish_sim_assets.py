@@ -9,7 +9,7 @@ anything else left in export/ stays local):
   worlds   full world files (none in the package since every world is a layout): sdf, usd,
            mjcf/<world>/<world>.xml + assets/
   models   config/model_assets.yaml entries with visibility public
-  robots   those with export/robots/<robot>.json
+  robots   those with export/robots/<robot>.json, with the end_effectors/<module>/ dirs it lists
   usd/materials/, MANIFEST.json, README.md
 Backups (*.bak*, bak_*/) and generated MuJoCo scenes (scene_*.xml, scene_*_plugins.yaml) never are. Files the
 dataset does not have yet are listed and need --allow-new. The upload only adds and replaces files; --prune also deletes the dataset's world and
@@ -151,7 +151,7 @@ def upload_patterns(export, formats, robots=None, models=None):
         allow += [pat for f in formats for pat in layout.model_patterns(f, m)]
     for r in robot_names(export):
         if robots is None or r in robots:
-            allow += layout.robot_patterns(r, formats)
+            allow += layout.robot_patterns(r, formats, layout.robot_end_effectors(export, r))
     return allow, list(IGNORE) + NEVER
 
 
@@ -164,11 +164,13 @@ def select_files(export, allow, ignore):
 
 
 def stale_files(remote, files, formats):
-    """Dataset world and model files of the published formats that are not uploaded; robots are never stale."""
+    """Dataset world and model files of the published formats that are not uploaded; robots and their modules are
+    never stale."""
     keep = set(files) | {layout.MANIFEST, 'README.md'}  # both written just before the upload
     managed = ['%s/*' % f for f in formats + ['sdf']]
     return sorted(f for f in filter_repo_objects(remote, allow_patterns=managed)
-                  if f not in keep and not f.startswith('robots/') and '/robots/' not in f)
+                  if f not in keep and not f.startswith('robots/') and '/robots/' not in f
+                  and '/end_effectors/' not in f)
 
 
 def private_patterns(export, formats):
@@ -235,7 +237,7 @@ def build_manifest(export, files):
             robots[Path(f).stem] = json.loads((export / f).read_text())
     models = {Path(f).parts[2] for f in files
               if f.split('/')[1:2] == ['models'] and len(Path(f).parts) > 3}
-    robot_files = [f for f in files if '/robots/' in f
+    robot_files = [f for f in files if '/robots/' in f or '/end_effectors/' in f
                    or f.startswith('robots/')]
     return {
         'date': datetime.datetime.now().astimezone().isoformat(

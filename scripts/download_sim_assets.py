@@ -113,6 +113,8 @@ def main(argv=None):
         repo_id=args.repo_id, repo_type='dataset', revision=args.revision,
         local_dir=args.dest, force_download=args.force, allow_patterns=allow)
     root = Path(get(pats))
+    if args.robots:  # then the end effector / sensor modules each provenance json lists
+        get([p for r in args.robots for p in layout.robot_patterns(r, formats, layout.robot_end_effectors(root, r))])
     worlds = args.worlds or sorted(p.stem for p in (root / layout.LAYOUTS).glob('*.yaml'))
     worlds = [w for w in worlds if (root / layout.layout_file(w)).is_file()]
     ok = True
